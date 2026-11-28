@@ -398,6 +398,9 @@
           <small class="muted" id="kcalNote"></small>
         </div>
       </div>
+      <div class="hr"></div>
+      <h3 style="margin-bottom:4px">⚡ Ce que chaque repas apporte</h3>
+      <div id="mealBreak"></div>
     </div>
 
     <div class="card">
@@ -1663,24 +1666,60 @@ function dinnerProtMac(){
   if(pr.fish) return c.saumon>=180?MAC.saumon180 : c.saumon<=140?MAC.saumon140 : MAC.saumon160;
   return pr.mac;
 }
-function calcMacros(){
-  const c=S.calc; let m=addMac();
-  if(c.pd==='avocat') m=addMac(m,MAC.pd_avocat);
-  else if(c.pd==='huile') m=addMac(m,MAC.pd_huile);
-  // déjeuner
-  if(c.poulet>0){
-    m=addMac(m,MAC.dej_base, c.poulet>=150?MAC.poulet150:MAC.poulet120);
+/* détail par repas : mac = apport réel selon le calculateur, ref = apport standard du repas
+   (sert à chiffrer ce qu'on perd quand il est sauté). Mêmes valeurs MAC que le total. */
+function dinnerMacFor(saumon,pdouce){
+  const pr=dinnerProt();
+  const prot = pr.fish ? (saumon>=180?MAC.saumon180 : saumon<=140?MAC.saumon140 : MAC.saumon160) : pr.mac;
+  return addMac(MAC.diner_base, prot, scale(MAC.pdouce_per100,(pdouce-250)/100), pr.oil===2?MAC.oil10:null);
+}
+function mealBreakdown(){
+  const c=S.calc, Z=addMac();
+  const pdRef = S.settings.pd==='huile'?MAC.pd_huile:MAC.pd_avocat;
+  const dejOn = c.poulet>0;
+  return [
+    {k:'pd', em:'🍳', name:'Petit-déj', on:c.pd!=='skip',
+      mac: c.pd==='avocat'?MAC.pd_avocat : c.pd==='huile'?MAC.pd_huile : Z, ref:pdRef},
+    {k:'dej', em:'🥗', name:'Déjeuner', on:dejOn,
+      mac: dejOn?addMac(MAC.dej_base, c.poulet>=150?MAC.poulet150:MAC.poulet120):Z, ref:addMac(MAC.dej_base,MAC.poulet120)},
+    {k:'q', em:'🔋', name:'Q+100', on:c.q, opt:true, mac:c.q?MAC.q100:Z, ref:MAC.q100},
+    {k:'snack', em:'🍏', name:'Snack', on:c.snack, opt:true, mac:c.snack?MAC.snack:Z, ref:MAC.snack},
+    {k:'diner', em:dinnerProt().em, name:'Dîner', on:c.saumon>0,
+      mac: c.saumon>0?dinnerMacFor(c.saumon,c.pdouce):Z, ref:dinnerMacFor(160,250)}
+  ];
+}
+function calcMacros(){ return addMac(...mealBreakdown().map(r=>r.mac)); }
+function renderMealBreak(){
+  const el=$('#mealBreak'); if(!el) return;
+  const rows=mealBreakdown(), tgt=energyTarget(), mid=(tgt.lo+tgt.hi)/2;
+  const tot=calcMacros(), kc=x=>Math.round(x).toLocaleString('fr-FR');
+  const pct=x=>Math.round(x/mid*100)+' %';
+  let h='<table class="tbl"><tr><th>Repas</th><th class="r">kcal</th><th class="r">Prot.</th><th class="r">% cible</th></tr>';
+  const lost=[];
+  rows.forEach(r=>{
+    if(r.on){
+      h+=`<tr><td style="white-space:nowrap">${r.em} ${r.name}</td><td class="r"><b>${kc(r.mac.kcal)}</b></td><td class="r">${Math.round(r.mac.p)} g</td><td class="r">${pct(r.mac.kcal)}</td></tr>`;
+    } else if(!r.opt){
+      lost.push(r);
+      h+=`<tr style="color:var(--rouge)"><td style="white-space:nowrap">${r.em} <s>${r.name}</s> sauté</td><td class="r"><b>−${kc(r.ref.kcal)}</b></td><td class="r">−${Math.round(r.ref.p)} g</td><td class="r">−${pct(r.ref.kcal)}</td></tr>`;
+    } else {
+      h+=`<tr class="muted" style="color:var(--muted)"><td style="white-space:nowrap">${r.em} ${r.name} <small>non pris</small></td><td class="r">0</td><td class="r">0 g</td><td class="r">–</td></tr>`;
+    }
+  });
+  h+=`<tr><td><b>Total</b></td><td class="r"><b>${kc(tot.kcal)}</b></td><td class="r"><b>${Math.round(tot.p)} g</b></td><td class="r"><b>${pct(tot.kcal)}</b></td></tr>`;
+  h+=`<tr><td class="muted">Cible</td><td class="r">${kc(tgt.lo)}–${kc(tgt.hi)}</td><td class="r">155–175 g</td><td class="r">100 %</td></tr></table>`;
+  h+=`<p class="muted" style="font-size:12px;margin:6px 0 0">Cible du jour : ${tgt.label}. % cible = part du milieu de la fourchette.</p>`;
+  const gap=tgt.lo-tot.kcal;
+  if(lost.length){
+    const lk=lost.reduce((a,r)=>a+r.ref.kcal,0), lp=lost.reduce((a,r)=>a+r.ref.p,0);
+    h+=`<div class="banner warn"><span class="ic">⚠️</span><div><b>${lost.map(r=>r.name).join(' + ')} sauté${lost.length>1?'s':''} = −${kc(lk)} kcal et −${Math.round(lp)} g de protéines</b>, soit ${pct(lk)} de ta cible.`
+      +(gap>0?` Il te manque <b>${kc(gap)} kcal</b> pour atteindre le bas de la cible.`:'')
+      +` Ne grossis pas les autres repas pour compenser : reprends le suivant à l'heure, avec les seuls ajouts du protocole.</div></div>`;
+  } else if(gap>150){
+    h+=`<div class="banner info"><span class="ic">ℹ️</span><div>Il manque <b>${kc(gap)} kcal</b> pour le bas de la cible. Les soirs sans saumon, un écart de 80 à 100 kcal est prévu : ne compense pas.</div></div>`;
   }
-  if(c.q) m=addMac(m,MAC.q100);
-  // dîner : protéine du jour (rotation)
-  if(c.saumon>0){
-    const pr=dinnerProt();
-    // patate douce ajustée : diner_base inclut 250 g ; on corrige par delta
-    const delta=(c.pdouce-250)/100;
-    m=addMac(m, MAC.diner_base, dinnerProtMac(), scale(MAC.pdouce_per100, delta), pr.oil===2?MAC.oil10:null);
-  }
-  if(c.snack) m=addMac(m,MAC.snack);
-  return m;
+  h+=`<p class="muted" style="font-size:12px;margin-top:8px">Valeurs du protocole, arrondies (± 5 % selon les produits). <b>Établi</b> : un repas sauté creuse l'énergie et les protéines du jour des montants ci-dessus. <b>Hypothèse à vérifier chez toi</b> : l'effet sur ta tension — compare tes notes du Tracker les jours avec et sans repas sauté.</p>`;
+  el.innerHTML=h;
 }
 function renderCalc(){
   const c=S.calc;
@@ -1703,6 +1742,7 @@ function renderCalc(){
   const bar=$('#kcalBar'); bar.classList.toggle('over', kcal>tgt.hi);
   bar.querySelector('span').style.width=pct+'%';
   $('#kcalLine').textContent=kcal.toLocaleString('fr-FR')+' kcal';
+  renderMealBreak();
   $('#kcalNote').textContent='Cible '+tgt.label.toLowerCase()+' : '+tgt.lo.toLocaleString('fr-FR')+'–'+tgt.hi.toLocaleString('fr-FR')+' kcal'+(kcal>tgt.hi+150?' · au-dessus, reviens à la base':kcal<tgt.lo-200?' · un peu léger':' · ok');
 }
 
