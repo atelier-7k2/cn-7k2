@@ -401,6 +401,37 @@
       <div class="hr"></div>
       <h3 style="margin-bottom:4px">⚡ Ce que chaque repas apporte</h3>
       <div id="mealBreak"></div>
+      <details class="block" style="margin-top:10px">
+        <summary>🔋 Comprendre : kcal, énergie, et pourquoi ne pas sauter de repas</summary>
+        <div class="body">
+          <h3 style="margin-top:8px">La kcal, c'est quoi</h3>
+          <ul>
+            <li>Une <b>unité d'énergie</b>, comme le litre pour un volume : elle mesure le carburant contenu dans un aliment.</li>
+            <li>« Calorie » sur un emballage = kilocalorie (kcal). Même chose.</li>
+          </ul>
+          <h3 style="margin-top:10px">L'image du réservoir</h3>
+          <ul>
+            <li><b>Les repas remplissent le réservoir.</b> Ton corps le vide en continu, même au repos : cœur, respiration, cerveau (environ 20 % du total à lui seul).</li>
+            <li>Ta cible du jour = ce que le réservoir doit recevoir pour couvrir ce que tu dépenses.</li>
+          </ul>
+          <h3 style="margin-top:10px">D'où viennent les kcal</h3>
+          <table class="tbl">
+            <tr><th>Nutriment</th><th class="r">par gramme</th><th>Rôle</th></tr>
+            <tr><td>Glucides</td><td class="r">4 kcal</td><td>carburant rapide (cerveau, effort)</td></tr>
+            <tr><td>Protéines</td><td class="r">4 kcal</td><td>construction, réparation</td></tr>
+            <tr><td>Lipides</td><td class="r">9 kcal</td><td>carburant lent, réserve</td></tr>
+          </table>
+          <h3 style="margin-top:10px">Pourquoi un repas sauté coûte cher</h3>
+          <div id="skipCost"></div>
+          <ul>
+            <li><b>La quantité</b> : manger 1 300 kcal quand on en dépense 2 300, c'est rouler sur la réserve → fatigue, concentration en baisse, irritabilité.</li>
+            <li><b>La régularité</b> : le cerveau veut un apport stable. Trois repas espacés = glycémie régulière. Un ou deux gros repas tardifs = creux l'après-midi, pic le soir.</li>
+            <li><b>Le rattrapage</b> : la faim revient le soir et pousse vers le dense et le sucré (kebab, pizza, barres chocolatées). Le total finit souvent <b>au-dessus</b> de la cible, mais mal réparti.</li>
+            <li><b>Sauter un repas n'économise rien</b> : ça déplace l'énergie au pire moment de la journée.</li>
+          </ul>
+          <p class="muted" style="font-size:12px">Établi : l'effet sur l'énergie, la faim et la glycémie. Hypothèse à vérifier chez toi avec le Tracker : l'effet sur ta tension.</p>
+        </div>
+      </details>
     </div>
 
     <div class="card">
@@ -1537,8 +1568,8 @@ function renderSchedule(){
   const pdOff = sc.pdSkip || sc.pdGone;
   const pdRow = {k:'pd', em:'🍳', name:'Petit-déj', time:sc.pd, eaten:sc.pdEaten, off:pdOff,
     max:pdOff?null:sc.pdStartMax, end:pdOff?null:sc.pdEndMax,
-    note: sc.pdSkip?'à sauter — réveil tardif'
-        : sc.pdGone?('fenêtre passée depuis '+fm(sc.pdStartMax)+(sc.dejGone?'':' → passe direct au déjeuner'))
+    note: sc.pdSkip?('à sauter — réveil tardif · coût : <b>'+skipTxt('pd')+'</b>')
+        : sc.pdGone?('fenêtre passée depuis '+fm(sc.pdStartMax)+(sc.dejGone?'':' → passe direct au déjeuner')+' · manqué : <b>'+skipTxt('pd')+'</b>')
         : ('réveil + '+humanGap(sc.pd-pm(S.ctx.wake))+' · plus tard → direct le déjeuner')};
   /* déjeuner */
   const dejBase = {k:'dej', em:'🥗', name:'Déjeuner', time:sc.dej, eaten:sc.dejEaten};
@@ -1546,7 +1577,7 @@ function renderSchedule(){
   let dejRow;
   if(sc.dejEaten) dejRow=dejBase;
   else if(sc.dejGone) dejRow=Object.assign(dejBase,{off:true,
-      note:'fenêtre passée depuis '+fm(sc.dejHardMax)+(t<sc.din?' → ne le rattrape pas : pont skyr + pomme + amandes, puis dîner à l\'heure prévue':'')});
+      note:'fenêtre passée depuis '+fm(sc.dejHardMax)+(t<sc.din?' → ne le rattrape pas : pont skyr + pomme + amandes, puis dîner à l\'heure prévue':'')+' · manqué : <b>'+skipTxt('dej')+'</b>'});
   else if(t<=sc.dejStartMax && sc.dej<=sc.dejStartMax) dejRow=Object.assign(dejBase,{max:sc.dejStartMax, end:sc.dejEndMax,
       note:dejWhy+' · plus tard → dîner allégé'});
   else dejRow=Object.assign(dejBase,{max:sc.dejHardMax, pre:'dîner allégé ensuite',
@@ -1569,7 +1600,7 @@ function renderSchedule(){
       note: t>L.full?('dîner complet : fenêtre passée depuis '+fm(L.full)+' → version allégée'):(sc.lateLunch?'déjeuner tardif → version allégée, à l\'heure prévue':'repas tardifs → version allégée')});
   else if(t<L.skip) dinRow=Object.assign(dinBase,{off:true, max:L.skip, pre:'version minimale',
       note:'trop tard pour un vrai dîner → version minimale (skyr / petite protéine)'});
-  else dinRow=Object.assign(dinBase,{off:true, note:'à sauter — trop près du coucher'});
+  else dinRow=Object.assign(dinBase,{off:true, note:'à sauter — trop près du coucher · manqué : <b>'+skipTxt('diner')+'</b>'});
   const rows=[pdRow, dejRow, snackRow, dinRow];
   let html='<div class="card"><h2 style="margin:0 0 2px">🕐 Tes horaires aujourd\'hui</h2>'
     +'<p class="muted" style="font-size:12.5px;margin:2px 0 8px"><b>En vert</b> : heure conseillée pour <b>commencer</b>, calculée depuis ton réveil et ton coucher estimé. <b>En dessous</b> : la <b>fin au plus tard</b> (limite ferme) et un repère de début pour '+sc.dur+' min à table. <b>Barré</b> : fenêtre passée sans repas coché. Coche un repas quand tu commences à manger : les suivants se recalent.</p>';
@@ -1689,7 +1720,22 @@ function mealBreakdown(){
   ];
 }
 function calcMacros(){ return addMac(...mealBreakdown().map(r=>r.mac)); }
+/* ce que coûte chaque repas principal s'il est sauté (valeurs standard du jour) */
+function skipCosts(){
+  const tgt=energyTarget(), mid=(tgt.lo+tgt.hi)/2, o={};
+  mealBreakdown().forEach(r=>{ if(!r.opt) o[r.k]={kcal:Math.round(r.ref.kcal), p:Math.round(r.ref.p), pct:Math.round(r.ref.kcal/mid*100), name:r.name, em:r.em}; });
+  return o;
+}
+function skipTxt(k){ const c=skipCosts()[k]; return c ? ('−'+c.kcal.toLocaleString('fr-FR')+' kcal · −'+c.p+' g de protéines ('+c.pct+' % de ta journée)') : ''; }
+function renderSkipCost(){
+  const el=$('#skipCost'); if(!el) return;
+  const c=skipCosts();
+  el.innerHTML='<table class="tbl"><tr><th>Si tu sautes</th><th class="r">tu perds</th><th class="r">protéines</th><th class="r">de ta journée</th></tr>'
+    +['pd','dej','diner'].map(k=>`<tr><td style="white-space:nowrap">${c[k].em} ${c[k].name}</td><td class="r"><b>−${c[k].kcal.toLocaleString('fr-FR')} kcal</b></td><td class="r">−${c[k].p} g</td><td class="r">${c[k].pct} %</td></tr>`).join('')
+    +'</table>';
+}
 function renderMealBreak(){
+  renderSkipCost();
   const el=$('#mealBreak'); if(!el) return;
   const rows=mealBreakdown(), tgt=energyTarget(), mid=(tgt.lo+tgt.hi)/2;
   const tot=calcMacros(), kc=x=>Math.round(x).toLocaleString('fr-FR');
