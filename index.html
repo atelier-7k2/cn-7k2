@@ -1,0 +1,1922 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Coach Nutrition">
+<meta name="robots" content="noindex, nofollow">
+<link rel="apple-touch-icon" href="icon.png">
+<meta name="theme-color" content="#2e9e6b">
+<title>Coach Nutrition</title>
+<style>
+  :root{
+    --bg:#eef5f0; --surface:#ffffff; --surface2:#f4faf6;
+    --ink:#10302a; --muted:#5e7a70; --line:#dce8e1;
+    --primary:#2e9e6b; --primary-d:#1f7a52; --accent:#54c79a;
+    --go:#2e9e6b; --go-bg:#e6f6ee;
+    --adjust:#dd8a26; --adjust-bg:#fcf1de;
+    --wait:#3f8fb6; --wait-bg:#e6f1f8;
+    --sleep:#7a6cd6; --sleep-bg:#efecfb;
+    --boost:#d8643c; --boost-bg:#fbeadf;
+    --rouge:#cf4b4b; --rouge-bg:#fbe9e9;
+    --shadow:0 1px 2px rgba(16,48,42,.06),0 8px 24px rgba(16,48,42,.06);
+    --radius:16px;
+    --safe-b:env(safe-area-inset-bottom,0px);
+    --safe-t:env(safe-area-inset-top,0px);
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#0c1813; --surface:#13241d; --surface2:#10201810;
+      --ink:#e7f2ec; --muted:#9bb4a9; --line:#224134;
+      --primary:#4cc28b; --primary-d:#2f9a6a; --accent:#63d6a6;
+      --go:#5cc28e; --go-bg:#15332588;
+      --adjust:#e9a955; --adjust-bg:#3a2e1888;
+      --wait:#5fb0d6; --wait-bg:#16303d88;
+      --sleep:#a394e8; --sleep-bg:#2a2350aa;
+      --boost:#ed8255; --boost-bg:#3a201588;
+      --rouge:#e87a7a; --rouge-bg:#3a1f1f88;
+      --shadow:0 1px 2px rgba(0,0,0,.3),0 8px 24px rgba(0,0,0,.35);
+    }
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    background:var(--bg); color:var(--ink);
+    -webkit-font-smoothing:antialiased; line-height:1.5;
+    padding-bottom:calc(80px + var(--safe-b));
+  }
+  .wrap{max-width:680px;margin:0 auto;padding:calc(14px + var(--safe-t)) 15px 0}
+  h1,h2,h3{margin:0;font-weight:700;letter-spacing:-.01em}
+  h1{font-size:20px}
+  h2{font-size:16px;margin-bottom:10px}
+  h3{font-size:14px}
+  p{margin:.4em 0}
+  small{color:var(--muted)}
+  .muted{color:var(--muted)}
+  .center{text-align:center}
+
+  header.top{display:flex;align-items:center;justify-content:space-between;gap:10px;padding-top:6px}
+  .brand{display:flex;align-items:center;gap:10px}
+  .logo{width:34px;height:34px;border-radius:10px;background:linear-gradient(140deg,var(--accent),var(--primary));display:grid;place-items:center;font-size:19px;flex:none}
+  .brand small{display:block;line-height:1.15}
+  .pill{font-size:12px;font-weight:600;padding:5px 10px;border-radius:999px;background:var(--surface);border:1px solid var(--line);color:var(--muted);white-space:nowrap}
+
+  .card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:16px;box-shadow:var(--shadow);margin:13px 0}
+  .card.tight{padding:13px 14px}
+  .row{display:flex;gap:10px;flex-wrap:wrap}
+  .row.between{justify-content:space-between;align-items:center}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+  .grid4{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+
+  /* hero clock */
+  .hero{background:linear-gradient(150deg,var(--primary),var(--primary-d));color:#fff;border:none}
+  .hero h2,.hero h1{color:#fff}
+  .hero .clock{font-size:46px;font-weight:800;line-height:1;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+  .hero .sub{opacity:.9;font-size:13px}
+  .hero .when{font-size:14px;font-weight:600;margin-top:8px;display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+  .chip{display:inline-flex;align-items:center;gap:6px;background:rgba(255,255,255,.17);padding:4px 10px;border-radius:999px;font-size:12.5px;font-weight:600;color:#fff}
+  .hero .mini{display:flex;justify-content:space-between;align-items:flex-end;gap:10px}
+  .simbtn{background:rgba(255,255,255,.18);border:none;color:#fff;font-weight:600;font-size:12px;padding:6px 10px;border-radius:10px;cursor:pointer}
+
+  /* verdict cards */
+  .vcard{border-radius:14px;padding:14px;margin:11px 0;border:1px solid var(--line);background:var(--surface2)}
+  .vcard .vc-h{display:flex;align-items:center;gap:9px;margin-bottom:6px}
+  .vcard .vc-ic{font-size:22px;flex:none}
+  .vcard .vc-h b{font-size:16px}
+  .vcard .vc-when{margin-left:auto;font-size:12px;font-weight:700;padding:3px 9px;border-radius:999px;background:rgba(0,0,0,.05);color:var(--muted)}
+  .vcard .vc-l{font-size:14px;margin:4px 0;padding-left:2px}
+  .vcard .vc-l b{font-weight:700}
+  .vcard .vc-why{font-size:12.5px;color:var(--muted);margin-top:9px;padding-top:9px;border-top:1px dashed var(--line)}
+  .vcard.go{background:var(--go-bg);border-color:var(--go)}
+  .vcard.adjust{background:var(--adjust-bg);border-color:var(--adjust)}
+  .vcard.wait{background:var(--wait-bg);border-color:var(--wait)}
+  .vcard.sleep{background:var(--sleep-bg);border-color:var(--sleep)}
+  .vcard.boost{background:var(--boost-bg);border-color:var(--boost)}
+  .vcard.info{background:var(--surface2);border-color:var(--line)}
+  .vcard.primary{box-shadow:0 4px 18px rgba(16,48,42,.10)}
+  .vcard.primary .vc-h b{font-size:17px}
+
+  /* fields */
+  .field{margin:13px 0}
+  .field label{font-size:13px;font-weight:600;display:flex;justify-content:space-between;margin-bottom:6px}
+  .field label .val{color:var(--primary);font-variant-numeric:tabular-nums;font-weight:700}
+  input[type=range]{width:100%;accent-color:var(--primary);height:26px}
+  .seg{display:flex;gap:6px;flex-wrap:wrap}
+  .seg button{flex:1;min-width:62px;padding:9px 4px;border-radius:10px;border:1px solid var(--line);background:var(--surface);color:var(--muted);font-weight:600;font-size:13px;cursor:pointer}
+  .seg button.on{background:var(--primary);border-color:var(--primary);color:#fff}
+  .toggle{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 0}
+  .switch{position:relative;width:50px;height:28px;flex:none}
+  .switch input{opacity:0;width:0;height:0}
+  .slider{position:absolute;inset:0;background:var(--line);border-radius:999px;transition:.2s;cursor:pointer}
+  .slider:before{content:"";position:absolute;height:22px;width:22px;left:3px;top:3px;background:#fff;border-radius:50%;transition:.2s}
+  .switch input:checked + .slider{background:var(--primary)}
+  .switch input:checked + .slider:before{transform:translateX(22px)}
+
+  button{font-family:inherit}
+  .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:12px 16px;border-radius:12px;border:1px solid var(--primary);background:var(--primary);color:#fff;font-weight:700;font-size:15px;cursor:pointer;width:100%}
+  .btn.ghost{background:var(--surface);color:var(--primary)}
+  .btn.sm{padding:9px 12px;font-size:13px;width:auto}
+  .btn.danger{border-color:var(--rouge);color:var(--rouge);background:var(--surface)}
+  .btn:active{transform:translateY(1px)}
+
+  details.block{border:1px solid var(--line);border-radius:12px;margin:9px 0;overflow:hidden;background:var(--surface2)}
+  details.block summary{cursor:pointer;padding:12px 13px;font-weight:600;font-size:14px;display:flex;justify-content:space-between;align-items:center;list-style:none}
+  details.block summary::-webkit-details-marker{display:none}
+  details.block summary .meta{color:var(--muted);font-weight:500;font-size:12px}
+  details.block .body{padding:0 13px 12px}
+  details.block ul{margin:6px 0;padding-left:18px}
+  details.block li{margin:4px 0;font-size:14px}
+  details.block[open] summary{border-bottom:1px solid var(--line)}
+
+  .checkline{display:flex;align-items:center;gap:11px;padding:9px 0;font-size:14px;border-top:1px solid var(--line)}
+  .checkline:first-of-type{border-top:none}
+  .checkline input{width:22px;height:22px;accent-color:var(--primary);flex:none}
+  .checkline .gt{flex:1}
+  .checkline .gt .s{font-size:12px;color:var(--muted)}
+  .checkline.done .gt .t{text-decoration:line-through;color:var(--muted)}
+
+  /* horaires recalculés */
+  .schedRow{display:flex;align-items:center;gap:11px;padding:9px 0;border-top:1px solid var(--line)}
+  .schedRow:first-of-type{border-top:none}
+  .schedChk{width:27px;height:27px;border-radius:8px;border:1.5px solid var(--line);background:var(--surface);color:#fff;font-weight:800;font-size:14px;cursor:pointer;flex:none}
+  .schedChk.on{background:var(--primary);border-color:var(--primary)}
+  .schedMid{flex:1;min-width:0}
+  .schedName{font-size:14px;font-weight:600}
+  .schedNote{font-size:12px;color:var(--muted)}
+  .schedReco{font-size:18px;font-weight:800;color:var(--primary);font-variant-numeric:tabular-nums}
+  .schedRow input[type=time]{width:112px;padding:7px 8px;font-size:15px;text-align:center}
+  .schedRight{text-align:right;flex:none}
+  .schedMax{font-size:11.5px;color:var(--muted);margin-top:1px;max-width:150px;margin-left:auto;line-height:1.3}
+  .schedMax.end{color:var(--ink)}
+  .schedReco.off{color:var(--muted);text-decoration:line-through;font-weight:700}
+  .bedLine{font-size:12.5px;color:var(--muted);margin-top:10px;padding-top:9px;border-top:1px dashed var(--line)}
+  .bedLine b{color:var(--ink)}
+
+  .kv{display:flex;justify-content:space-between;font-size:14px;padding:6px 0;border-bottom:1px dashed var(--line);gap:10px}
+  .kv:last-child{border:none}
+  .kv .k{color:var(--muted)}
+  .kv .v{font-weight:600;text-align:right}
+
+  .stat{background:var(--surface2);border:1px solid var(--line);border-radius:12px;padding:11px;text-align:center}
+  .stat .n{font-size:21px;font-weight:800;line-height:1;font-variant-numeric:tabular-nums}
+  .stat .l{font-size:11px;color:var(--muted);margin-top:3px}
+  .stat .n.sm{font-size:16px}
+
+  .pbar{height:9px;border-radius:999px;background:var(--line);overflow:hidden;margin-top:6px}
+  .pbar > span{display:block;height:100%;border-radius:999px;background:linear-gradient(90deg,var(--accent),var(--primary))}
+  .pbar.over > span{background:linear-gradient(90deg,var(--adjust),var(--boost))}
+
+  .banner{border-radius:12px;padding:11px 13px;font-size:13.5px;display:flex;gap:10px;align-items:flex-start;margin:10px 0}
+  .banner.warn{background:var(--adjust-bg);border:1px solid var(--adjust)}
+  .banner.info{background:var(--surface2);border:1px solid var(--line)}
+  .banner .ic{font-size:17px;flex:none}
+
+  .tag{display:inline-block;font-size:11px;font-weight:700;padding:2px 8px;border-radius:6px;background:var(--accent);color:#06342a;margin-left:4px}
+  .tag.warn{background:var(--adjust);color:#3a2400}
+  .tag.sleep{background:var(--sleep);color:#fff}
+
+  table.tbl{width:100%;border-collapse:collapse;font-size:13px}
+  table.tbl th,table.tbl td{text-align:left;padding:7px 6px;border-bottom:1px solid var(--line);vertical-align:top}
+  table.tbl th{color:var(--muted);font-weight:600;font-size:12px}
+  table.tbl td.r,table.tbl th.r{text-align:right;white-space:nowrap}
+
+  nav.tabbar{position:fixed;bottom:0;left:0;right:0;background:var(--surface);border-top:1px solid var(--line);display:flex;padding:6px 4px calc(6px + var(--safe-b));z-index:50;box-shadow:0 -4px 16px rgba(16,48,42,.05)}
+  nav.tabbar button{flex:1;background:none;border:none;color:var(--muted);font-size:10px;font-weight:600;padding:5px 1px;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:3px;border-radius:10px}
+  nav.tabbar button .i{font-size:20px;line-height:1}
+  nav.tabbar button.on{color:var(--primary)}
+  .tab{display:none}
+  .tab.on{display:block;animation:fade .2s ease}
+  @keyframes fade{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+
+  input[type=number],input[type=text],input[type=time],input[type=date],textarea,select{
+    width:100%;padding:11px 12px;border:1px solid var(--line);border-radius:11px;background:var(--surface);color:var(--ink);font-size:16px;font-family:inherit}
+  textarea{min-height:60px;resize:vertical}
+  .formrow{margin:11px 0}
+  .formrow > label{font-size:13px;font-weight:600;display:block;margin-bottom:5px}
+  .hr{height:1px;background:var(--line);margin:14px 0;border:none}
+  a{color:var(--primary)}
+  .mantra{font-style:italic;color:var(--muted);font-size:13px;text-align:center;padding:6px}
+  .foot{font-size:11.5px;color:var(--muted);text-align:center;padding:14px 6px 4px}
+</style>
+</head>
+<body>
+
+<div class="wrap">
+  <header class="top">
+    <div class="brand">
+      <div class="logo">🥗</div>
+      <div>
+        <h1>Coach Nutrition</h1>
+        <small id="dateBadge">…</small>
+      </div>
+    </div>
+    <div class="pill" id="targetPill">…</div>
+  </header>
+
+  <!-- ============ MAINTENANT ============ -->
+  <section class="tab on" id="tab-now">
+    <div class="card hero" id="hero"></div>
+
+    <details class="card tight" id="ctxCard">
+      <summary style="cursor:pointer;font-weight:700;list-style:none;display:flex;justify-content:space-between;align-items:center">
+        <span>🎛️ Contexte du jour</span><span class="muted" style="font-size:12px" id="ctxSummary"></span>
+      </summary>
+      <div style="margin-top:8px">
+        <div class="field">
+          <label>Réveil aujourd'hui <span class="val" id="wakeVal"></span></label>
+          <input type="time" id="wakeIn">
+        </div>
+        <div class="field">
+          <label>Coucher estimé ce soir <span class="val" id="bedVal"></span></label>
+          <input type="time" id="bedIn">
+          <small class="muted" id="bedHint" style="display:block;margin-top:6px"></small>
+        </div>
+        <div class="toggle">
+          <div><b style="font-size:14px">⚡ Jour tendu</b><div class="muted" style="font-size:12px">À activer si Oura Readiness sous 70 ou tension à 6/10 et plus. Dîner doux, 3ᵉ gélule de magnésium, séance nourrie comme une récup. Remis à zéro chaque matin.</div></div>
+          <label class="switch"><input type="checkbox" id="tenduIn"><span class="slider"></span></label>
+        </div>
+        <div class="field">
+          <label>Faim aujourd'hui</label>
+          <div class="seg" id="segFaim">
+            <button data-v="2">Peu</button>
+            <button data-v="5" class="on">Normale</button>
+            <button data-v="7">Forte</button>
+          </div>
+          <small class="muted" id="faimHint" style="display:block;margin-top:6px"></small>
+        </div>
+        <div class="banner info" id="planBanner" style="margin:6px 0 8px;display:none"><span class="ic">🗓️</span><div></div></div>
+        <div class="field">
+          <label>Sport aujourd'hui</label>
+          <div class="seg" id="segSport">
+            <button data-v="none" class="on">Aucun</button>
+            <button data-v="tennis">🎾 Tennis</button>
+            <button data-v="natation">🏊 Natation</button>
+            <button data-v="autre">Autre</button>
+          </div>
+        </div>
+        <div class="field" id="swimSessWrap" style="display:none">
+          <label>Séance de natation</label>
+          <div class="seg" id="segSwim">
+            <button data-v="A">A</button>
+            <button data-v="B">B</button>
+            <button data-v="C">C</button>
+            <button data-v="D">D</button>
+          </div>
+          <small class="muted" id="swimHint" style="display:block;margin-top:6px"></small>
+        </div>
+        <div class="field" id="tennisWrap" style="display:none">
+          <label>Tennis — durée</label>
+          <div class="seg" id="segTennisDur">
+            <button data-v="60">1 h</button>
+            <button data-v="90">1 h 30</button>
+            <button data-v="120">2 h</button>
+          </div>
+          <label style="margin-top:8px">Intensité <span class="muted" style="font-weight:400;font-size:12px">— parler en continu = faible · phrases courtes = modéré · essoufflé = fort</span></label>
+          <div class="seg" id="segTennisInt">
+            <button data-v="low">Faible</button>
+            <button data-v="mod">Modéré</button>
+            <button data-v="high">Fort</button>
+          </div>
+          <small class="muted" id="tennisHint" style="display:block;margin-top:6px"></small>
+        </div>
+        <div class="field" id="sportTimeWrap" style="display:none">
+          <label>Heure du sport <span class="val" id="sportTimeVal"></span></label>
+          <input type="time" id="sportTimeIn" value="18:00">
+        </div>
+        <div class="toggle">
+          <div><b style="font-size:14px">🍷 Soirée / repas social ce soir</b><div class="muted" style="font-size:12px">Sortie, dîner dehors, apéro…</div></div>
+          <label class="switch"><input type="checkbox" id="soireeIn"><span class="slider"></span></label>
+        </div>
+        <div class="hr"></div>
+        <h3 style="margin-bottom:6px">✅ Repas déjà pris</h3>
+        <div class="grid4" id="eatenGrid"></div>
+      </div>
+    </details>
+
+    <div id="schedule"></div>
+    <div id="nowVerdicts"></div>
+  </section>
+
+  <!-- ============ JOURNÉE ============ -->
+  <section class="tab" id="tab-day">
+    <div class="card">
+      <h2>📋 Journée parfaite — Gold A</h2>
+      <p class="muted" style="margin-top:-4px;font-size:13px">Les portions s'adaptent au contexte saisi dans <b>Maintenant</b>, la protéine du dîner au jour de la semaine. Coche au fil de la journée.</p>
+      <div id="timeline"></div>
+    </div>
+
+    <div class="card">
+      <h2>💊 Compléments — aujourd'hui</h2>
+      <div id="suppsDay"></div>
+      <details class="block" style="margin-top:10px">
+        <summary>Protocole complet <span class="meta">magnésium · oméga-3</span></summary>
+        <div class="body">
+          <h3 style="margin-top:8px">🧲 Magnésium bisglycinate Terravita</h3>
+          <ul>
+            <li>1 gélule ≈ <b>90 mg</b> Mg élément · max <b>3 gél/j</b></li>
+            <li><b>Standard</b> : 2 gél à 17:00 (≈180 mg)</li>
+            <li><b>Jour nerveux / tension ↑ / readiness &lt;70</b> : +1 gél à 21:00 (≈270 mg)</li>
+            <li><b>Transit sensible</b> : fractionner 1+1 (17h / 21h)</li>
+            <li>Pourquoi 17:00 : anticipe la montée vespérale de la tension, ne surcharge pas le dîner, compatible coucher 00:40</li>
+            <li><b>En pratique</b> : pris pendant les repas, comme l'indique l'étiquette → 2 gél <b>avec le snack</b> (ou avec le déjeuner / le dîner les jours sans snack), +1 <b>avec le dîner</b> les jours tendus. Les heures de référence 17:00 / 21:00 étaient 30 min après ces repas. Doses inchangées.</li>
+            <li>Espacer ≥2 h avec fer, zinc, L-thyroxine, certains antibiotiques</li>
+          </ul>
+          <h3 style="margin-top:10px">🐟 Oméga-3 Terravita (EPAX)</h3>
+          <ul>
+            <li>1 caps = 200 mg EPA + 150 mg DHA = <b>350 mg</b> · 2 caps = <b>700 mg EPA+DHA</b></li>
+            <li>Soir <b>avec</b> saumon (dimanche) → <b>0 capsule</b></li>
+            <li>Soir <b>sans</b> poisson gras (lundi → vendredi) → <b>2 capsules au dîner</b>, pendant le repas (jamais à jeun)</li>
+            <li>Samedi (dîner hors batch) → 2 capsules au dîner, sauf poisson gras au menu</li>
+            <li>Reflux le soir → repasser au déjeuner</li>
+          </ul>
+          <div class="banner warn"><span class="ic">⚠️</span><span>Ne remplace pas un avis médical. Anticoagulant, chirurgie prévue, trouble rénal/coagulation → demander avis.</span></div>
+        </div>
+      </details>
+    </div>
+
+    <div class="card">
+      <h2>🌙 Retour au calme — 1 h avant le coucher</h2>
+      <div id="sleepRoutine"></div>
+    </div>
+  </section>
+
+  <!-- ============ REPAS ============ -->
+  <section class="tab" id="tab-meal">
+    <div class="card">
+      <h2>🧮 Calculateur du jour</h2>
+      <p class="muted" style="margin-top:-4px;font-size:13px">Ajuste les portions, vois les macros en direct vs ta cible.</p>
+
+      <div class="field"><label>Petit-déjeuner</label>
+        <div class="seg" id="cMpd">
+          <button data-v="avocat" class="on">½ avocat</button>
+          <button data-v="huile">Huile d'olive</button>
+          <button data-v="skip">Sauté</button>
+        </div>
+      </div>
+      <div class="field"><label>Poulet (déjeuner) <span class="val" id="cMpouletV">120 g</span></label>
+        <div class="seg" id="cMpoulet">
+          <button data-v="0">Sauté</button>
+          <button data-v="120" class="on">120 g</button>
+          <button data-v="150">150 g</button>
+        </div>
+      </div>
+      <div class="field"><label>Protéine du dîner <span class="val" id="cMsaumonV">…</span></label>
+        <div class="seg" id="cMsaumon">
+          <button data-v="0">Sauté</button>
+          <button data-v="160" class="on">Standard</button>
+          <button data-v="180">Portion sport</button>
+        </div>
+        <small class="muted" style="display:block;margin-top:5px">Protéine du jour selon la rotation. « Portion sport » ne change la quantité que le soir du saumon (180 g au lieu de 160 g).</small>
+      </div>
+      <div class="field"><label>Patate douce (dîner) <span class="val" id="cMpdouceV">250 g</span></label>
+        <div class="seg" id="cMpdouce">
+          <button data-v="100">100 g</button>
+          <button data-v="150">150 g</button>
+          <button data-v="250" class="on">250 g</button>
+          <button data-v="400">+PD bonus</button>
+        </div>
+      </div>
+      <div class="toggle"><div><b style="font-size:14px">Q+100 quinoa bonus</b><div class="muted" style="font-size:12px">+120 kcal · jours de sport uniquement</div></div>
+        <label class="switch"><input type="checkbox" id="cMq"><span class="slider"></span></label></div>
+      <div class="toggle"><div><b style="font-size:14px">Snack propre</b><div class="muted" style="font-size:12px">pomme + amandes / skyr · +150 kcal</div></div>
+        <label class="switch"><input type="checkbox" id="cMsnack"><span class="slider"></span></label></div>
+
+      <div class="hr"></div>
+      <div class="grid4" id="macroStats"></div>
+      <div style="margin-top:12px">
+        <div class="field"><label>Énergie <span class="val" id="kcalLine"></span></label>
+          <div class="pbar" id="kcalBar"><span></span></div>
+          <small class="muted" id="kcalNote"></small>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>🍽️ Compositions Gold A</h2>
+      <p class="muted" style="margin-top:-4px;font-size:12.5px">Heures « réf. » = journée de référence 08:40 → 00:40. Tes heures du jour sont dans l'onglet <b>Maintenant</b>.</p>
+      <details class="block"><summary>🍳 Petit-déjeuner <span class="meta">réf. 09:00–09:30</span></summary>
+        <div class="body"><ul>
+          <li>Œufs entiers <b>×3</b></li>
+          <li>Graisse stable : <b>½ avocat</b> ou <b>huile d'olive 1 c.s.</b></li>
+          <li>Amandes <b>20 g</b> · pain au levain complet <b>1 tr (~50 g)</b></li>
+          <li>Smoothie : lait végétal 200 ml · whey isolate 30 g · ½ banane · myrtilles 100 g · lin moulu 1 c.s.</li>
+          <li>❌ zéro caféine (ni café, ni thé, ni chocolat) · ✅ matin neutre → glycémie stable, tension ↓</li>
+        </ul></div>
+      </details>
+      <details class="block"><summary>🥗 Déjeuner <span class="meta">réf. 13:00 · poulet</span></summary>
+        <div class="body"><ul>
+          <li>Lentilles vertes <b>200 g</b> · quinoa <b>120 g</b> · poulet <b>120–150 g</b></li>
+          <li>Crudités <b>250 g</b> (pousses 50 + concombre 100 + carotte 100) · olives vertes 6 rincées</li>
+          <li>Assaisonner <b>au moment de manger</b> : huile 1 c.c. + citron 1 c.c. + herbes + pincée de sel (ou vinaigrette 3:1, 20–25 ml)</li>
+          <li>Ordre : crudités d'abord → puis lentilles/quinoa/poulet · 15–20 min, petites bouchées, mastication bilatérale</li>
+        </ul></div>
+      </details>
+      <details class="block"><summary>🍽️ Dîner <span class="meta">réf. 20:30 · protéine en rotation</span></summary>
+        <div class="body">
+          <ul>
+            <li>Base fixe : patate douce vapeur <b>250 g</b> · courgettes vapeur <b>200 g</b> · sauce yaourt-aneth 100 g (yaourt grec 0 % ou 2 %, le vrai : ~9–10 g de protéines /100 g + ¼ citron + aneth + ail optionnel + sel léger)</li>
+            <li>Herbes, citron, sel léger · soirs bœuf : paprika doux + persil à la place de l'aneth</li>
+          </ul>
+          <table class="tbl">
+            <tr><th>Soir</th><th>Protéine (cru)</th><th>Huile</th><th class="r">Oméga-3</th></tr>
+            <tr><td>Dim</td><td>🐟 Saumon 170–180 g</td><td>1 c.s.</td><td class="r">0</td></tr>
+            <tr><td>Lun</td><td>🐟 Colin / cabillaud 200 g</td><td>2 c.s.</td><td class="r">2 caps</td></tr>
+            <tr><td>Mar</td><td>🥩 Steak haché bœuf 5 % 2×100 g</td><td>1 c.s.</td><td class="r">2 caps</td></tr>
+            <tr><td>Mer</td><td>🦃 Filet de dinde 170 g</td><td>2 c.s.</td><td class="r">2 caps</td></tr>
+            <tr><td>Jeu</td><td>🥩 Steak haché bœuf 5 % 2×100 g</td><td>1 c.s.</td><td class="r">2 caps</td></tr>
+            <tr><td>Ven</td><td>🦃 Filet de dinde 170 g</td><td>2 c.s.</td><td class="r">2 caps</td></tr>
+            <tr><td>Sam</td><td>Dîner hors batch</td><td>—</td><td class="r">2 caps*</td></tr>
+          </table>
+          <ul style="margin-top:8px">
+            <li>Un seul poisson gras par semaine (repère ANSES, dioxines / PCB) · total poisson = 2 portions.</li>
+            <li>Bœuf : 400 g/semaine, sous le plafond de 500 g. * sauf poisson gras au menu.</li>
+          </ul>
+        </div>
+      </details>
+      <details class="block"><summary>🍏 Snack <span class="meta">réf. 16:30–17:00</span></summary>
+        <div class="body"><ul>
+          <li>½ pomme + 5 amandes</li>
+          <li><i>ou</i> skyr 150 g si faim réelle</li>
+          <li>Zéro caféine : pas de chocolat</li>
+          <li>But : signal de pause, pas de pic glycémique</li>
+        </ul></div>
+      </details>
+    </div>
+
+    <div class="card">
+      <h2>🏊🎾 Protocoles sport <span class="meta" style="font-weight:400;font-size:12px">module v1.3 — au gramme près</span></h2>
+      <p class="muted" style="margin-top:-4px;font-size:12.5px">Onglet <b>Maintenant</b> applique déjà ça selon la séance du jour. Ici la référence complète, avec les heures de la journée de référence (coucher 00:40).</p>
+      <div class="banner info"><span class="ic">🐟</span><span><b>« Saumon 180 »</b> = portion sport de la protéine du dîner. Soir du saumon (dimanche) : 180 g au lieu de 160 g (+40 kcal). Autres soirs : protéine du jour en portion pleine, rien à ajouter (total du jour 40 kcal plus bas).</span></div>
+      <details class="block"><summary>🏊 Natation A · B · C · D</summary>
+        <div class="body"><ul>
+          <li><b>A — Technique & Zone 2</b> (mod · 2 450–2 550) : PD standard · déj <b>Q+100 + poulet 150</b> · snack standard · <b>dîner standard</b> · Mg 2 gél. <i>+165 kcal, tout au déjeuner.</i></li>
+          <li><b>B — Cardio VO₂</b> (dur · 2 650–2 750) : <b>½ banane T-45</b> · déj Q+100 + poulet 150 · 16:30 <b>pomme + 10 amandes</b> · <b>saumon 180</b> (PD 250) · <b>Mg +1 à 21:00</b>. <i>+415.</i></li>
+          <li><b>C-12:00</b> (dur · 2 700–2 800) : ½ banane · déj Q+100 (poulet 120) · pomme + 10 amandes · <b>saumon 180 + PD+150</b> · Mg +1 21:00. <i>+505.</i></li>
+          <li><b>C-15:00</b> (dur · 2 700–2 800) : déj <b>pré-fuel Q+100</b> (fini 13:20) · récup <b>skyr 150 + ½ banane</b> à la sortie · saumon 180 + PD+150 · Mg +1 21:00. <i>+445.</i></li>
+          <li><b>D — Récup</b> (facile · 2 250–2 350) : <b>base stricte, zéro booster</b> (skyr 150 seulement si faim réelle).</li>
+          <li>Règle : <b>jour tendu (readiness &lt;70 / tension ≥6) → toute séance nourrie comme une D.</b> On nourrit la séance réalisée, pas la planifiée.</li>
+        </ul></div>
+      </details>
+      <details class="block"><summary>🎾 Tennis — matrice durée × intensité</summary>
+        <div class="body">
+          <div style="overflow-x:auto"><table class="tbl">
+            <tr><th>Séance</th><th>Pré T-45</th><th>Ajouts repas</th><th class="r">Total</th><th class="r">Cible</th></tr>
+            <tr><td>1 h faible</td><td>—</td><td>PD+150 dîner</td><td class="r">+135</td><td class="r">2 450–2 550</td></tr>
+            <tr><td>1 h modéré</td><td>½ banane</td><td>pomme+amandes · saumon 180 + PD+150</td><td class="r">+385</td><td class="r">2 650–2 700</td></tr>
+            <tr><td>1 h fort</td><td>½ banane</td><td>Q+100 · pomme+amandes · saumon 180 + PD+150</td><td class="r">+505</td><td class="r">2 750–2 800</td></tr>
+            <tr><td>1 h 30 faible</td><td>½ banane</td><td>Q+100 · pomme+amandes</td><td class="r">+330</td><td class="r">2 600–2 650</td></tr>
+            <tr><td>1 h 30 modéré</td><td>banane</td><td>Q+100 · pomme+amandes · saumon 180 + PD+150</td><td class="r">+560</td><td class="r">2 800–2 900</td></tr>
+            <tr><td>1 h 30 fort</td><td>banane</td><td>+½ banane 60-75′ · Q+150 · pomme+am. · saumon 180 + PD+150 + huile</td><td class="r">+720</td><td class="r">2 950–3 050</td></tr>
+            <tr><td>2 h faible</td><td>½ banane</td><td>Q+100 · pomme+amandes · PD+150</td><td class="r">+465</td><td class="r">2 700–2 800</td></tr>
+            <tr><td>2 h modéré</td><td>banane</td><td>+½ banane 60-75′ · Q+150 · pomme+am. · saumon 180 + PD+150 + huile</td><td class="r">+720</td><td class="r">2 950–3 050</td></tr>
+            <tr><td>2 h fort</td><td>banane</td><td>+½ banane ×2 · Q+150 + poulet 150 · pomme+am. · saumon 180 + PD+250 + huile</td><td class="r">+910</td><td class="r">3 150–3 300</td></tr>
+          </table></div>
+          <ul style="margin-top:8px">
+            <li>Tennis <b>matin/midi</b> → glucide au déjeuner (Q). <b>Après-midi</b> → au dîner (PD). Matrice écrite pour l'après-midi.</li>
+            <li>Hydratation été : <b>500–750 ml par heure</b> de jeu.</li>
+            <li>Fin après 21:00 → dîner digeste (protéine du jour en portion pleine + PD 250 + sauce, sans crudités ni huile), terminé ≤ 21:45.</li>
+          </ul>
+        </div>
+      </details>
+      <details class="block"><summary>🔑 Règles transverses (toutes séances)</summary>
+        <div class="body"><ul>
+          <li>Dernier vrai repas terminé <b>≥ 75–90 min avant</b> l'effort · repas de récup <b>≤ 60–90 min après</b>.</li>
+          <li><b>Jamais de séance dure à jeun d'effort</b> : B, C, tennis mod/fort → ½ banane T-45 systématique.</li>
+          <li>Natation : appétit décalé → <b>manger quand même</b>, sans attendre la faim.</li>
+          <li>Jour dur → Mg <b>2 gél 17:00 + 1 gél 21:00</b> · dîner terminé <b>≤ 21:15</b>.</li>
+          <li><b>Aucun ajout hors protocole.</b> Poids ↑ 2–3 sem. → retrait : huile → snack → saumon 180→160 (soir du saumon) → PD+150→PD+100.</li>
+        </ul></div>
+      </details>
+    </div>
+
+    <div class="card">
+      <h2>⚡ Variantes & urgence</h2>
+      <details class="block"><summary>🐟 Pas de saumon ce dimanche</summary>
+        <div class="body"><ul>
+          <li><b>Règle</b> : un seul poisson gras par semaine. Le colin du lundi est maigre, il ne compte pas.</li>
+          <li><b>Option A</b> — maquereaux/sardines 95–120 g égoutté à la place, ce jour-là ou un autre jour → oméga-3 : 0 caps ce jour-là. Dépannage occasionnel : ils <b>remplacent</b> le saumon de la semaine.</li>
+          <li><b>Option B</b> — aucun poisson gras cette semaine → dinde ou colin le dimanche · oméga-3 <b>2 caps au dîner</b> tous les jours</li>
+        </ul></div>
+      </details>
+      <details class="block"><summary>⏱️ Repas urgence ≤5 min</summary>
+        <div class="body"><ul>
+          <li><b>Wrap</b> : tortilla complète + thon + houmous + roquette + concombre</li>
+          <li><b>Bowl express</b> : sachet céréales/légumineuses micro-ondes + sardines/maquereaux (si pas de saumon cette semaine), sinon œufs ou poulet + citron + persil</li>
+          <li><b>Dîner express</b> : œufs ×3 + riz basmati 150 g + épinards surgelés + huile 1 c.c.</li>
+        </ul></div>
+      </details>
+      <details class="block"><summary>🥫 Conserves — quoi acheter</summary>
+        <div class="body"><ul>
+          <li>Usage : dépannage occasionnel, en remplacement du saumon de la semaine</li>
+          <li>Maquereaux : viser 95–120 g égoutté · au naturel ou huile d'olive</li>
+          <li>Sardines : grand format 160–190 g net si possible</li>
+          <li>Sel &lt;1,2 g/100 g · éviter huiles riches en oméga-6 · petits poissons = peu de mercure, mais dioxines / PCB plus élevés que le saumon d'élevage</li>
+        </ul></div>
+      </details>
+      <details class="block"><summary>🧪 Routine anti-tension autour du repas</summary>
+        <div class="body"><ul>
+          <li><b>Avant</b> : respiration 4-6 ×10 cycles · posture stable, menton rentré · pas d'écran stimulant</li>
+          <li><b>Pendant</b> : petites bouchées · mastication bilatérale · crudités d'abord · manger en 15–20 min</li>
+          <li><b>Si tension ↑ après repas</b> : baisser sel, pas de poivre/piment, respiration 4-6</li>
+        </ul></div>
+      </details>
+    </div>
+  </section>
+
+  <!-- ============ BATCH ============ -->
+  <section class="tab" id="tab-batch">
+    <div class="card">
+      <h2>🛒 Courses — samedi 10:15</h2>
+      <p class="muted" style="margin-top:-4px;font-size:13px">Semaine natation type (A + B + C + D), boosters inclus. Petit-déj 7 j · déjeuners lun → sam · dîners dim → ven. Cochée localement ; le bouton remet tout à zéro.</p>
+      <div id="shopping"></div>
+      <button class="btn ghost sm" style="margin-top:10px;width:100%" id="resetShop">↺ Réinitialiser la liste</button>
+    </div>
+
+    <div class="card">
+      <h2>⏱️ Planning batch — 6 jours</h2>
+      <ol style="padding-left:20px;font-size:14px;line-height:1.7">
+        <li><b>Samedi 10:15–11:00</b> : courses Carrefour Market</li>
+        <li><b>Samedi 11:00</b> : poulet LUN + MAR au frigo, MER → SAM en sacs zip au congélo · saumon DIM au frigo · colin et steaks hachés au congélo · dinde MER + VEN en sacs zip au congélo</li>
+        <li><b>Dimanche après-midi (~2 h 20)</b> : lentilles + quinoa (boosters inclus) → patate douce vapeur 2 fournées → courgettes 2 fournées → refroidir étalé → peser les boosters en premier → portionner</li>
+        <li>Boîtes : <b>6 DEJ · 6 DIN · 3 BOOST-Q · 1 BOOST-PD</b>, étiquetées par jour (DEJ-LUN… DIN-DIM…)</li>
+        <li><b>Frigo</b> : DEJ LUN → JEU · DIN DIM → MER · <b>Congélo</b> : DEJ VEN + SAM · DIN JEU + VEN · 1 BOOST-Q</li>
+        <li><b>Dim → jeu 20:45</b> : rappel décongélation (tableau ci-dessous)</li>
+        <li>Chaque jour, à la minute : poulet, protéine du dîner, crudités, sauces</li>
+      </ol>
+      <details class="block" open><summary>🔁 Rappel de 20:45 — congélo → frigo</summary>
+        <div class="body">
+          <table class="tbl">
+            <tr><th>Soir</th><th>Sortir</th></tr>
+            <tr><td>Dimanche</td><td>Colin LUN</td></tr>
+            <tr><td>Lundi</td><td>Poulet MER <i>(steaks hachés MAR : cuisson directe)</i></td></tr>
+            <tr><td>Mardi</td><td>Dinde MER + poulet JEU</td></tr>
+            <tr><td>Mercredi</td><td>Poulet VEN + DIN-JEU + DEJ-VEN <i>(steaks hachés JEU : cuisson directe)</i></td></tr>
+            <tr><td>Jeudi</td><td>Dinde VEN + poulet SAM + DIN-VEN + DEJ-SAM</td></tr>
+            <tr><td>Vendredi</td><td>Rien ✅</td></tr>
+          </table>
+        </div>
+      </details>
+      <details class="block"><summary>⚖️ Rendements & cuissons</summary>
+        <div class="body"><ul>
+          <li><b>Lentilles</b> : 480 g sec → 1 200 g cuits (×2,4–2,5) · 1,5 L eau froide, sans sel, 30 min après ébullition · al dente</li>
+          <li><b>Quinoa</b> : 405 g sec → ~1 030 g cuits (720 base + 3× Q+100) · <b>×2,55</b> · eau = 2× le volume, 12 min après ébullition</li>
+          <li><b>Patate douce</b> : 2,0 kg crue → 1 650 g cuits (1 500 base + 1× PD+150) · dés 2,5 cm · H.Koenig 2 fournées ~1 kg : 22 min puis 20 min</li>
+          <li><b>Courgettes</b> : 1,3 kg → 6×200 g · demi-rondelles 8–10 mm · 2 fournées ~650 g, 8 min (jamais plus de 10)</li>
+          <li><b>Poulet</b> (midi) : aplati à ~1,5 cm, poêle 3 min/face couvercle + 1 min de repos · lancer à 12:50</li>
+          <li><b>Saumon</b> (DIM) : four 200 °C 12–14 min (papillote) ou poêle peau 3–4 min + chair 2–3 min · lancer à 20:15</li>
+          <li><b>Colin / cabillaud</b> (LUN, décongelé) : four 200 °C papillote + citron 12 min, ou poêle 3–4 min/face</li>
+          <li><b>Steaks hachés 5 %</b> (MAR, JEU) : poêle moyen-vif 4–5 min/face, sans décongeler · <b>cuits à cœur</b></li>
+          <li><b>Dinde</b> (MER, VEN, décongelée) : aplatie à ~1,5 cm, poêle + 1 c.c. huile, 3–4 min/face · <b>cuite à cœur</b></li>
+          <li><b>Sauces à la minute</b> : vinaigrette citron 1 c.s. + huile 1 c.c. · yaourt-aneth 100 g + ¼ citron</li>
+          <li>Pas de sel dans les cuissons · tout refroidir étalé avant de fermer</li>
+        </ul></div>
+      </details>
+      <details class="block"><summary>🔋 Boosters à préparer en réserve <span class="meta">v1.3 vérifié</span></summary>
+        <div class="body"><ul>
+          <li><b>Semaine natation type</b> : <b>3× BOOST-Q</b> (quinoa 100 g, séances A/B/C) + <b>1× BOOST-PD</b> (patate douce 150 g, séance C), cuits dans le batch</li>
+          <li>Stockage : BOOST-Q ×2 au frigo, ×1 au congélo · BOOST-PD au frigo si séance C lun → mer, sinon congélo · non utilisé → congélo pour la semaine suivante</li>
+          <li>Semaine avec tennis : recalculer les boosters avec la matrice tennis <b>avant</b> les courses</li>
+          <li><b>Hors sport : aucun booster Q / PD</b> (phase de perte de poids). Faim ou grosse journée → 1 correctif simple : skyr 150 g ou pomme + amandes · jours sport = uniquement les ajouts du protocole · protéine du dîner en portion pleine les jours durs</li>
+          <li>Étiquettes : <code>Q+100 ~120 kcal</code> · <code>Q+150 ~180 kcal</code> · <code>PD+150 ~135 kcal</code> · <code>PD+250 ~225 kcal</code> · <code>PD+150 + huile ~180 kcal</code></li>
+        </ul></div>
+      </details>
+    </div>
+
+    <div class="card">
+      <h2>🧊 Conservation & réchauffage</h2>
+      <table class="tbl">
+        <tr><th>Préparation</th><th class="r">Frigo</th><th>Remarque</th></tr>
+        <tr><td>Poulet cuit</td><td class="r">3–4 j</td><td>Réchauffer 1×</td></tr>
+        <tr><td>Viandes / poissons crus</td><td class="r">J1–J2</td><td>Poulet LUN + MAR et saumon DIM au frigo · colin, steaks hachés, dinde et poulet MER → SAM congelés (1 portion = 1 sac)</td></tr>
+        <tr><td>Lentilles nature</td><td class="r">4–5 j</td><td>Assaisonner minute</td></tr>
+        <tr><td>Quinoa nature</td><td class="r">4–5 j</td><td>Mieux si ferme</td></tr>
+        <tr><td>Patate douce</td><td class="r">3–4 j</td><td>Égoutter + refroidir à plat</td></tr>
+        <tr><td>Courgettes</td><td class="r">3–4 j</td><td>Pas de sel avant stockage</td></tr>
+        <tr><td>Sauce yaourt</td><td class="r">—</td><td>À la minute (1 min, pendant que la protéine cuit)</td></tr>
+        <tr><td>Yaourt grec ouvert</td><td class="r">3–4 j</td><td>Pots de 150 g : 100 g pour la sauce, les 50 g restants pour le lendemain · cuillère propre, fond du frigo</td></tr>
+        <tr><td>Vinaigrette citron/huile</td><td class="r">7–10 j</td><td>Sans laitier</td></tr>
+      </table>
+      <details class="block" style="margin-top:10px"><summary>🔥 Réchauffage</summary>
+        <div class="body"><ul>
+          <li><b>Déjeuner</b> (lentilles/quinoa/poulet) : +1 c.s. eau, couvrir sans sceller, 700–800 W 60–90 s, mélanger</li>
+          <li>Crudités : garder froides, vinaigrette à part, manger en premier</li>
+          <li><b>Dîner</b> : patate douce + courgettes 90–120 s couvercle entrouvert · huile/herbes après</li>
+          <li>Protéine du dîner : toujours cuite à la minute, jamais réchauffée</li>
+          <li>Décongélation : 24 h au frigo, jamais à l'ambiante, ne pas recongeler</li>
+        </ul></div>
+      </details>
+      <details class="block"><summary>🏷️ Étiquetage</summary>
+        <div class="body"><ul>
+          <li><code>DEJ-LUN-AAAA-MM-JJ</code> · <code>DIN-JEU-CONGEL-…</code> · <code>BOOST-Q</code> · <code>BOOST-PD</code></li>
+          <li>Couleurs : 🟢 déjeuner · 🔵 dîner · 🟡 boosters · 🔴 congélo</li>
+        </ul></div>
+      </details>
+    </div>
+  </section>
+
+  <!-- ============ TRACKER ============ -->
+  <section class="tab" id="tab-track">
+    <div class="card">
+      <h2>📊 Journal du soir</h2>
+      <p class="muted" style="margin-top:-4px;font-size:13px">2 chiffres le soir. L'app garde l'historique et calcule tes moyennes.</p>
+      <div class="field"><label>Tension ce soir <span class="val" id="tkTicsV">– / 10</span></label>
+        <input type="range" id="tkTics" min="0" max="10" step="1" value="3"></div>
+      <div class="field"><label>Sommeil (nuit précédente, Oura) <span class="val" id="tkSleepV">– / 10</span></label>
+        <input type="range" id="tkSleep" min="0" max="10" step="1" value="7"></div>
+      <button class="btn" id="saveTrack">💾 Enregistrer la journée</button>
+    </div>
+
+    <div class="card">
+      <h2>📈 7 derniers jours</h2>
+      <div class="grid3" id="trackStats"></div>
+      <div id="trackHist" style="margin-top:12px"></div>
+    </div>
+  </section>
+
+  <!-- ============ RÉGLAGES ============ -->
+  <section class="tab" id="tab-set">
+    <div class="card">
+      <h2>⚙️ Réglages</h2>
+      <div class="formrow"><label>Heure de réveil habituelle</label><input type="time" id="setWake" value="08:40"></div>
+      <div class="formrow"><label>Coucher habituel (endormissement)</label><input type="time" id="setBed" value="00:40">
+        <small class="muted" style="display:block;margin-top:4px">Valeur reprise chaque jour dans « Coucher estimé ce soir ». Les seuils du dîner (complet / allégé / minimal / sauté) et la routine pré-sommeil se calent dessus.</small></div>
+      <div class="formrow"><label>Poids (kg) — référence cibles énergie</label><input type="number" id="setWeight" value="80" min="40" max="160" step="1"></div>
+      <div class="formrow"><label>Petit-déjeuner par défaut</label>
+        <select id="setPd"><option value="avocat">½ avocat</option><option value="huile">Huile d'olive</option></select></div>
+      <div class="formrow"><label>Saison piscine (planning natation)</label>
+        <select id="setSeason">
+          <option value="auto">Auto (selon la date)</option>
+          <option value="summer">Horaires d'été</option>
+          <option value="high">Hors vacances</option>
+          <option value="lowsun">Dimanche basse saison</option>
+        </select>
+        <small class="muted" style="display:block;margin-top:4px">La séance du jour (A/B/C/D) et son horaire sont déduits automatiquement de cette saison + des exceptions, comme dans le Coach Natation.</small></div>
+    </div>
+
+    <div class="card">
+      <h2>🎯 Cibles énergie</h2>
+      <div class="kv"><span class="k">Journée normale</span><span class="v">2 250–2 350 kcal</span></div>
+      <div class="kv"><span class="k">Active / grosse charge</span><span class="v">2 300–2 450 kcal</span></div>
+      <div class="kv"><span class="k">Sport / grosse marche</span><span class="v">2 600 kcal +</span></div>
+      <div class="kv"><span class="k">Protéines</span><span class="v">155–175 g/j</span></div>
+      <div class="kv"><span class="k">Glucides (IG bas)</span><span class="v">200–222 g/j</span></div>
+      <div class="kv"><span class="k">Fibres</span><span class="v">46–52 g/j</span></div>
+      <p class="muted" style="font-size:12.5px;margin-top:8px">Cibles calées sur le soir du saumon. Les soirs colin / bœuf / dinde, le total réel est 80 à 100 kcal plus bas : écart assumé, à ne pas compenser.</p>
+    </div>
+
+    <div class="card">
+      <h2>💾 Données</h2>
+      <p class="muted" style="font-size:13px;margin-top:-4px">Tout est stocké en local sur cet appareil (rien n'est envoyé). Exporte pour sauvegarder ou transférer.</p>
+      <div class="row">
+        <button class="btn ghost sm" style="flex:1" id="expBtn">⬆️ Exporter</button>
+        <button class="btn ghost sm" style="flex:1" id="impBtn">⬇️ Importer</button>
+      </div>
+      <button class="btn danger sm" style="width:100%;margin-top:10px" id="resetAll">🗑️ Tout réinitialiser</button>
+      <input type="file" id="impFile" accept="application/json" style="display:none">
+      <p class="muted" id="dataMsg" style="font-size:12.5px;margin-top:8px"></p>
+    </div>
+
+    <div class="mantra">« Base stable = cerveau libre. Boosters = ajustement propre, sans improvisation. »</div>
+    <div class="foot">Coach Nutrition — Gold A · outil personnel hors-ligne · ne remplace pas un avis médical.</div>
+  </section>
+</div>
+
+<nav class="tabbar" id="tabbar">
+  <button data-t="now" class="on"><span class="i">🧭</span>Maintenant</button>
+  <button data-t="day"><span class="i">📋</span>Journée</button>
+  <button data-t="meal"><span class="i">🍽️</span>Repas</button>
+  <button data-t="batch"><span class="i">🧰</span>Batch</button>
+  <button data-t="track"><span class="i">📊</span>Tracker</button>
+  <button data-t="set"><span class="i">⚙️</span>Réglages</button>
+</nav>
+
+<script>
+"use strict";
+/* ============================================================
+   COACH NUTRITION — Gold A
+   Single-file, offline, localStorage. Vanilla JS.
+   Coeur : moteur de décision selon l'heure (decide()).
+   2026-11-10 : zéro caféine (chocolat et mentions de café retirés).
+   2026-11-11 : rotation des protéines du dîner (saumon le dimanche
+                uniquement, colin, bœuf 5 %, dinde) · oméga-3 au dîner ·
+                boosters Q / PD réservés aux jours de sport.
+   2026-11-27 : « Coucher estimé ce soir » dans le contexte du jour.
+                Les seuils du dîner (complet / allégé / minimal / sauté)
+                et la routine pré-sommeil se calent sur ce coucher au
+                lieu d'heures fixes. La journée court jusqu'à 05:00
+                (après minuit = encore la soirée de la veille).
+                Horaires des repas calés sur le réveil ET le coucher du
+                jour : déjeuner = petit-déj + 3 h 30 (plancher 13:00),
+                dîner = coucher − 4 h 10 (20:30 pour 00:40). « Réveil
+                tardif » = moins de ~13 h 10 entre réveil et coucher.
+                Chaque repas affiche sa cible (vert) et sa limite
+                (« début au plus tard ») dans « Tes horaires aujourd'hui ».
+                Limite ferme de chaque repas = heure de FIN au plus tard.
+                Le « début avant » est un repère pour 15 min à table.
+                Vérification complète : chaque ligne (petit-déj, déjeuner,
+                snack, dîner) est barrée quand sa fenêtre est passée ;
+                petit-déj manqué → déjeuner avancé d'1 h ; déjeuner tardif
+                → dîner allégé à l'heure prévue (plus de dîner décalé) ;
+                cartes de l'onglet Maintenant alignées sur ces limites.
+                Décisions : réveil tardif = moins de 12 h 40 d'éveil
+                (« après 12:00 » en référence, comme la fiche Variantes) ;
+                déjeuner manqué → pont skyr + pomme + amandes ; magnésium
+                calé sur le coucher (coucher − 7 h 40 / − 3 h 40).
+   2026-11-28 : contexte simplifié — les curseurs Readiness / Tension / Faim
+                sont remplacés par un interrupteur « Jour tendu » (remis
+                à zéro chaque matin) et trois boutons de faim.
+                Rythmes plus matinaux que 08:40 : plus de plancher fixe
+                09:00 / 13:00 — petit-déj à réveil + 25 min, déjeuner pas
+                avant réveil + 4 h 20 (13:00 en référence).
+============================================================ */
+
+const KEY = 'jc_nutri_v1';
+const $ = s => document.querySelector(s);
+const $$ = s => Array.from(document.querySelectorAll(s));
+
+/* ---------- temps ---------- */
+const pm = s => { if(!s) return 0; const [h,m]=s.split(':').map(Number); return h*60+m; };
+const fm = m => { m=((m%1440)+1440)%1440; return String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0'); };
+/* La journée « logique » court de 05:00 à 05:00 : entre minuit et 05:00 on est
+   encore dans la soirée de la veille (minutes 1440+, date de la veille). */
+const DAY_CUT = 300;
+const dayMin = m => m<DAY_CUT ? m+1440 : m;
+const logicalDate = () => { const d=new Date(); if(d.getHours()*60+d.getMinutes()<DAY_CUT) d.setDate(d.getDate()-1); return d; };
+const realNow = () => { const d=new Date(); return dayMin(d.getHours()*60+d.getMinutes()); };
+const isoOf = d => d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const todayStr = () => isoOf(logicalDate());
+const FR_DAYS=['dimanche','lundi','mardi','mercredi','jeudi','vendredi','samedi'];
+const FR_MON=['janv.','févr.','mars','avr.','mai','juin','juil.','août','sept.','oct.','nov.','déc.'];
+
+/* ---------- macros (kcal,p,g,l,fibres) ---------- */
+const MAC = {
+  pd_avocat:{kcal:880,p:56,g:71,l:45,f:16},
+  pd_huile:{kcal:850,p:55,g:65,l:45,f:14},
+  dej_base:{kcal:550,p:30,g:65,l:11,f:23},   // lentilles+quinoa+crudités sans poulet
+  poulet120:{kcal:140,p:30,g:0,l:3,f:0},
+  poulet150:{kcal:175,p:38,g:0,l:4,f:0},
+  diner_base:{kcal:430,p:8,g:55,l:14,f:11},   // patate douce 250 + courgettes 200 + sauce + huile 1 c.s., sans protéine
+  saumon140:{kcal:250,p:30,g:0,l:15,f:0},
+  saumon160:{kcal:290,p:35,g:0,l:17,f:0},
+  saumon180:{kcal:325,p:39,g:0,l:19,f:0},
+  colin200:{kcal:160,p:36,g:0,l:2,f:0},
+  boeuf200:{kcal:250,p:42,g:0,l:10,f:0},
+  dinde170:{kcal:180,p:38,g:0,l:3,f:0},
+  oil10:{kcal:90,p:0,g:0,l:10,f:0},           // 2ᵉ c.s. d'huile les soirs colin / dinde
+  pdouce_per100:{kcal:90,p:1,g:21,l:0,f:2},   // patate douce cuite /100g (pour ajuster)
+  q100:{kcal:120,p:4,g:22,l:2,f:3},
+  snack:{kcal:150,p:5,g:14,l:9,f:3}
+};
+function addMac(...xs){const o={kcal:0,p:0,g:0,l:0,f:0};xs.forEach(x=>{if(!x)return;for(const k in o)o[k]+=(x[k]||0)});return o;}
+function scale(m,f){const o={};for(const k in m)o[k]=m[k]*f;return o;}
+
+/* ---------- protéine du dîner : rotation par jour de la semaine ----------
+   index = getDay() 0..6 (Dim..Sam). Un seul poisson gras par semaine (saumon
+   le dimanche). oil = c.s. d'huile au service (2 = compense la protéine maigre).
+   Samedi = dîner hors batch. */
+const PROT_SAUMON = {k:'saumon',em:'🐟',name:'Saumon',g:'170–180 g',light:'140–160 g',oil:1,fish:true, mac:null,
+  cook:'four 200 °C 12–14 min (papillote) ou poêle peau 3–4 min + chair 2–3 min'};
+const PROT_COLIN  = {k:'colin', em:'🐟',name:'Colin / cabillaud',g:'200 g',light:'150–200 g',oil:2,fish:false,mac:MAC.colin200,
+  cook:'décongelé · four 200 °C papillote + citron 12 min, ou poêle 3–4 min/face'};
+const PROT_BOEUF  = {k:'boeuf', em:'🥩',name:'Steak haché bœuf 5 %',g:'2 × 100 g',light:'1–2 × 100 g',oil:1,fish:false,mac:MAC.boeuf200,
+  cook:'poêle moyen-vif 4–5 min/face, sans décongeler · cuit à cœur'};
+const PROT_DINDE  = {k:'dinde', em:'🦃',name:'Filet de dinde',g:'170 g',light:'120–170 g',oil:2,fish:false,mac:MAC.dinde170,
+  cook:'décongelée · aplatie à ~1,5 cm, poêle + 1 c.c. huile, 3–4 min/face · cuite à cœur'};
+const PROT_LIBRE  = {k:'libre', em:'🍽️',name:'Protéine maigre au choix (hors batch)',g:'150–200 g',light:'120–150 g',oil:1,fish:false,mac:MAC.dinde170,
+  cook:'au choix'};
+const DINNER_PROT = {0:PROT_SAUMON,1:PROT_COLIN,2:PROT_BOEUF,3:PROT_DINDE,4:PROT_BOEUF,5:PROT_DINDE,6:PROT_LIBRE};
+function dinnerProt(){ return DINNER_PROT[logicalDate().getDay()]; }
+function oilTxt(pr){ return pr.oil===2?'2 c.s.':'1 c.s.'; }
+
+/* ---------- état ---------- */
+const DEF = () => ({
+  date: todayStr(),
+  settings:{ wake:'08:40', bed:'00:40', mealDur:15, weight:80, pd:'avocat', seasonOverride:'auto' },
+  ctx:{ wake:'08:40', bed:'00:40', tendu:false, readiness:75, tics:2, faim:5, sport:'none', sportTime:'18:00', swimSession:null, tennisDur:90, tennisInt:'mod', sportManual:false, soiree:false },
+  planDate:null,
+  eaten:{ pd:false, dej:false, snack:false, diner:false, mg17:false, mg21:false, omega:false },
+  times:{ pd:null, dej:null, snack:null, diner:null },
+  calc:{ pd:'avocat', poulet:120, saumon:160, pdouce:250, q:false, snack:false },   // calc.saumon = portion de la protéine du dîner (0 = sauté)
+  shop:{},
+  sim:{ on:false, time:'' },
+  track:{}
+});
+let S = load();
+
+function load(){
+  try{
+    const raw = localStorage.getItem(KEY);
+    if(!raw) return DEF();
+    const s = Object.assign(DEF(), JSON.parse(raw));
+    // données d'avant le 2026-11-27 : pas encore de coucher du jour
+    if(!s.ctx.bed) s.ctx.bed = s.settings.bed || '00:40';
+    // rollover quotidien
+    if(s.date !== todayStr()){
+      // archive la veille
+      const e=s.eaten||{};
+      s.track[s.date] = Object.assign({}, s.track[s.date], {
+        repas:(e.pd?1:0)+(e.dej?1:0)+(e.diner?1:0), date:s.date
+      });
+      s.date = todayStr();
+      s.eaten = DEF().eaten;
+      s.times = DEF().times;
+      s.ctx.sport='none'; s.ctx.swimSession=null; s.ctx.tennisDur=90; s.ctx.tennisInt='mod'; s.ctx.sportManual=false; s.ctx.soiree=false; s.ctx.faim=5; s.ctx.tics=2; s.ctx.tendu=false;
+      s.ctx.wake = s.settings.wake;
+      s.ctx.bed = s.settings.bed;
+      s.sim={on:false,time:''};
+      s.calc = DEF().calc; s.calc.pd = s.settings.pd;
+    }
+    return s;
+  }catch(e){ return DEF(); }
+}
+function save(){ try{ localStorage.setItem(KEY, JSON.stringify(S)); }catch(e){ /* stockage indisponible : l'app continue sans mémoriser */ } }
+
+/* ============================================================
+   MOTEUR DE DÉCISION
+============================================================ */
+function nowMin(){ return (S.sim.on && S.sim.time) ? dayMin(pm(S.sim.time)) : realNow(); }
+
+/* ---------- coucher estimé du jour → seuils du dîner ----------
+   bedAbs() = endormissement estimé en minutes depuis 00:00 du jour
+   (un coucher avant midi = lendemain, donc +24 h).
+   Seuils = mêmes marges qu'avec le coucher de référence 00:40 :
+     complet jusqu'à  coucher − 3 h 40  (21:00 pour 00:40)
+     allégé  jusqu'à  coucher − 2 h 40  (22:00)
+     minimal jusqu'à  coucher − 1 h 50  (22:50), ensuite on saute. */
+function bedAbs(){ const b=pm(S.ctx.bed||S.settings.bed||'00:40'); return b<720 ? b+1440 : b; }
+/* durée de repas supposée pour déduire un « début au plus tard » indicatif (15 min = protocole) */
+function mealDur(){ return 15; }   // fixe : on ne sait pas à l'avance combien de temps dure un repas → la limite ferme est la FIN
+/* Ce qui compte pour le sommeil = l'heure de FIN du dîner :
+     complet : terminé ≥ 3 h 25 avant le coucher (21:15 pour 00:40)
+     allégé  : terminé ≥ 2 h 25 avant le coucher (22:15)
+   Début au plus tard = fin au plus tard − durée du repas. */
+function dinnerLimits(){ const b=bedAbs(), d=mealDur(); return { endFull:b-205, endLight:b-145, full:b-205-d, light:b-145-d, skip:b-110, routine:b-60, bed:b, dur:d }; }
+/* réveil tardif = journée trop courte pour 3 repas espacés de 3 h 30 / 4 h 30 :
+   moins de 12 h 40 entre réveil et coucher (= « réveil après 12:00 » pour un
+   coucher 00:40, comme dans la fiche Variantes).
+   magnésium : pris pendant les repas — 2 gélules à l'heure du snack, +1 au dîner les jours tendus. */
+/* 2 gélules avec le snack, +1 avec le dîner (étiquette : « pendant les repas »).
+   Snack à sauter (dîner trop proche) → les 2 gélules passent au déjeuner s'il reste à prendre, sinon au dîner. */
+function mgTimes(){
+  const sc=mealSchedule();
+  if(sc.snackRoom || sc.snackEaten) return { t1:sc.snack, l1:'le snack', t2:sc.din };
+  if(!sc.dejEaten && !sc.dejGone) return { t1:sc.dej, l1:'le déjeuner', t2:sc.din };
+  return { t1:sc.din, l1:'le dîner', t2:sc.din };
+}
+function lateWake(){ return bedAbs() - pm(S.ctx.wake) < 760; }
+
+function magnesiumPlan(){
+  const stress = isTendu();
+  const sf=swimFuel(), tf=tennisFuel();
+  const hardSport = (sf&&sf.mg21) || (tf&&tf.mg21);   // jour dur (B, C, tennis mod/fort)
+  return { dose17:2, dose21:(stress||hardSport)?1:0, stress, hardSport };
+}
+function omegaPlan(){
+  // 0 capsule le soir du saumon (dimanche, dîner non sauté), 2 capsules au dîner sinon
+  const fish = dinnerProt().fish && S.calc.saumon>0;
+  return { caps: fish?0:2, fish };
+}
+function fishToday(){ return omegaPlan().fish; }
+function omegaLine(){
+  const op=omegaPlan(); if(op.caps===0) return '';
+  return '🐟 Oméga-3 : <b>2 capsules pendant le repas</b>'+(dinnerProt().k==='libre'?' (0 si poisson gras au menu)':'')+'.';
+}
+
+/* ---------- séances de natation (horaires repris du Coach Natation) ----------
+   tier pilote la nutrition : hard = recharge ++, mod = soutien, easy = récup.
+   defTime = horaire type (saison normale) ; éditable ensuite. */
+const SWIM = {
+  A:{name:'Technique & Zone 2',  tier:'mod',  dur:50, defTime:'12:00', fuel:'soutien léger'},
+  B:{name:'Cardio VO₂',           tier:'hard', dur:50, defTime:'12:00', fuel:'recharge ++'},
+  C:{name:'Endurance full body',  tier:'hard', dur:60, defTime:'15:00', fuel:'recharge +'},
+  D:{name:'Récup anti-stress',    tier:'easy', dur:40, defTime:'15:00', fuel:'minimal'}
+};
+const SWIM_TIER_FR = {hard:'élevée', mod:'modérée', easy:'douce'};
+
+/* ---------- carburants sport ultra-précis (module sport v1.3) ----------
+   Valeurs kcal vérifiées v1.3 ; protocoles au gramme près par séance.
+   salmon180 = portion sport de la protéine du dîner : saumon 180 g le
+   dimanche, protéine du jour en portion pleine les autres soirs. */
+const FUEL_KCAL = { halfBanana:55, banana:110, q100:120, q150:180, pd150:135, pd250:225,
+  oil5g:45, appleAlmonds:155, skyr150:95, chicken150:45, salmon180:40 };
+const FUEL_FR = {
+  halfBanana:'½ banane (60 g)', banana:'banane entière (120 g)',
+  q100:'Q+100 (quinoa 220 g total)', q150:'Q+150 (quinoa +150 g)',
+  pd150:'PD+150 (patate douce 400 g total)', pd250:'PD+250 (patate douce 500 g total)',
+  oil5g:'huile d\'olive 1 c.c.', appleAlmonds:'1 pomme + 10 amandes',
+  skyr150:'skyr nature 150 g', chicken150:'poulet 150 g', salmon180:'protéine du dîner en portion pleine'
+};
+const fuelFr = c => FUEL_FR[c]||c;
+const fuelSum = arr => (arr||[]).reduce((s,c)=>s+(FUEL_KCAL[c]||0),0);
+const LUNCH_CODES=['q100','q150','chicken150'];
+const DINNER_CODES=['salmon180','pd150','pd250','oil5g'];
+
+/* SWIM_FUEL — protocole exact par séance. C a deux variantes selon l'horaire
+   (12:00 → déj suit la séance ; 15:00 → déj pré-fuel + récup skyr après). */
+const SWIM_FUEL = {
+  A:     { pre:null,         dej:['q100','chicken150'], snack:'std',          diner:[],                    mg21:false, kcal:[2450,2550] },
+  B:     { pre:'halfBanana', dej:['q100','chicken150'], snack:'appleAlmonds', diner:['salmon180'],         mg21:true,  kcal:[2650,2750] },
+  C_12h: { pre:'halfBanana', dej:['q100'],              snack:'appleAlmonds', diner:['salmon180','pd150'], mg21:true,  kcal:[2700,2800] },
+  C_15h: { preMeal:['q100'], post:['skyr150','halfBanana'], snack:'post',     diner:['salmon180','pd150'], mg21:true,  kcal:[2700,2800] },
+  D:     { pre:null,         dej:[],                    snack:'skyrIfHungry', diner:[],                    mg21:false, kcal:[2250,2350] }
+};
+/* TENNIS_FUEL — matrice 9 cases durée(min) × intensité. Écrite pour tennis
+   après-midi (PD au dîner). Sommes vérifiées v1.3. */
+const TENNIS_FUEL = {
+  60: { low: {pre:null,        intra:null,                              add:['pd150'],                                        mg21:false, kcal:[2450,2550]},
+        mod: {pre:'halfBanana',intra:null,                              add:['appleAlmonds','salmon180','pd150'],             mg21:true,  kcal:[2650,2700]},
+        high:{pre:'halfBanana',intra:null,                              add:['q100','appleAlmonds','salmon180','pd150'],      mg21:true,  kcal:[2750,2800]} },
+  90: { low: {pre:'halfBanana',intra:null,                              add:['q100','appleAlmonds'],                          mg21:false, kcal:[2600,2650]},
+        mod: {pre:'banana',    intra:null,                              add:['q100','appleAlmonds','salmon180','pd150'],      mg21:true,  kcal:[2800,2900]},
+        high:{pre:'banana',    intra:'½ banane à 60–75 min',            add:['q150','appleAlmonds','salmon180','pd150','oil5g'], mg21:true, kcal:[2950,3050]} },
+  120:{ low: {pre:'halfBanana',intra:'½ banane à 75 min si creux',      add:['q100','appleAlmonds','pd150'],                  mg21:false, kcal:[2700,2800]},
+        mod: {pre:'banana',    intra:'½ banane à 60–75 min',            add:['q150','appleAlmonds','salmon180','pd150','oil5g'], mg21:true, kcal:[2950,3050]},
+        high:{pre:'banana',    intra:'½ banane à 45 min + ½ banane à 90 min', add:['q150','chicken150','appleAlmonds','salmon180','pd250','oil5g'], mg21:true, kcal:[3150,3300]} }
+};
+const TENNIS_INT_FR = { low:'faible', mod:'modéré', high:'fort' };
+
+/* séance effective : jour tendu (readiness<70 ou tension≥6) → toute séance passe
+   en protocole D (règle 1 : on nourrit la séance réalisée, pas la planifiée). */
+function isTendu(){ return !!S.ctx.tendu; }
+function swimStress(){ return isTendu(); }
+function effSwim(){
+  if(S.ctx.sport!=='natation' || !S.ctx.swimSession) return null;
+  if(swimStress() && S.ctx.swimSession!=='D') return {sess:'D', downgraded:true, planned:S.ctx.swimSession};
+  return {sess:S.ctx.swimSession, downgraded:false, planned:S.ctx.swimSession};
+}
+function swimFuelKey(sess){
+  if(sess!=='C') return sess;
+  return pm(S.ctx.sportTime)>=pm('14:00') ? 'C_15h' : 'C_12h';
+}
+function swimFuel(){
+  const e=effSwim(); if(!e) return null;
+  return Object.assign({}, SWIM_FUEL[swimFuelKey(e.sess)], {sess:e.sess, downgraded:e.downgraded, planned:e.planned});
+}
+function tennisFuel(){
+  if(S.ctx.sport!=='tennis') return null;
+  const d=S.ctx.tennisDur||90, i=S.ctx.tennisInt||'mod';
+  const cell=(TENNIS_FUEL[d]&&TENNIS_FUEL[d][i])||TENNIS_FUEL[90].mod;
+  return Object.assign({}, cell, {dur:d, int:i});
+}
+/* boosters placés au déjeuner (codes) */
+function lunchBoosters(){
+  const sf=swimFuel();
+  if(sf){ return (sf.dej || sf.preMeal || []).slice(); }
+  const tf=tennisFuel();
+  if(tf){ return (tf.add||[]).filter(c=>LUNCH_CODES.includes(c)); }
+  return [];
+}
+/* boosters du dîner (codes), null si dîner standard */
+function dinnerBoost(){
+  const sf=swimFuel();
+  if(sf){ return sf.diner && sf.diner.length ? sf.diner.slice() : null; }
+  const tf=tennisFuel();
+  if(tf){ const d=(tf.add||[]).filter(c=>DINNER_CODES.includes(c)); return d.length?d:null; }
+  return null;
+}
+
+/* ---------- planning natation par date (repris du Coach Natation) ----------
+   transition 27 juin → 5 juil 2026, puis plans saisonniers par jour de semaine. */
+const SWIM_DATED = {
+  '2026-06-27':{type:'A',time:'15:00'}, '2026-06-28':{type:'B',time:'12:00'},
+  '2026-06-29':{type:'repos',time:'12:00'}, '2026-06-30':{type:'renfo',time:'12:00'},
+  '2026-07-01':{type:'reposactif',time:'12:00'}, '2026-07-02':{type:'mobilite',time:'12:00'},
+  '2026-07-03':{type:'C',time:'12:00'}, '2026-07-04':{type:'D',time:'15:00'},
+  '2026-07-05':{type:'tennis',time:'—'}
+};
+// index = getDay() 0..6 (Dim..Sam)
+const SWIM_PLAN_SUMMER = {1:{type:'repos',time:'12:00'},2:{type:'A',time:'12:00'},3:{type:'B',time:'12:00'},4:{type:'renfo',time:'12:00'},5:{type:'C',time:'12:00'},6:{type:'repos',time:'15:00'},0:{type:'D',time:'15:00'}};
+const SWIM_PLAN_HIGH   = {1:{type:'repos',time:'12:00'},2:{type:'A',time:'12:00'},3:{type:'B',time:'12:00'},4:{type:'renfo',time:'12:00'},5:{type:'reposactif',time:'12:00'},6:{type:'C',time:'15:00'},0:{type:'D',time:'15:00'}};
+const SWIM_PLAN_LOWSUN = {1:{type:'repos',time:'12:00'},2:{type:'A',time:'12:00'},3:{type:'B',time:'12:00'},4:{type:'renfo',time:'12:00'},5:{type:'reposactif',time:'12:00'},6:{type:'C',time:'15:00'},0:{type:'D',time:'10:30'}};
+const SWIM_SUMMER_START=new Date('2026-07-03'), SWIM_SUMMER_END=new Date('2026-08-30');
+const NONSWIM_FR = {repos:'Repos / marche légère', reposactif:'Repos actif', renfo:'Renforcement hors bassin', mobilite:'Mobilité / respiration', tennis:'Tennis'};
+
+function swimSeason(d){
+  const ov=S.settings.seasonOverride;
+  if(ov && ov!=='auto') return ov;
+  if(d>=SWIM_SUMMER_START && d<=SWIM_SUMMER_END) return 'summer';
+  return 'high';
+}
+function swimPlanForDate(d){
+  const k=isoOf(d);
+  if(SWIM_DATED[k]) return {...SWIM_DATED[k]};
+  const s=swimSeason(d);
+  const plan = s==='summer'?SWIM_PLAN_SUMMER : (s==='lowsun'?SWIM_PLAN_LOWSUN : SWIM_PLAN_HIGH);
+  return {...plan[d.getDay()]};
+}
+function todayPlan(){ return swimPlanForDate(new Date(logicalDate().toDateString())); }
+
+// applique le planning du jour au contexte (séance + horaire)
+function applyPlanning(){
+  const p=todayPlan();
+  if(SWIM[p.type]){ S.ctx.sport='natation'; S.ctx.swimSession=p.type; S.ctx.sportTime=p.time; }
+  else if(p.type==='tennis'){ S.ctx.sport='tennis'; S.ctx.swimSession=null; if(p.time && p.time!=='—') S.ctx.sportTime=p.time; }
+  else { S.ctx.sport='none'; S.ctx.swimSession=null; }
+  S.ctx.sportManual=false;
+}
+// une fois par jour : pré-remplir le sport depuis le planning (sauf override manuel du jour)
+function ensurePlanningForToday(){
+  if(S.planDate!==todayStr()){ applyPlanning(); S.planDate=todayStr(); save(); }
+}
+
+/* fenêtre d'effort du jour [début, fin] en minutes, ou null */
+function sportWindow(){
+  if(S.ctx.sport==='none' || !S.ctx.sportTime) return null;
+  const start=pm(S.ctx.sportTime);
+  let dur=60;
+  if(S.ctx.sport==='natation' && S.ctx.swimSession && SWIM[S.ctx.swimSession]) dur=SWIM[S.ctx.swimSession].dur;
+  else if(S.ctx.sport==='tennis') dur=S.ctx.tennisDur||90;
+  return {start, end:start+dur};
+}
+
+/* ---------- horaires recalculés selon l'heure réelle des repas ---------- */
+function humanGap(m){ m=Math.max(0,Math.round(m)); const h=Math.floor(m/60), mn=m%60; return (h?h+' h':'')+(mn?(h?' ':'')+String(mn).padStart(2,'0')+(h?'':' min'):(h?'':'0 min')); }
+
+function mealSchedule(){
+  const wake=pm(S.ctx.wake), bed=bedAbs(), t=nowMin();
+  const D=mealDur();
+  // écarts de début à début = durée du repas + 3 h 15 (4 h 15 avant le dîner) après la fin
+  const G1=195+D, G2=255+D, GS=195+D; // avec 15 min à table : 3h30, 4h30, 3h30
+  const T=S.times;
+  const sw=sportWindow();
+  // un repas ne doit pas démarrer dans les 75 min avant l'effort ni pendant
+  const inWin = x => sw && x>=sw.start-75 && x<=sw.end;
+  const late=lateWake();
+
+  /* --- Petit-déj : réveil + 25 min --- */
+  const pdPlan = wake+25;
+  // plancher du déjeuner : 13:00 en référence, avancé d'autant si le réveil est plus matinal que 08:40
+  const dejFloorT = Math.min(pm('13:00'), wake+260);
+  const pd = T.pd!=null ? T.pd : pdPlan;
+  const pdSkip = T.pd==null && late;                       // réveil tardif : PD sauté
+  /* --- Déjeuner prévu : PD + 3h30, pas avant réveil + 4h20 (= 13:00 en référence) ; réveil tardif → réveil + 40 --- */
+  const dejPlan = pdSkip ? Math.max(wake+40, Math.min(pm('13:00'), bed-235-D-G2)) : Math.max(dejFloorT, pd+G1);
+  // limites du petit-déj : au-delà, il s'empile avec le déjeuner
+  const pdEndMax = dejPlan-75, pdStartMax = pdEndMax-D;
+  const pdGone = T.pd==null && !late && t>pdStartMax;      // fenêtre passée sans PD
+  // PD non pris → le déjeuner devient le premier repas, avancé d'1 h
+  let dejReco = pdGone ? dejPlan-60 : dejPlan;
+  let dejConflict=false;
+  if(T.dej==null && inWin(dejReco)){ dejReco = sw.end+15; dejConflict=true; } // repoussé après la séance (récup)
+  const dej = T.dej!=null ? T.dej : dejReco;
+
+  /* --- Dîner : toujours à l'heure prévue = coucher − 4 h 10 (20:30 pour 00:40) --- */
+  const dinFloor = bed-235-D, dinCap = bed-210-D;
+  // limites du déjeuner :
+  //   jusqu'à dejStartMax → dîner complet ; ensuite, jusqu'à dejHardMax → dîner allégé ;
+  //   au-delà → on ne rattrape pas le déjeuner (snack si faim, dîner à l'heure prévue)
+  const dejStartMax = dinFloor-G2, dejEndMax = dejStartMax+D;
+  const dejHardMax = Math.min(Math.max(dejPlan,dejReco)+GS, dinFloor-180);
+  const dejGone = T.dej==null && t>dejHardMax;
+  let dinReco = dinFloor, dinConflict=false;
+  if(T.diner==null && inWin(dinReco)){ dinReco = sw.end+15; dinConflict=true; }
+  const lateLunch = T.dej!=null && T.dej>dejStartMax;      // déjeuner tardif → dîner allégé, à l'heure prévue
+  const dinOver = dinReco>dinCap;
+  if(dinOver) dinReco=dinCap;
+  const dinLate = dinOver || lateLunch;
+  const din = T.diner!=null ? T.diner : dinReco;
+
+  /* --- Snack : ~3h30 après le déj, optionnel s'il reste ≥2h avant le dîner --- */
+  const snackReco = dej+GS;
+  const snackRoom = (din - snackReco) >= 120;
+  const snack = T.snack!=null ? T.snack : snackReco;
+  const snackMax = din-120;
+
+  // début de la phase « midi » de l'onglet Maintenant
+  const midiStart = pdGone ? dejPlan-60 : (pdSkip ? dej-20 : dej-60);
+  const dejPlan0 = Math.max(dejFloorT, pdPlan+G1);       // déjeuner prévu si PD pris à l'heure
+  return { pd,dej,snack,din, dejReco,dinReco,dinCap,dinFloor,dinLate,lateLunch,snackReco,snackRoom,snackMax,late,
+    pdSkip,pdGone,pdEndMax,pdStartMax,dejGone,dejEndMax,dejStartMax,dejHardMax,midiStart,dur:D,
+    pdEaten:T.pd!=null, dejEaten:T.dej!=null, snackEaten:T.snack!=null, dinEaten:T.diner!=null,
+    dejGap:dej-pd, shifted:(T.pd!=null && dejReco>dejPlan0+30), sw, dejConflict, dinConflict };
+}
+
+/* coche/décoche un repas + capture l'heure réelle */
+function setEaten(meal, val){
+  S.eaten[meal]=val;
+  if(['pd','dej','snack','diner'].includes(meal)){
+    if(val && S.times[meal]==null) S.times[meal]=nowMin();
+    else if(!val) S.times[meal]=null;
+  }
+  save();
+}
+
+function dinnerMode(){
+  const t=nowMin();
+  const L=dinnerLimits();
+  if(S.eaten.diner) return 'done';
+  if(S.ctx.soiree) return 'soiree';
+  if(t>=L.skip) return 'skip';
+  if(t>=L.light) return 'verylight';
+  if(t>=L.full) return 'light';
+  if(dinnerBoost()) return 'boost';
+  if(mealSchedule().lateLunch) return 'light';            // déjeuner tardif → pas d'empilement
+  if(isTendu()) return 'lightstress';
+  if(S.ctx.faim<=3) return 'lighthunger';
+  return 'base';
+}
+
+function energyTarget(){
+  const sf=swimFuel();
+  if(sf){
+    const suffix = sf.sess==='D'?'récup' : (sf.sess==='A'?'soutien':'recharge');
+    return {lo:sf.kcal[0], hi:sf.kcal[1], label:'Natation '+sf.sess+(sf.downgraded?' (basculée)':'')+' — '+suffix};
+  }
+  const tf=tennisFuel();
+  if(tf) return {lo:tf.kcal[0], hi:tf.kcal[1], label:'Tennis '+(tf.dur===60?'1 h':tf.dur===90?'1 h 30':'2 h')+' · '+TENNIS_INT_FR[tf.int]};
+  if(S.ctx.sport==='autre') return {lo:2600,hi:2750,label:'Sport — recharge'};
+  if(isTendu()) return {lo:2200,hi:2300,label:'Récup douce'};
+  if(S.ctx.faim>=7) return {lo:2300,hi:2450,label:'Journée active'};
+  return {lo:2250,hi:2350,label:'Journée normale'};
+}
+
+/* construit la liste de cartes pour "Maintenant" */
+function decide(){
+  const t=nowMin();
+  const wake=pm(S.ctx.wake);
+  const cards=[];
+  const stress = isTendu();
+  const woke = t>=wake && t<=pm('14:00'); // vient de se lever (plage plausible)
+  const late = lateWake();
+  const L=dinnerLimits();
+  const bedTxt=fm(L.bed);
+  // phases calées sur les horaires du jour (12:00 / 16:30 / 19:30 en référence)
+  const SC=mealSchedule();
+  const MG=mgTimes();
+  const P_MIDI=SC.midiStart, P_APREM=(S.eaten.dej?SC.snackReco:SC.dejHardMax), P_SOIR=L.bed-310;
+
+  /* ---------- PRIMARY : focus selon la phase ---------- */
+  let P=null;
+
+  // PHASE NUIT (à moins de 1 h 50 du coucher estimé)
+  // dîner non pris : trop tard à moins de 1 h 50 du coucher · dîner pris : retour au calme 1 h avant le coucher
+  if(S.eaten.diner ? t>=L.routine : t>=L.skip){
+    if(!S.eaten.diner){
+      P={tone:'sleep',icon:'🌙',title:'Trop tard pour un vrai dîner — saute-le',
+        when:fm(t),
+        lines:[
+          'Si faim réelle : <b>skyr 150 g</b> OU <b>tisane + 5 amandes</b>. Rien de lourd.',
+          'Pas de patate douce ni de protéine cuisinée maintenant : digestion + glycémie perturberaient l\'endormissement.',
+          (t>=L.routine?'→ Lance le <b>retour au calme</b>':'→ Retour au calme à <b>'+fm(L.routine)+'</b>')+' (lumière ↓, respi 4-6).'
+        ],
+        why:'Au-delà de '+fm(L.skip)+', un dîner complet repousse l\'endormissement '+bedTxt+'. Mieux vaut un sommeil propre qu\'un repas de plus.'};
+    } else {
+      P={tone:'sleep',icon:'🌙',title:'Retour au calme — routine pré-sommeil',when:fm(t),
+        lines:['Lumière ↓, stop notifs, respiration 4-6.','Décompression anti-tension : auto-massage mâchoire/nuque, cohérence 3 min.','Au lit à <b>'+fm(L.bed-15)+'</b>, endormissement '+bedTxt+'.'],
+        why:'Le dîner est pris : la priorité bascule sur la fenêtre de sommeil.'};
+    }
+  }
+  // PHASE SOIR (dîner − 1 h → routine pré-sommeil)
+  else if(t>=P_SOIR){
+    if(!S.eaten.diner){
+      P=dinnerCard(t);
+    } else {
+      const mp=magnesiumPlan();
+      P={tone:'info',icon:'✅',title:'Dîner pris — soirée libre',when:fm(t),
+        lines:[
+          'Plus de repas ce soir. Si vraie faim : <b>skyr 150 g</b>, rien de lourd ni de sucré.',
+          mp.dose21 && !S.eaten.mg21 ? '🧲 Magnésium : <b>+1 gélule</b> si pas prise au dîner (jour tendu).' : '',
+          'Retour au calme à <b>'+fm(L.routine)+'</b>, dans '+humanGap(L.routine-t)+' (1 h avant le coucher '+bedTxt+').'
+        ].filter(Boolean),
+        why:'Entre le dîner et le retour au calme, ta soirée est libre : la seule règle est de ne pas remanger lourd.'};
+    }
+  }
+  // PHASE APRÈS-MIDI (à partir de l'heure du snack)
+  else if(t>=P_APREM){
+    if(S.ctx.soiree && !S.eaten.diner){
+      P=soireeCard(t);
+    } else {
+    const sc=mealSchedule();
+    const dm=dinnerMode();
+    const lines=[];
+    if(!S.eaten.dej) lines.push('Déjeuner non pris : <b>ne le rattrape pas maintenant</b> (il s\'empilerait avec le dîner). Prends un <b>pont</b> tout de suite : <b>skyr 150 g + 1 pomme + 10 amandes</b> (≈ 250 kcal, 20 g de protéines), puis dîner complet à l\'heure prévue.');
+    if(!S.eaten.snack && S.eaten.dej){
+      lines.push(sc.snackRoom?('Optionnel : <b>½ pomme + 5 amandes</b>, ou skyr si faim réelle.'):('Snack optionnel — dîner proche, tu peux le sauter.'));
+    }
+    if(!S.eaten.mg17){
+      lines.push('🧲 <b>Magnésium : 2 gélules'+(t>MG.t1+15?' maintenant</b> (prévues avec '+MG.l1+' de '+fm(MG.t1)+', pas encore cochées)':' avec '+MG.l1+'</b> ('+fm(MG.t1)+')')+(stress?' · +1 avec le dîner, jour tendu.':'.'));
+    }
+    lines.push('Dîner vers <b>'+fm(sc.din)+'</b> : <b>'+dinnerProt().name+'</b> → mode prévu : <b>'+dinnerModeLabel(dm)+'</b>.');
+    P={tone: stress?'adjust':'go',icon:'🍏',title:'Creux avant le dîner',when:fm(t),lines,
+      why:'Le snack est un signal de pause sans pic glycémique. Magnésium pris avec '+MG.l1+' : pendant un repas, comme le demande l\'étiquette.'};
+    }
+  }
+  // PHASE MIDI (déjeuner − 1 h → snack)
+  else if(t>=P_MIDI){
+    const sc=mealSchedule();
+    if(!S.eaten.dej){
+      if((S.times.pd!=null || sc.dejConflict) && t < sc.dej-20){
+        P=lunchWaitCard(t, sc);
+      } else {
+        P=lunchCard(t, late && !S.eaten.pd, sc);
+      }
+    } else {
+      const mgTxt = S.eaten.mg17 ? '' : (t>MG.t1+15 ? ' · <b>magnésium maintenant</b> (prévu avec '+MG.l1+', pas encore coché)' : ' · <b>magnésium avec '+MG.l1+'</b> ('+fm(MG.t1)+')');
+      P={tone:'info',icon:'✅',title:'Déjeuner pris',when:fm(t),
+        lines:['Hydrate-toi.',
+          (sc.snackRoom?('Prochain : <b>snack vers '+fm(sc.snack)+'</b>'):('Pas de snack (dîner proche)'))+mgTxt+'.',
+          'Dîner vers <b>'+fm(sc.din)+'</b>'+(sc.lateLunch?' en <b>version allégée</b> (déjeuner tardif, pour ne pas empiler).':'.')],
+        why:'Glycémie lissée par les lentilles/quinoa : pas besoin de re-manger avant le snack.'};
+    }
+  }
+  // PHASE MATIN
+  else {
+    if(S.eaten.pd){
+      const sc=mealSchedule();
+      P={tone:'info',icon:'✅',title:'Petit-déjeuner pris',when:fm(t),
+        lines:['Prochain repas : <b>Déjeuner Gold A vers '+fm(sc.dej)+'</b>'+((sc.shifted||sc.dejConflict)?' <span class="tag warn">décalé</span>':'')+'.'],
+        why: sc.dejConflict?('Déjeuner calé après ta natation de '+fm(sc.sw.start)+' — on ne mange pas un gros repas juste avant de nager, et on en fait le repas de récup.') : sc.shifted?('Petit-déj pris à '+fm(sc.pd)+' → on garde ~'+humanGap(sc.dejGap)+' avant le déjeuner pour ne pas empiler.'):'Matin neutre = glycémie stable, stimulation basse, tension ↓.'};
+    } else if(late){
+      P={tone:'adjust',icon:'⏭️',title:'Réveil tardif — saute le petit-déjeuner',when:fm(t),
+        lines:['N\'empile pas PD + déjeuner.','💧 Hydratation + lumière 5–10 min.','→ <b>Déjeuner Gold A vers '+fm(SC.dej)+'</b> : c\'est ton premier repas.','Snack léger vers '+fm(SC.snack)+' si besoin · dîner vers '+fm(SC.din)+'.'],
+        why:'Réveil tardif (moins de 12 h 40 avant le coucher '+bedTxt+') : deux repas rapprochés surchargent la digestion. On repart proprement sur le déjeuner.'};
+    } else if(t < wake+15){
+      P={tone:'wait',icon:'☀️',title:'Réveil — démarrage en douceur',when:fm(t),
+        lines:['💧 Hydratation <b>400–500 ml</b> · lumière 5–10 min.','Petit-déjeuner dans ~15–30 min.'],
+        why:'On réveille le corps avant de manger : meilleure tolérance, tension plus basse.'};
+    } else if(t > SC.pdStartMax){
+      P=bridgeCard(t, wake, SC);
+    } else {
+      P=breakfastCard(t);
+    }
+  }
+  cards.push(Object.assign({primary:true},P));
+
+  /* ---------- SPORT (carte dédiée) ---------- */
+  if(S.ctx.sport!=='none'){
+    cards.push(sportCard(t));
+  }
+
+  /* ---------- COMPLÉMENTS ---------- */
+  cards.push(suppCard(t));
+
+  /* ---------- PLAN DÉTAILLÉ DU DÎNER si on n'y est pas encore ---------- */
+  if(t<P_SOIR && !S.eaten.diner && S.ctx.soiree===false){
+    const dm=dinnerMode();
+    if(dm==='boost'||dm==='lightstress'||dm==='lighthunger'){
+      cards.push(dinnerPreview(dm));
+    }
+  }
+  return cards;
+}
+
+function dinnerModeLabel(m){
+  return {base:'complet',boost:'récup sport (+PD)',light:'allégé',lightstress:'doux (jour tendu)',lighthunger:'léger (peu de faim)',verylight:'minimal',skip:'sauté',soiree:'soirée',done:'pris'}[m]||m;
+}
+
+function breakfastCard(t){
+  const pd = S.calc.pd==='huile' ? 'huile d\'olive 1 c.s.' : '½ avocat';
+  return {tone:'go',icon:'🍳',title:'Petit-déjeuner Gold A',when:fm(t),
+    lines:[
+      'Œufs <b>×3</b> + <b>'+pd+'</b> + amandes 20 g + 1 tr. levain.',
+      'Smoothie : lait végétal 200 ml + whey 30 g + ½ banane + myrtilles 100 g + lin 1 c.s.',
+      '❌ Zéro caféine : ni café, ni thé, ni chocolat.',
+      '⏳ À <b>terminer au plus tard à '+fm(mealSchedule().pdEndMax)+'</b> ; plus tard, passe direct au déjeuner.'
+    ],
+    why:'Matin volontairement neutre : glycémie stable, stimulation basse → tension ↓ et concentration stable.'};
+}
+
+function bridgeCard(t, wake, sc){
+  const justWoke = t < wake + 75;
+  const dj=fm(sc.dej);
+  const lines=[];
+  if(justWoke){
+    lines.push('Tu viens de te lever et le déjeuner approche → ton <b>premier repas = le Déjeuner Gold A</b>.');
+    lines.push('Prends-le <b>maintenant ou d\'ici 30 min</b> — il remplace le petit-déj.');
+    lines.push('Si tu préfères tenir jusqu\'à '+dj+' : <b>pont léger</b> seulement — le smoothie seul <i>ou</i> 2 œufs.');
+  } else {
+    lines.push('Pas de petit-déj complet maintenant : il chevaucherait le déjeuner de '+dj+'.');
+    lines.push('Tiens jusqu\'au <b>Déjeuner Gold A ('+dj+')</b>.');
+    lines.push('Faim réelle ? <b>Pont léger</b> : smoothie seul ou ½ pomme + 5 amandes.');
+  }
+  return {tone:'adjust',icon:'🔀',title:'Déjeuner proche — passe au déjeuner',when:fm(t),lines,
+    why:'Petit-déj complet + déjeuner à moins de ~2 h d\'intervalle = empilement : digestion lourde, pic glycémique, tension ↑. On garde un seul vrai repas.'};
+}
+
+function lunchWaitCard(t, sc){
+  const lines=[
+    (sc.pdEaten?('Petit-déj pris à <b>'+fm(sc.pd)+'</b> → vise'):'Vise')+' le <b>Déjeuner Gold A vers '+fm(sc.dej)+'</b>'+((sc.shifted||sc.dejConflict)?' (décalé)':'')+'.'
+  ];
+  if(sc.dejConflict) lines.push('Tu nages à <b>'+fm(sc.sw.start)+'</b> → le déjeuner passe <b>après la séance</b> (récup). Avant : eau + collation légère si faim (½ banane + skyr), pas de gros repas.');
+  else lines.push('En attendant : eau, tiens sans grignoter.');
+  if(sc.shifted && !sc.dejConflict) lines.push('Le dîner reste vers <b>'+fm(sc.din)+'</b> — on ne décale pas tout, pour protéger le sommeil.');
+  return {tone:'wait',icon:'⏳',title:'Déjeuner — pas encore',when:fm(t),lines,
+    why: sc.dejConflict?'On ne mange pas un gros repas dans les ~75 min avant de nager : digestion lourde dans l\'eau. On en fait le repas de récup juste après.':'On garde ~'+humanGap(sc.dejGap)+' entre petit-déj et déjeuner : manger trop tôt relance la glycémie et rapproche tous les repas du soir.'};
+}
+
+function lunchCard(t, fromLateWake, sc){
+  const lb=lunchBoosters();
+  const big = lb.includes('chicken150') || S.ctx.faim>=6;
+  const poulet = big?'150 g':'120 g';
+  const sf=swimFuel();
+  const preFuelC = sf && sf.sess==='C' && swimFuelKey('C')==='C_15h' && !(sc && sc.dejConflict);
+  const lines=[];
+  if(fromLateWake) lines.push('Réveil tardif : c\'est ton <b>premier repas</b>, saute le petit-déj.');
+  if(preFuelC) lines.push('🏊 <b>Déjeuner pré-fuel</b> — à terminer ~1 h 40 avant ta séance de '+fm(pm(S.ctx.sportTime))+'. La récup (skyr + ½ banane) se prend juste après la séance.');
+  else if(sc && sc.dejConflict) lines.push('🏊 <b>Repas de récup post-natation</b> — protéine + glucides. Dîner vers '+fm(sc.din)+'.');
+  else if(sc && sc.shifted) lines.push('Décalé car petit-déj à '+fm(sc.pd)+' · <b>dîner maintenu vers '+fm(sc.din)+'</b>.');
+  const q = lb.includes('q150')?' + <b>Q+150</b>' : lb.includes('q100')?' + <b>Q+100</b> (quinoa 220 g total)' : '';
+  lines.push('Lentilles 200 g + quinoa 120 g'+q+' + <b>poulet '+poulet+'</b> + crudités 250 g.');
+  lines.push('Assaisonne <b>à l\'assiette</b> : huile 1 c.c. + citron + herbes + pincée de sel. Crudités d\'abord.');
+  if(!S.eaten.mg17 && mgTimes().l1==='le déjeuner') lines.push('🧲 Pas de snack aujourd\'hui → <b>magnésium : 2 gélules pendant ce déjeuner</b>.');
+  if(sc && t>sc.dejStartMax) lines.push('⚠️ Déjeuner tardif (après '+fm(sc.dejStartMax)+') → ce soir, <b>dîner en version allégée</b> à '+fm(sc.din)+', pour ne pas empiler.');
+  else if(sc) lines.push('⏳ À <b>terminer au plus tard à '+fm(sc.dejEndMax)+'</b> pour garder un dîner complet.');
+  return {tone:'go',icon:'🥗',title:'Déjeuner Gold A'+(lb.length?' — récup':''),when:fm(t),lines,
+    why:'Lentilles + quinoa = libération lente : énergie stable pendant ~3 h 30, sans coup de barre.'};
+}
+
+function dinnerCard(t){
+  const dm=dinnerMode();
+  if(dm==='soiree') return soireeCard(t);
+  const pr=dinnerProt();
+  const oLine=omegaLine();
+  const L=dinnerLimits();
+  const bedTxt=fm(L.bed);
+  if(dm==='boost'){
+    const boost=dinnerBoost()||[];
+    const full = boost.includes('salmon180');
+    const protTxt = pr.fish
+      ? ('Saumon <b>'+(full?'180 g':'160 g')+'</b>')
+      : ('<b>'+pr.name+' '+pr.g+'</b>'+(full?' (portion pleine)':''));
+    const pdLine = boost.includes('pd250')?'patate douce <b>250 g + PD+250</b> (500 g total)'
+                 : boost.includes('pd150')?'patate douce <b>250 g + PD+150</b> (400 g total)'
+                 : 'patate douce <b>250 g</b>';
+    const oil = boost.includes('oil5g')?' + <b>huile 1 c.c. en plus</b>':'';
+    const mp=magnesiumPlan();
+    return {tone:'boost',icon:'🔥',title:'Dîner récup (sport)',when:fm(t),
+      lines:[
+        protTxt+' + '+pdLine+' + courgettes 200 g + sauce yaourt'+oil+'.',
+        'Huile d\'olive <b>'+oilTxt(pr)+'</b> au service. Cuisson : '+pr.cook+'.',
+        'Recharge glycogène + récupération musculaire — <b>exactement</b> ces ajouts, rien de plus.',
+        'Mange vers <b>'+fm(L.bed-280)+'–'+fm(L.bed-250)+'</b>, <b>terminé ≤ '+fm(L.bed-205)+'</b>.'+(mp.dose21?' 🧲 Magnésium <b>+1 gélule pendant ce dîner</b>.':''),
+        oLine
+      ].filter(Boolean),
+      why:'La séance creuse les réserves : on remonte glucides et protéine avec les boosters du protocole, sans décaler le coucher '+bedTxt+'.'};
+  }
+  if(dm==='light'||dm==='lightstress'||dm==='lighthunger'){
+    const reason = dm==='light' ? (t>=L.full ? 'Il est tard ('+fm(t)+', coucher estimé '+bedTxt+')' : 'Déjeuner tardif (moins de 4 h 30 avant le dîner)')
+                 : dm==='lightstress' ? 'Readiness basse / tension ↑'
+                 : 'Peu de faim';
+    return {tone:'sleep',icon:'🌗',title:'Dîner allégé — protège le sommeil',when:fm(t),
+      lines:[
+        pr.name+' '+pr.light+' + patate douce <b>150 g</b> (au lieu de 250) + courgettes 200 g.',
+        'Huile : <b>1 c.s. maximum</b>, sauce légère, sel léger. Mange <b>tôt et calmement</b>.',
+        reason+' → on réduit la charge du soir.',
+        '⏳ À <b>terminer au plus tard à '+fm(L.endLight)+'</b> (repère : début avant '+fm(L.light)+').',
+        oLine
+      ].filter(Boolean),
+      why:'Une grosse assiette tardive élève glycémie et température corporelle = endormissement repoussé et sommeil plus léger.'};
+  }
+  if(dm==='verylight'){
+    return {tone:'sleep',icon:'🌙',title:'Dîner minimal — coucher proche',when:fm(t),
+      lines:[
+        'Protéine légère : petite portion de '+pr.name.toLowerCase()+' <b>ou</b> skyr 150 g + un peu de courgettes.',
+        'Patate douce <b>100 g max</b>, ou rien. Pas d\'huile.',
+        '⏳ À commencer <b>avant '+fm(L.skip)+'</b>. Retour au calme à '+fm(L.routine)+'.',
+        oLine
+      ].filter(Boolean),
+      why:'À moins de ~2 h 40 du coucher ('+bedTxt+'), on vise juste de quoi ne pas avoir faim, sans charger la digestion.'};
+  }
+  // base
+  return {tone:'go',icon:pr.em,title:'Dîner Gold A',when:fm(t),
+    lines:[
+      '<b>'+pr.name+' '+pr.g+'</b> + patate douce 250 g + courgettes 200 g + sauce yaourt-aneth 100 g.',
+      'Huile d\'olive <b>'+oilTxt(pr)+'</b> au service'+(pr.oil===2?' (compense la protéine maigre)':'')+', herbes, citron, sel léger.',
+      'Cuisson : '+pr.cook+'.',
+      '⏳ Version complète : <b>terminée au plus tard à '+fm(L.endFull)+'</b> (coucher estimé '+bedTxt+'). Repère : commence avant '+fm(L.full)+' si tu manges en '+L.dur+' min, plus tôt sinon.',
+      oLine,
+      S.eaten.mg17?'':'🧲 Magnésium : 2 gélules pendant ce repas, si pas encore prises.'
+    ].filter(Boolean),
+    why: pr.fish
+      ? 'Saumon (oméga-3) + patate douce (glucides du soir) soutiennent récupération et sommeil. Oméga-3 : 0 capsule ce soir.'
+      : 'Protéine maigre + patate douce (glucides du soir) soutiennent récupération et sommeil. Un seul saumon par semaine (dimanche) : les autres soirs, les oméga-3 viennent des capsules.'};
+}
+
+function dinnerPreview(dm){
+  const din = mealSchedule().din;
+  const base = dinnerCard(din);
+  return Object.assign({}, base, {primary:false, when:'plan '+fm(din), icon:'🗓️', title:'Plan du dîner — '+dinnerModeLabel(dm)});
+}
+
+function soireeCard(t){
+  return {tone:'adjust',icon:'🍷',title:'Mode soirée',when:fm(t),
+    lines:[
+      'Avant de sortir : <b>repas d\'ancrage léger</b> — protéine maigre + légumes, <b>peu de glucides</b> (ex. œufs/poulet + crudités).',
+      'La nourriture de la soirée <b>compte comme ton dîner</b> : pas de double dîner en rentrant.',
+      'Hydrate-toi, magnésium avec '+mgTimes().l1+' ('+fm(mgTimes().t1)+') comme d\'habitude.',
+      'En rentrant tard : <b>rien de lourd</b>, direct routine pré-sommeil.'
+    ],
+    why:'L\'ancrage évite d\'arriver affamé (et de surconsommer). Limiter les glucides + l\'alcool tardif protège l\'endormissement.'};
+}
+
+function sportCard(t){
+  const isSwim = S.ctx.sport==='natation';
+  const sf=swimFuel(), tf=tennisFuel();
+  const sess = (isSwim && S.ctx.swimSession) ? SWIM[S.ctx.swimSession] : null;
+  const icon = isSwim?'🏊':(S.ctx.sport==='tennis'?'🎾':'🏃');
+  const durLbl = tf?(tf.dur===60?' 1 h':tf.dur===90?' 1 h 30':' 2 h'):'';
+  const title = (isSwim?('Natation'+(S.ctx.swimSession?' '+S.ctx.swimSession:'')):(S.ctx.sport==='tennis'?('Tennis'+durLbl):'Sport'))+' — carburant & récup';
+  const sw=sportWindow(); const st=sw?sw.start:pm(S.ctx.sportTime); const en=sw?sw.end:st+60;
+  const easy = (sf && sf.sess==='D') || (tf && tf.int==='low' && tf.dur<=60);
+  const pre = sf?sf.pre:(tf?tf.pre:null);       // ½ banane / banane pré-séance
+  const intra = tf?tf.intra:null;                // ravitaillement pendant (tennis long)
+  const c15 = sf && sf.sess==='C' && swimFuelKey('C')==='C_15h';
+  const lines=[]; let tone='boost';
+  if(sf && sf.downgraded) lines.push('⚠️ Readiness basse / tension ↑ → séance <b>'+sf.planned+' nourrie comme une D</b> : base stricte, zéro booster. On nourrit la séance réalisée, pas la planifiée.');
+  if(t < st-45){
+    if(pre) lines.push('⏱️ <b>T-45 ('+fm(st-45)+')</b> : <b>'+fuelFr(pre)+'</b> — obligatoire, protection n°1 contre l\'hypoglycémie d\'effort (→ tremblements, tension ↑). Eau 400–500 ml.');
+    else lines.push('Avant ('+fm(st)+') : eau 400–500 ml. Séance '+(easy?'douce':'modérée')+' → pas de collation nécessaire si le repas précédent est pris. <b>Pas de gros repas dans les ~75 min avant.</b>');
+  } else if(t < st){
+    lines.push(pre?('<b>'+fuelFr(pre)+' maintenant</b> si pas encore fait, + eau 400–500 ml.'):'Eau 400–500 ml. Rien de lourd maintenant.');
+  } else if(t < en){
+    tone='adjust';
+    lines.push('Séance en cours : <b>aucun repas</b>.'+(intra?(' Ravitaillement : <b>'+intra+'</b>.'):''));
+  } else if(t < en+120){
+    if(c15) lines.push('🪟 <b>Récup immédiate</b> : skyr nature 150 g + ½ banane (glucides rapides + protéine). Le dîner récup viendra ce soir.');
+    else lines.push('🪟 Fenêtre récup (≤2 h) : '+(dinnerBoost()?'<b>protéine + glucides</b> — repas du protocole':'<b>repas Gold A normal</b>')+(isSwim?', ou skyr + fruit en attendant.':'.'));
+    if(isSwim) lines.push('💧 Hydratation : <b>500–750 ml dans les 2 h</b> (la sueur est invisible dans l\'eau).');
+  } else {
+    lines.push('Récup : assure ta protéine du jour (≈155–175 g)'+(dinnerBoost()?' + le dîner du protocole.':'.'));
+  }
+  if(sess && !(sf&&sf.downgraded)) lines.push('Séance <b>'+S.ctx.swimSession+'</b> · '+sess.name+' — intensité '+SWIM_TIER_FR[sess.tier]+' → '+sess.fuel+'.');
+  if(isSwim) lines.push('Natation : appétit souvent décalé — ne saute pas la recharge même sans faim immédiate.');
+  const sc=mealSchedule();
+  if(sc.dejConflict) lines.push('↪️ Déjeuner repoussé <b>après la séance, vers '+fm(sc.dej)+'</b> (fenêtre récup).');
+  if(sc.dinConflict) lines.push('↪️ Dîner repoussé <b>après la séance, vers '+fm(sc.din)+'</b>.');
+  return {tone,icon,title,lines,
+    why: easy
+      ? 'Séance douce = récup : le coût est absorbé par la base Gold A, aucune surcharge calorique. On ne mange pas un gros repas juste avant l\'effort.'
+      : 'Cible énergie calée sur la séance. Ajouts = exactement ceux du protocole (½ banane pré-séance + boosters aux repas), jamais tout le menu ni à l\'envie.'};
+}
+
+function suppCard(t){
+  const mp=magnesiumPlan(); const op=omegaPlan(); const MG=mgTimes();
+  const lines=[];
+  lines.push('🧲 Magnésium : <b>2 gél avec '+MG.l1+'</b> ('+fm(MG.t1)+')'+(S.eaten.mg17?' ✅':'')+(mp.dose21?' · <b>+1 avec le dîner</b> ('+fm(MG.t2)+')'+(S.eaten.mg21?' ✅':'')+', jour tendu':'')+'.');
+  if(op.caps===0) lines.push('🐟 Oméga-3 : <b>0 capsule</b> (saumon ce soir).');
+  else lines.push('🐟 Oméga-3 : <b>2 capsules au dîner</b>, pendant le repas (pas de poisson gras ce soir)'+(S.eaten.omega?' ✅':'')+'.');
+  return {tone:'info',icon:'💊',title:'Compléments du jour',lines,
+    why:mp.stress?'Readiness basse ou tension ≥6 → on active la 3ᵉ gélule, avec le dîner.':'Jour standard : dose minimale efficace, on ne sur-dose pas.'};
+}
+
+/* ============================================================
+   RENDU
+============================================================ */
+function vcardHTML(c){
+  return `<div class="vcard ${c.tone}${c.primary?' primary':''}">
+    <div class="vc-h"><span class="vc-ic">${c.icon}</span><b>${c.title}</b>${c.when?`<span class="vc-when">${c.when}</span>`:''}</div>
+    ${c.lines.map(l=>`<div class="vc-l">${l}</div>`).join('')}
+    ${c.why?`<div class="vc-why">💡 ${c.why}</div>`:''}
+  </div>`;
+}
+
+function renderHero(){
+  const t=nowMin(); const tgt=energyTarget(); const dm=dinnerMode();
+  const d=logicalDate();
+  const greet = t<pm('12:00')?'Bonjour':t<pm('18:00')?'Bon après-midi':'Bonsoir';
+  $('#dateBadge').textContent = FR_DAYS[d.getDay()]+' '+d.getDate()+' '+FR_MON[d.getMonth()];
+  $('#targetPill').textContent = '🎯 '+tgt.lo.toLocaleString('fr-FR')+'–'+tgt.hi.toLocaleString('fr-FR')+' kcal';
+  const chips=[];
+  chips.push('<span class="chip">'+tgt.label+'</span>');
+  if(S.ctx.sport!=='none') chips.push('<span class="chip">'+(S.ctx.sport==='natation'?('🏊 Natation'+(S.ctx.swimSession?' '+S.ctx.swimSession:'')):(S.ctx.sport==='tennis'?'🎾 Tennis':'🏃 Sport'))+'</span>');
+  if(S.ctx.soiree) chips.push('<span class="chip">🍷 Soirée</span>');
+  if(dm!=='base'&&dm!=='done') chips.push('<span class="chip">Dîner : '+dinnerModeLabel(dm)+'</span>');
+  $('#hero').innerHTML = `
+    <div class="mini">
+      <div>
+        <div class="sub">${greet}</div>
+        <div class="clock">${fm(t)}</div>
+      </div>
+      <button class="simbtn" id="simBtn">${S.sim.on?'🕐 '+S.sim.time+' (simulé)':'🕐 Simuler'}</button>
+    </div>
+    <div class="when">${chips.join('')}</div>
+    <div id="simBox" style="display:none;gap:8px;align-items:center;margin-top:10px">
+      <input type="time" id="simIn" style="flex:1;padding:8px 10px">
+      <button class="simbtn" id="simOk" style="padding:9px 14px;font-size:13px">Simuler cette heure</button>
+    </div>`;
+  $('#simBtn').onclick=()=>{
+    if(S.sim.on){ S.sim={on:false,time:''}; save(); renderNow(); return; }
+    const box=$('#simBox'); box.style.display = box.style.display==='none' ? 'flex' : 'none';
+    if(box.style.display==='flex'){ $('#simIn').value=fm(realNow()); }
+  };
+  $('#simOk').onclick=()=>{ const v=$('#simIn').value; if(v){ S.sim={on:true,time:v}; save(); renderNow(); } };
+}
+
+function renderNow(){
+  renderHero();
+  renderSchedule();
+  $('#nowVerdicts').innerHTML = decide().map(vcardHTML).join('');
+  // résumé contexte
+  const parts=[];
+  if(isTendu()) parts.push('jour tendu');
+  parts.push('coucher '+fm(bedAbs()));
+  if(S.ctx.sport!=='none') parts.push(S.ctx.sport);
+  if(S.ctx.soiree) parts.push('soirée');
+  $('#ctxSummary').textContent = parts.join(' · ');
+}
+
+function renderSchedule(){
+  const sc=mealSchedule();
+  const pr=dinnerProt();
+  const L=dinnerLimits();
+  const t=nowMin();
+  // Chaque ligne : heure cible (vert) + limites. Heure barrée = fenêtre passée sans repas coché.
+  /* petit-déj */
+  const pdOff = sc.pdSkip || sc.pdGone;
+  const pdRow = {k:'pd', em:'🍳', name:'Petit-déj', time:sc.pd, eaten:sc.pdEaten, off:pdOff,
+    max:pdOff?null:sc.pdStartMax, end:pdOff?null:sc.pdEndMax,
+    note: sc.pdSkip?'à sauter — réveil tardif'
+        : sc.pdGone?('fenêtre passée depuis '+fm(sc.pdStartMax)+(sc.dejGone?'':' → passe direct au déjeuner'))
+        : ('réveil + '+humanGap(sc.pd-pm(S.ctx.wake))+' · plus tard → direct le déjeuner')};
+  /* déjeuner */
+  const dejBase = {k:'dej', em:'🥗', name:'Déjeuner', time:sc.dej, eaten:sc.dejEaten};
+  const dejWhy = sc.dejConflict?'après la natation — récup':((sc.pdSkip||sc.pdGone)?'premier repas du jour':(humanGap(sc.dejGap)+' après le début du petit-déj'));
+  let dejRow;
+  if(sc.dejEaten) dejRow=dejBase;
+  else if(sc.dejGone) dejRow=Object.assign(dejBase,{off:true,
+      note:'fenêtre passée depuis '+fm(sc.dejHardMax)+(t<sc.din?' → ne le rattrape pas : pont skyr + pomme + amandes, puis dîner à l\'heure prévue':'')});
+  else if(t<=sc.dejStartMax && sc.dej<=sc.dejStartMax) dejRow=Object.assign(dejBase,{max:sc.dejStartMax, end:sc.dejEndMax,
+      note:dejWhy+' · plus tard → dîner allégé'});
+  else dejRow=Object.assign(dejBase,{max:sc.dejHardMax, pre:'dîner allégé ensuite',
+      note:'limite pour un dîner complet passée ('+fm(sc.dejStartMax)+') → encore possible, mais dîner en version allégée'});
+  /* snack */
+  const snackGone = !sc.snackEaten && sc.snackRoom && t>sc.snackMax;
+  const snackRow = {k:'snack', em:'🍏', name:'Snack', time:sc.snack, eaten:sc.snackEaten, off:!sc.snackRoom||snackGone,
+    max:(sc.snackRoom&&!snackGone)?sc.snackMax:null,
+    note: !sc.snackRoom?'à sauter (dîner proche)' : snackGone?('fenêtre passée depuis '+fm(sc.snackMax)+' → on le saute') : 'optionnel · plus tard → on le saute'};
+  /* dîner : la ligne suit la version encore possible à l'heure qu'il est */
+  const dinBase={k:'diner',em:pr.em, name:'Dîner', time:sc.din, eaten:sc.dinEaten};
+  const dmNow=dinnerMode();
+  let dinRow;
+  if(sc.dinEaten) dinRow=dinBase;
+  else if(t<=L.full && !sc.dinLate && (dmNow==='lightstress'||dmNow==='lighthunger')) dinRow=Object.assign(dinBase,{max:L.light, end:L.endLight, pre:'version allégée',
+      note: pr.name+' · '+(dmNow==='lightstress'?'jour tendu':'peu de faim')+' → version allégée'});
+  else if(t<=L.full && !sc.dinLate) dinRow=Object.assign(dinBase,{max:L.full, end:L.endFull, pre:'version complète',
+      note: pr.name+' · fin '+humanGap(L.bed-L.endFull)+' avant le coucher · plus tard → version allégée'});
+  else if(t<=L.light) dinRow=Object.assign(dinBase,{off:t>L.full, max:L.light, end:L.endLight, pre:'version allégée',
+      note: t>L.full?('dîner complet : fenêtre passée depuis '+fm(L.full)+' → version allégée'):(sc.lateLunch?'déjeuner tardif → version allégée, à l\'heure prévue':'repas tardifs → version allégée')});
+  else if(t<L.skip) dinRow=Object.assign(dinBase,{off:true, max:L.skip, pre:'version minimale',
+      note:'trop tard pour un vrai dîner → version minimale (skyr / petite protéine)'});
+  else dinRow=Object.assign(dinBase,{off:true, note:'à sauter — trop près du coucher'});
+  const rows=[pdRow, dejRow, snackRow, dinRow];
+  let html='<div class="card"><h2 style="margin:0 0 2px">🕐 Tes horaires aujourd\'hui</h2>'
+    +'<p class="muted" style="font-size:12.5px;margin:2px 0 8px"><b>En vert</b> : heure conseillée pour <b>commencer</b>, calculée depuis ton réveil et ton coucher estimé. <b>En dessous</b> : la <b>fin au plus tard</b> (limite ferme) et un repère de début pour '+sc.dur+' min à table. <b>Barré</b> : fenêtre passée sans repas coché. Coche un repas quand tu commences à manger : les suivants se recalent.</p>';
+  rows.forEach(r=>{
+    const right = r.eaten
+      ? `<input type="time" data-tk="${r.k}" value="${fm(r.time)}">`
+      : `<span class="schedReco${r.off?' off':''}">${fm(r.time)}</span>`
+        +(r.pre?`<div class="schedMax">${r.pre}</div>`:'')
+        +(r.end!=null?`<div class="schedMax end">fin au plus tard <b>${fm(r.end)}</b></div>`:'')
+        +(r.max!=null?`<div class="schedMax">${r.end!=null?'donc début avant':'début au plus tard'} <b>${fm(r.max)}</b></div>`:'');
+
+    html+=`<div class="schedRow">
+      <button class="schedChk ${r.eaten?'on':''}" data-sk="${r.k}" aria-label="${r.name}">${r.eaten?'✓':''}</button>
+      <div class="schedMid"><div class="schedName">${r.em} ${r.name}</div><div class="schedNote">${r.eaten?'début du repas — ajuste si besoin':r.note}</div></div>
+      <div class="schedRight">${right}</div>
+    </div>`;
+  });
+  if(sc.dejConflict) html+=`<div class="banner warn" style="margin-top:10px"><span class="ic">🏊</span><div>Natation à <b>${fm(sc.sw.start)}</b> : ton déjeuner tomberait pendant la séance. Il passe <b>après, vers ${fm(sc.dej)}</b> (fenêtre récup). <b>Collation légère avant</b> si faim (½ banane + skyr). Dîner vers <b>${fm(sc.din)}</b>.</div></div>`;
+  else if(sc.shifted) html+=`<div class="banner warn" style="margin-top:10px"><span class="ic">↪️</span><div>Petit-déj à <b>${fm(sc.pd)}</b> → déjeuner décalé à <b>~${fm(sc.dej)}</b>. Snack ${sc.snackRoom?'léger vers '+fm(sc.snack):'à sauter'}. Dîner maintenu vers <b>${fm(sc.din)}</b> pour ne pas perturber le sommeil.</div></div>`;
+  if(sc.lateLunch && !sc.dinEaten) html+=`<div class="banner warn" style="margin-top:10px"><span class="ic">🌙</span><div>Déjeuner commencé après <b>${fm(sc.dejStartMax)}</b> : le dîner reste à <b>${fm(sc.din)}</b>, mais en <b>version allégée</b> (patate douce 150 g, 1 c.s. d'huile maximum) pour ne pas empiler.</div></div>`;
+  if(!sc.dinEaten) html+=`<div class="bedLine">🌙 Coucher estimé <b>${fm(L.bed)}</b> → dîner <b>complet : terminé au plus tard à ${fm(L.endFull)}</b> (début ${fm(L.full)}) · allégé : terminé au plus tard à ${fm(L.endLight)} (début ${fm(L.light)}) · minimal : début avant ${fm(L.skip)}, ensuite on le saute. Retour au calme à <b>${fm(L.routine)}</b>.</div>`;
+  html+='</div>';
+  $('#schedule').innerHTML=html;
+  $$('#schedule .schedChk').forEach(b=>b.onclick=()=>{ const k=b.dataset.sk; setEaten(k, !S.eaten[k]); syncCtxInputs(); renderTimeline(); renderNow(); });
+  $$('#schedule input[type=time]').forEach(inp=>inp.onchange=()=>{ S.times[inp.dataset.tk]=dayMin(pm(inp.value)); save(); renderTimeline(); renderNow(); });
+}
+
+/* retour au calme : commence 1 h avant le coucher estimé (rappel Apple Watch) */
+function renderRoutine(){
+  const el=$('#sleepRoutine'); if(!el) return;
+  const b=bedAbs();
+  const rows=[
+    [60,'Retour au calme — lumière ↓, stop notifs, respi 4-6 ×2 min'],
+    [50,'Décompression anti-tension (étirements / auto-massage mâchoire-nuque / cohérence 3 min)'],
+    [40,'Temps neutre — lecture légère, rangement 5 min'],
+    [30,'Hygiène + préparer le lendemain'],
+    [20,'Atterrissage — aucun écran, respiration lente'],
+    [15,'Au lit (lit = sommeil)'],
+    [0,'Endormissement cible']
+  ];
+  el.innerHTML=rows.map(r=>`<div class="kv"><span class="k">${fm(b-r[0])}</span><span class="v">${r[1]}</span></div>`).join('');
+}
+
+function renderTimeline(){
+  const dm=dinnerMode();
+  const sc=mealSchedule();
+  const lb=lunchBoosters();
+  const pr=dinnerProt();
+  const dejBig = lb.includes('chicken150') || S.ctx.faim>=6;
+  const qLbl = lb.includes('q150')?' + Q+150' : lb.includes('q100')?' + Q+100' : '';
+  const snackSub = (swimFuel()&&swimFuel().snack==='post')?'skyr 150 g + ½ banane (post-séance)'
+    : (dinnerBoost()||lb.length)?'1 pomme + 10 amandes (jour sport)'
+    : (sc.snackRoom?'½ pomme + 5 amandes ou skyr':'optionnel — à sauter si dîner proche');
+  const items=[
+    {k:'pd', t:fm(sc.pd), em:'🍳', name:'Petit-déjeuner Gold A',
+      sub: S.calc.pd==='huile'?'œufs ×3 + huile + smoothie':'œufs ×3 + ½ avocat + smoothie'},
+    {k:'dej', t:fm(sc.dej), em:'🥗', name:'Déjeuner Gold A',
+      sub:'lentilles + quinoa + poulet '+(dejBig?'150 g':'120 g')+qLbl},
+    {k:'snack', t:fm(sc.snack), em:'🍏', name:'Snack contrôlé', sub:snackSub},
+    {k:'mg17', t:fm(mgTimes().t1), em:'🧲', name:'Magnésium', sub:'2 gélules avec '+mgTimes().l1+(magnesiumPlan().dose21?' (+1 avec le dîner)':'')},
+    {k:'diner', t:fm(sc.din), em:pr.em, name:'Dîner Gold A',
+      sub:pr.name.toLowerCase()+' '+pr.g+' + patate douce + courgettes — '+dinnerModeLabel(dm)+(omegaPlan().caps?' · oméga-3 ×2':'')}
+  ];
+  $('#timeline').innerHTML = items.map(it=>`
+    <label class="checkline ${S.eaten[it.k]?'done':''}">
+      <input type="checkbox" data-eat="${it.k}" ${S.eaten[it.k]?'checked':''}>
+      <span class="gt"><div class="t"><b>${it.t}</b> ${it.em} ${it.name}</div><div class="s">${it.sub}</div></span>
+    </label>`).join('');
+  $$('#timeline input[data-eat]').forEach(c=>c.onchange=e=>{
+    setEaten(e.target.dataset.eat, e.target.checked); renderTimeline(); renderNow();
+  });
+}
+
+function renderSuppsDay(){
+  const mp=magnesiumPlan(); const op=omegaPlan();
+  const rows=[
+    {k:'mg17', t:'🧲 Magnésium '+fm(mgTimes().t1), s:'2 gélules (≈180 mg) avec '+mgTimes().l1+(mgTimes().l1==='le snack'?' · snack sauté : avec le repas suivant':' (pas de snack aujourd\'hui)')},
+  ];
+  if(mp.dose21) rows.push({k:'mg21', t:'🧲 Magnésium '+fm(mgTimes().t2), s:'+1 gélule avec le dîner — jour tendu (readiness <70 ou tension ≥6)'});
+  rows.push({k:'omega', t:'🐟 Oméga-3', s: op.caps===0?'0 capsule — saumon ce soir':'2 capsules au dîner, pendant le repas — pas de poisson gras ce soir'});
+  $('#suppsDay').innerHTML = rows.map(r=>`
+    <label class="checkline ${S.eaten[r.k]?'done':''}">
+      <input type="checkbox" data-eat="${r.k}" ${S.eaten[r.k]?'checked':''} ${r.k==='omega'&&op.caps===0?'disabled':''}>
+      <span class="gt"><div class="t">${r.t}</div><div class="s">${r.s}</div></span>
+    </label>`).join('');
+  $$('#suppsDay input[data-eat]').forEach(c=>c.onchange=e=>{
+    S.eaten[e.target.dataset.eat]=e.target.checked; save(); renderSuppsDay(); renderNow();
+  });
+}
+
+/* ---- calculateur macros ---- */
+function dinnerProtMac(){
+  const pr=dinnerProt(); const c=S.calc;
+  if(pr.fish) return c.saumon>=180?MAC.saumon180 : c.saumon<=140?MAC.saumon140 : MAC.saumon160;
+  return pr.mac;
+}
+function calcMacros(){
+  const c=S.calc; let m=addMac();
+  if(c.pd==='avocat') m=addMac(m,MAC.pd_avocat);
+  else if(c.pd==='huile') m=addMac(m,MAC.pd_huile);
+  // déjeuner
+  if(c.poulet>0){
+    m=addMac(m,MAC.dej_base, c.poulet>=150?MAC.poulet150:MAC.poulet120);
+  }
+  if(c.q) m=addMac(m,MAC.q100);
+  // dîner : protéine du jour (rotation)
+  if(c.saumon>0){
+    const pr=dinnerProt();
+    // patate douce ajustée : diner_base inclut 250 g ; on corrige par delta
+    const delta=(c.pdouce-250)/100;
+    m=addMac(m, MAC.diner_base, dinnerProtMac(), scale(MAC.pdouce_per100, delta), pr.oil===2?MAC.oil10:null);
+  }
+  if(c.snack) m=addMac(m,MAC.snack);
+  return m;
+}
+function renderCalc(){
+  const c=S.calc;
+  const pr=dinnerProt();
+  segSet('#cMpd',c.pd); $('#cMpouletV').textContent = c.poulet>0?c.poulet+' g':'sauté';
+  segSet('#cMpoulet',String(c.poulet));
+  $('#cMsaumonV').textContent = c.saumon>0 ? (pr.fish?('Saumon '+(c.saumon>=180?'180 g':'160 g')):(pr.name+' '+pr.g)) : 'sauté';
+  segSet('#cMsaumon',String(c.saumon>0?(c.saumon>=180?180:160):0)); $('#cMpdouceV').textContent=c.pdouce+' g';
+  segSet('#cMpdouce',String(c.pdouce));
+  $('#cMq').checked=c.q; $('#cMsnack').checked=c.snack;
+  const m=calcMacros();
+  $('#macroStats').innerHTML=[
+    ['Protéines',Math.round(m.p)+' g','155–175'],
+    ['Glucides',Math.round(m.g)+' g','200–222'],
+    ['Lipides',Math.round(m.l)+' g','80–98'],
+    ['Fibres',Math.round(m.f)+' g','46–52']
+  ].map(s=>`<div class="stat"><div class="n sm">${s[1]}</div><div class="l">${s[0]}</div><div class="l">cible ${s[2]}</div></div>`).join('');
+  const tgt=energyTarget(); const kcal=Math.round(m.kcal);
+  const pct=Math.min(100,Math.round(kcal/tgt.hi*100));
+  const bar=$('#kcalBar'); bar.classList.toggle('over', kcal>tgt.hi);
+  bar.querySelector('span').style.width=pct+'%';
+  $('#kcalLine').textContent=kcal.toLocaleString('fr-FR')+' kcal';
+  $('#kcalNote').textContent='Cible '+tgt.label.toLowerCase()+' : '+tgt.lo.toLocaleString('fr-FR')+'–'+tgt.hi.toLocaleString('fr-FR')+' kcal'+(kcal>tgt.hi+150?' · au-dessus, reviens à la base':kcal<tgt.lo-200?' · un peu léger':' · ok');
+}
+
+/* ---- courses ---- */
+const SHOP = {
+  '🧰 Batch':['Lentilles vertes sèches 480 g','Quinoa trio sec 405 g (285 base + 120 boosters)','Patates douces 2,0 kg','Courgettes 1,3 kg','Persil ou coriandre 1 botte'],
+  '🍗 Protéines à la minute':['Filets de poulet 6 × 150 g (~900 g) — DLC ≥ mardi','Saumon 1 pavé surgelé nature 170–180 g (DIM)','Colin d\'Alaska ou cabillaud surgelé nature 200 g (LUN)','Steaks hachés pur bœuf 5 % MG surgelés 4 × 100 g (MAR + JEU)','Filets de dinde 2 × 170 g (MER + VEN) — à congeler au retour'],
+  '🍳 Petit-déj & snack — 7 j':['Œufs ×21','Avocats ×4 (2 mûrs + 2 fermes)','Pain levain complet ~350 g (farine complète en 1er)','Lait végétal non sucré 1,4 L','Whey isolate 210 g (vérifier le stock)','Bananes ×5','Myrtilles surgelées 700 g','Lin moulu 70 g','Amandes 180 g','Pommes ×6','Skyr nature 2 × 150 g — correctif faim (ne pas remplacer par un yaourt à la grecque)'],
+  '🥗 Crudités & sauces':['Carottes 600 g (~5)','Concombres ×2','Pousses / salade 300 g — DLC ≥ samedi suivant','Olives vertes faible sel (≥36)','Yaourt grec 0 % ou 2 % : 4 pots de 150 g (600 g) — étiquette : 9–10 g protéines /100 g · pas « à la grecque » entier · pas de pot de 1 kg','Citrons ×4','Aneth 1 botte (ou surgelé)'],
+  '🧂 Placard & boîtes':['Huile d\'olive · sel · herbes de Provence · paprika doux','Sacs zip congélation ×6 (4 poulet + 2 dinde)','Masking tape + feutre','6 boîtes déjeuner 0,38 L','6 boîtes dîner 0,76 L','4 petites boîtes ~0,2 L (3 BOOST-Q + 1 BOOST-PD)']
+};
+function renderShop(){
+  let h='';
+  for(const cat in SHOP){
+    h+='<details class="block" open><summary>'+cat+'</summary><div class="body">';
+    SHOP[cat].forEach((it,i)=>{
+      const id=cat+'_'+i; const on=!!S.shop[id];
+      h+=`<label class="checkline ${on?'done':''}"><input type="checkbox" data-shop="${id}" ${on?'checked':''}><span class="gt"><div class="t">${it}</div></span></label>`;
+    });
+    h+='</div></details>';
+  }
+  $('#shopping').innerHTML=h;
+  $$('#shopping input[data-shop]').forEach(c=>c.onchange=e=>{
+    S.shop[e.target.dataset.shop]=e.target.checked; save();
+    e.target.closest('.checkline').classList.toggle('done',e.target.checked);
+  });
+}
+
+/* ---- tracker ---- */
+function renderTrack(){
+  const arr=Object.values(S.track).filter(x=>x&&x.date).sort((a,b)=>b.date.localeCompare(a.date)).slice(0,7);
+  const ticsV=arr.filter(x=>x.tics!=null).map(x=>x.tics);
+  const sleepV=arr.filter(x=>x.sleep!=null).map(x=>x.sleep);
+  const avg=a=>a.length?(a.reduce((s,x)=>s+x,0)/a.length):null;
+  const at=avg(ticsV), as=avg(sleepV);
+  $('#trackStats').innerHTML=[
+    ['Tension soir', at!=null?at.toFixed(1):'–','moy. 7 j'],
+    ['Sommeil', as!=null?as.toFixed(1):'–','moy. 7 j'],
+    ['Jours suivis', String(arr.length),'sur 7']
+  ].map(s=>`<div class="stat"><div class="n">${s[1]}</div><div class="l">${s[0]}</div><div class="l">${s[2]}</div></div>`).join('');
+  if(!arr.length){ $('#trackHist').innerHTML='<p class="muted center">Aucune journée enregistrée pour l\'instant.</p>'; return; }
+  let h='<table class="tbl"><tr><th>Jour</th><th class="r">Tension</th><th class="r">Sommeil</th><th class="r">Repas</th></tr>';
+  arr.forEach(x=>{
+    const d=new Date(x.date+'T12:00');
+    h+=`<tr><td>${FR_DAYS[d.getDay()].slice(0,3)} ${d.getDate()}/${d.getMonth()+1}</td><td class="r">${x.tics!=null?x.tics:'–'}</td><td class="r">${x.sleep!=null?x.sleep:'–'}</td><td class="r">${x.repas!=null?x.repas+'/3':'–'}</td></tr>`;
+  });
+  h+='</table>';
+  $('#trackHist').innerHTML=h;
+}
+
+/* ---- helpers UI ---- */
+function segSet(sel,val){ $$(sel+' button').forEach(b=>b.classList.toggle('on', b.dataset.v===String(val))); }
+function bindSeg(sel,fn){ $$(sel+' button').forEach(b=>b.onclick=()=>{ segSet(sel,b.dataset.v); fn(b.dataset.v); }); }
+
+/* ============================================================
+   INIT / BINDINGS
+============================================================ */
+/* coucher estimé : valeur affichée + fenêtres du dîner qui en découlent */
+function renderBedHint(){
+  const L=dinnerLimits();
+  $('#bedVal').textContent=fm(L.bed);
+  $('#bedHint').innerHTML='Dîner complet : <b>terminé au plus tard à '+fm(L.endFull)+'</b> (début au plus tard '+fm(L.full)+') · allégé : terminé au plus tard à '+fm(L.endLight)+' · minimal : début avant '+fm(L.skip)+'. Retour au calme à <b>'+fm(L.routine)+'</b> (1 h avant). Revient chaque jour à la valeur des Réglages.';
+}
+
+function syncCtxInputs(){
+  $('#wakeIn').value=S.ctx.wake; $('#wakeVal').textContent=S.ctx.wake;
+  $('#bedIn').value=fm(bedAbs()); renderBedHint();
+  $('#tenduIn').checked=isTendu();
+  const fv = S.ctx.faim<=3 ? 2 : (S.ctx.faim>=6 ? 7 : 5);
+  segSet('#segFaim', fv);
+  $('#faimHint').textContent = fv===2 ? 'Peu de faim → dîner en version légère.' : fv===7 ? 'Faim forte → poulet 150 g au déjeuner (au lieu de 120 g).' : 'Portions standard.';
+  segSet('#segSport',S.ctx.sport);
+  $('#sportTimeWrap').style.display = S.ctx.sport==='none'?'none':'block';
+  $('#sportTimeIn').value=S.ctx.sportTime; $('#sportTimeVal').textContent=S.ctx.sportTime;
+  $('#swimSessWrap').style.display = S.ctx.sport==='natation'?'block':'none';
+  segSet('#segSwim', S.ctx.swimSession);
+  if(S.ctx.sport==='natation'){
+    const s=S.ctx.swimSession && SWIM[S.ctx.swimSession];
+    $('#swimHint').innerHTML = s ? ('Séance '+S.ctx.swimSession+' · '+s.name+' — '+S.ctx.sportTime+' · intensité '+SWIM_TIER_FR[s.tier]) : 'Choisis ta séance (l\'horaire type se remplit, modifiable).';
+  }
+  $('#tennisWrap').style.display = S.ctx.sport==='tennis'?'block':'none';
+  segSet('#segTennisDur', String(S.ctx.tennisDur||90));
+  segSet('#segTennisInt', S.ctx.tennisInt||'mod');
+  if(S.ctx.sport==='tennis'){
+    const tf=tennisFuel();
+    const pre = tf.pre?fuelFr(tf.pre)+' avant · ':'';
+    $('#tennisHint').innerHTML = 'Cible <b>'+tf.kcal[0].toLocaleString('fr-FR')+'–'+tf.kcal[1].toLocaleString('fr-FR')+' kcal</b> — '+pre+(tf.add||[]).map(fuelFr).join(' · ')+(tf.intra?' · pendant : '+tf.intra:'');
+  }
+  $('#soireeIn').checked=S.ctx.soiree;
+  // repas pris
+  const meals=[['pd','🍳 Petit-déj'],['dej','🥗 Déjeuner'],['snack','🍏 Snack'],['diner',dinnerProt().em+' Dîner']];
+  $('#eatenGrid').innerHTML=meals.map(m=>`
+    <button data-meal="${m[0]}" style="padding:9px 4px;border-radius:10px;border:1px solid var(--line);background:${S.eaten[m[0]]?'var(--primary)':'var(--surface)'};color:${S.eaten[m[0]]?'#fff':'var(--muted)'};font-weight:600;font-size:12px;cursor:pointer">${m[1]}</button>`).join('');
+  $$('#eatenGrid button[data-meal]').forEach(b=>b.onclick=()=>{
+    setEaten(b.dataset.meal, !S.eaten[b.dataset.meal]); syncCtxInputs(); renderTimeline(); renderNow();
+  });
+  renderPlanBanner();
+}
+
+function renderPlanBanner(){
+  const el=$('#planBanner'); if(!el) return;
+  const p=todayPlan();
+  let txt;
+  if(SWIM[p.type]) txt='Planning du jour : <b>Séance '+p.type+'</b> · '+SWIM[p.type].name+' · '+p.time;
+  else if(p.type==='tennis') txt='Planning du jour : <b>Tennis</b> · pas de natation';
+  else txt='Planning du jour : <b>'+(NONSWIM_FR[p.type]||'Repos')+'</b> · pas de séance piscine';
+  const diverged = S.ctx.sportManual;
+  el.style.display='flex';
+  el.querySelector('div').innerHTML = txt
+    + (diverged?' · <i>tu as choisi autre chose</i> <button id="planResetBtn" style="margin-left:4px;border:1px solid var(--primary);background:var(--surface);color:var(--primary);font-weight:700;font-size:12px;padding:3px 9px;border-radius:8px;cursor:pointer">↺ Suivre le planning</button>':'');
+  if(diverged){ const b=$('#planResetBtn'); if(b) b.onclick=()=>{ applyPlanning(); S.planDate=todayStr(); save(); syncCtxInputs(); renderNow(); }; }
+}
+
+function init(){
+  ensurePlanningForToday();
+  // settings
+  $('#setWake').value=S.settings.wake; $('#setBed').value=S.settings.bed;
+  $('#setWeight').value=S.settings.weight; $('#setPd').value=S.settings.pd;
+  $('#setSeason').value=S.settings.seasonOverride||'auto';
+
+  syncCtxInputs();
+  renderNow(); renderTimeline(); renderSuppsDay(); renderRoutine(); renderCalc(); renderShop(); renderTrack();
+
+  // tabs
+  $$('#tabbar button').forEach(b=>b.onclick=()=>{
+    $$('#tabbar button').forEach(x=>x.classList.remove('on')); b.classList.add('on');
+    $$('.tab').forEach(t=>t.classList.remove('on')); $('#tab-'+b.dataset.t).classList.add('on');
+    window.scrollTo(0,0);
+    if(b.dataset.t==='now'){ syncCtxInputs(); renderNow(); }
+    if(b.dataset.t==='day'){ renderTimeline(); renderSuppsDay(); renderRoutine(); }
+    if(b.dataset.t==='meal') renderCalc();
+    if(b.dataset.t==='track') renderTrack();
+  });
+
+  // contexte
+  $('#wakeIn').oninput=e=>{S.ctx.wake=e.target.value;$('#wakeVal').textContent=e.target.value;save();renderNow();};
+  $('#bedIn').oninput=e=>{ if(!e.target.value) return; S.ctx.bed=e.target.value; save(); renderBedHint(); renderRoutine(); renderTimeline(); renderNow(); };
+  $('#tenduIn').onchange=e=>{ S.ctx.tendu=e.target.checked; save(); renderNow(); renderTimeline(); renderSuppsDay(); };
+  bindSeg('#segFaim',v=>{ S.ctx.faim=+v; save(); syncCtxInputs(); renderNow(); renderTimeline(); });
+  bindSeg('#segSport',v=>{
+    S.ctx.sport=v; S.ctx.sportManual=true;
+    if(v!=='natation') S.ctx.swimSession=null;
+    save(); syncCtxInputs(); renderNow();
+  });
+  bindSeg('#segSwim',v=>{
+    S.ctx.swimSession=v; S.ctx.sportManual=true;
+    if(SWIM[v]) S.ctx.sportTime=SWIM[v].defTime;
+    save(); syncCtxInputs(); renderNow();
+  });
+  bindSeg('#segTennisDur',v=>{ S.ctx.tennisDur=+v; S.ctx.sportManual=true; save(); syncCtxInputs(); renderNow(); });
+  bindSeg('#segTennisInt',v=>{ S.ctx.tennisInt=v; S.ctx.sportManual=true; save(); syncCtxInputs(); renderNow(); });
+  $('#sportTimeIn').oninput=e=>{S.ctx.sportTime=e.target.value;S.ctx.sportManual=true;$('#sportTimeVal').textContent=e.target.value;save();renderNow();};
+  $('#soireeIn').onchange=e=>{S.ctx.soiree=e.target.checked;save();renderNow();};
+
+  // calculateur
+  bindSeg('#cMpd',v=>{S.calc.pd=v;save();renderCalc();});
+  bindSeg('#cMpoulet',v=>{S.calc.poulet=+v;save();renderCalc();});
+  bindSeg('#cMsaumon',v=>{S.calc.saumon=+v;save();renderCalc();renderSuppsDay();});
+  bindSeg('#cMpdouce',v=>{S.calc.pdouce=+v;save();renderCalc();});
+  $('#cMq').onchange=e=>{S.calc.q=e.target.checked;save();renderCalc();};
+  $('#cMsnack').onchange=e=>{S.calc.snack=e.target.checked;save();renderCalc();};
+
+  // courses
+  $('#resetShop').onclick=()=>{ S.shop={}; save(); renderShop(); };
+
+  // tracker
+  $('#tkTics').oninput=e=>$('#tkTicsV').textContent=e.target.value+' / 10';
+  $('#tkSleep').oninput=e=>$('#tkSleepV').textContent=e.target.value+' / 10';
+  $('#saveTrack').onclick=()=>{
+    const e=S.eaten;
+    S.track[S.date]=Object.assign({},S.track[S.date],{
+      date:S.date, tics:+$('#tkTics').value, sleep:+$('#tkSleep').value,
+      repas:(e.pd?1:0)+(e.dej?1:0)+(e.diner?1:0)
+    });
+    save(); renderTrack();
+    const btn=$('#saveTrack'); const o=btn.textContent; btn.textContent='✅ Enregistré'; setTimeout(()=>btn.textContent=o,1400);
+  };
+
+  // settings
+  $('#setWake').onchange=e=>{S.settings.wake=e.target.value;save();};
+  // le coucher habituel devient aussi le coucher estimé du jour
+  $('#setBed').onchange=e=>{ if(!e.target.value) return; S.settings.bed=e.target.value; S.ctx.bed=e.target.value; save(); syncCtxInputs(); renderRoutine(); renderTimeline(); renderNow(); };
+
+  $('#setWeight').onchange=e=>{S.settings.weight=+e.target.value;save();};
+  $('#setPd').onchange=e=>{S.settings.pd=e.target.value;S.calc.pd=e.target.value;save();renderCalc();};
+  $('#setSeason').onchange=e=>{S.settings.seasonOverride=e.target.value;applyPlanning();S.planDate=todayStr();save();syncCtxInputs();renderNow();};
+
+  // export/import/reset
+  const dataMsg = t => { const el=$('#dataMsg'); if(el){ el.textContent=t; } };
+  $('#expBtn').onclick=()=>{
+    const json=JSON.stringify(S,null,2);
+    // 1) copie dans le presse-papiers (fonctionne partout) · 2) téléchargement quand le navigateur l'autorise
+    try{ navigator.clipboard.writeText(json).then(()=>dataMsg('Sauvegarde copiée dans le presse-papiers : colle-la dans une note pour la garder.'),()=>{}); }catch(e){}
+    try{
+      const blob=new Blob([json],{type:'application/json'});
+      const a=document.createElement('a'); a.href=URL.createObjectURL(blob);
+      a.download='coach-nutrition-'+todayStr()+'.json'; a.click();
+    }catch(e){}
+  };
+  $('#impBtn').onclick=()=>$('#impFile').click();
+  $('#impFile').onchange=e=>{
+    const f=e.target.files[0]; if(!f) return;
+    const r=new FileReader();
+    r.onload=()=>{ try{ S=Object.assign(DEF(),JSON.parse(r.result)); save(); location.reload(); }catch(err){ dataMsg('Fichier invalide : ce n\'est pas une sauvegarde de l\'app.'); } };
+    r.readAsText(f);
+  };
+  // réinitialisation en deux clics (pas de fenêtre de confirmation)
+  let resetArmed=false;
+  $('#resetAll').onclick=()=>{
+    if(!resetArmed){ resetArmed=true; $('#resetAll').textContent='⚠️ Clique encore pour tout effacer'; setTimeout(()=>{ resetArmed=false; $('#resetAll').textContent='🗑️ Tout réinitialiser'; },4000); return; }
+    try{ localStorage.removeItem(KEY); }catch(e){}
+    location.reload();
+  };
+
+  // auto-refresh chaque minute (heure réelle)
+  setInterval(()=>{ if(!S.sim.on){ renderNow(); } }, 60000);
+}
+
+document.addEventListener('DOMContentLoaded', init);
+</script>
+</body>
+</html>
