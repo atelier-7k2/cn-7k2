@@ -682,7 +682,7 @@
       <h2>⚙️ Réglages</h2>
       <div class="formrow"><label>Heure de réveil habituelle</label><input type="time" id="setWake" value="08:40"></div>
       <div class="formrow"><label>Coucher habituel (endormissement)</label><input type="time" id="setBed" value="00:40">
-        <small class="muted" style="display:block;margin-top:4px">Valeur reprise chaque jour dans « Coucher estimé ce soir ». Les seuils du dîner (complet / allégé / minimal / sauté) et la routine pré-sommeil se calent dessus.</small></div>
+        <small class="muted" style="display:block;margin-top:4px">Valeur reprise chaque jour dans « Coucher estimé ce soir » (avancée d'un cran pendant un recalage). Les seuils du dîner (complet / allégé / minimal / sauté) et la routine pré-sommeil se calent dessus.</small></div>
       <div class="toggle" style="border-top:1px solid var(--line);margin-top:12px;padding-top:12px">
         <div><b style="font-size:14px">🧭 Recalage automatique du rythme</b><div class="muted" style="font-size:12px">Chaque matin, l'app avance ton réveil et ton coucher habituels d'un cran, jusqu'à la cible. Plus rien à ressaisir.</div></div>
         <label class="switch"><input type="checkbox" id="recalOn"><span class="slider"></span></label>
@@ -863,6 +863,13 @@ function recalDaysLeft(wake, bed, rc){
   const a=Math.max(0,pm(wake)-pm(rc.wake)), b=Math.max(0,bedAbsOf(bed)-bedAbsOf(rc.bed));
   return Math.ceil(Math.max(a,b)/rc.step);
 }
+/* Pendant le recalage, le coucher du soir est en avance d'un cran sur le coucher habituel :
+   on se couche ce soir à l'heure qui donne 8 h de sommeil avant le prochain réveil avancé. */
+function leadBed(st){
+  const rc=st.recal;
+  if(!rc || !rc.on || recalDone(st.wake, st.bed, rc)) return st.bed;
+  return recalNext(st.wake, st.bed, rc, 1).bed;
+}
 function daysBetween(a,b){ return Math.max(1, Math.round((new Date(b+'T12:00')-new Date(a+'T12:00'))/86400000)); }
 
 /* ---------- état ---------- */
@@ -908,7 +915,7 @@ function load(){
         if(recalDone(nx.wake, nx.bed, rc)){ rc.on=false; rc.reached=todayStr(); }
       }
       s.ctx.wake = s.settings.wake;
-      s.ctx.bed = s.settings.bed;
+      s.ctx.bed = leadBed(s.settings);
       s.sim={on:false,time:''};
       s.calc = DEF().calc; s.calc.pd = s.settings.pd;
     }
@@ -1895,7 +1902,7 @@ function bindSeg(sel,fn){ $$(sel+' button').forEach(b=>b.onclick=()=>{ segSet(se
 function renderBedHint(){
   const L=dinnerLimits();
   $('#bedVal').textContent=fm(L.bed);
-  $('#bedHint').innerHTML='Dîner complet : <b>terminé au plus tard à '+fm(L.endFull)+'</b> (début au plus tard '+fm(L.full)+') · allégé : terminé au plus tard à '+fm(L.endLight)+' · minimal : début avant '+fm(L.skip)+'. Retour au calme à <b>'+fm(L.routine)+'</b> (1 h avant). '+(S.settings.recal.on && !recalDone(S.settings.wake,S.settings.bed,S.settings.recal) ? ('🧭 Recalage : demain <b>'+recalNext(S.settings.wake,S.settings.bed,S.settings.recal,1).wake+' / '+recalNext(S.settings.wake,S.settings.bed,S.settings.recal,1).bed+'</b>.') : 'Revient chaque jour à la valeur des Réglages.');
+  $('#bedHint').innerHTML='Dîner complet : <b>terminé au plus tard à '+fm(L.endFull)+'</b> (début au plus tard '+fm(L.full)+') · allégé : terminé au plus tard à '+fm(L.endLight)+' · minimal : début avant '+fm(L.skip)+'. Retour au calme à <b>'+fm(L.routine)+'</b> (1 h avant). '+(S.settings.recal.on && !recalDone(S.settings.wake,S.settings.bed,S.settings.recal) ? ('🧭 Recalage : coucher avancé d\'un cran ce soir, pour un prochain réveil à <b>'+recalNext(S.settings.wake,S.settings.bed,S.settings.recal,1).wake+'</b>.') : 'Revient chaque jour à la valeur des Réglages.');
 }
 
 function syncCtxInputs(){
@@ -1942,8 +1949,9 @@ function renderRecal(){
   if(recalDone(w,b,rc)) el.innerHTML='Cible atteinte : <b>'+w+' / '+fm(bedAbsOf(b))+'</b>. Rien à avancer.';
   else {
     const nx=recalNext(w,b,rc,1), n=recalDaysLeft(w,b,rc);
-    el.innerHTML='Aujourd\'hui <b>'+w+' / '+fm(bedAbsOf(b))+'</b> → demain <b>'+nx.wake+' / '+nx.bed+'</b>. Cible '+rc.wake+' / '+rc.bed+' atteinte dans <b>'+n+' jour'+(n>1?'s':'')+'</b>.'
-      +'<br><span class="muted">Mets ton réveil sur l\'heure du lendemain : l\'app suit le plan, elle ne te réveille pas.</span>';
+    el.innerHTML='Cette nuit : coucher <b>'+nx.bed+'</b> (retour au calme '+fm(bedAbsOf(nx.bed)-60)+') → prochain réveil <b>'+nx.wake+'</b>. '
+      +'Cible '+rc.wake+' / '+rc.bed+' atteinte dans <b>'+n+' jour'+(n>1?'s':'')+'</b>.'
+      +'<br><span class="muted">Le coucher avance en même temps que le réveil qui suit : tu gardes tes 8 h de sommeil. Règle ton réveil sur '+nx.wake+' : l\'app suit le plan, elle ne te réveille pas.</span>';
   }
   $('#setWake').value=S.settings.wake; $('#setBed').value=S.settings.bed;
 }
@@ -1969,6 +1977,7 @@ function init(){
   $('#setWeight').value=S.settings.weight; $('#setPd').value=S.settings.pd;
   $('#setSeason').value=S.settings.seasonOverride||'auto';
   if(!S.settings.recal) S.settings.recal=RECAL_DEF();
+  if(S.settings.recal.on && !S.settings.recal.lead){ S.settings.recal.lead=true; if(S.ctx.bed===S.settings.bed) S.ctx.bed=leadBed(S.settings); save(); }
   renderRecal();
 
   syncCtxInputs();
@@ -2030,13 +2039,14 @@ function init(){
   };
 
   // settings
-  $('#setWake').onchange=e=>{S.settings.wake=e.target.value;save();renderRecal();};
-  $('#recalOn').onchange=e=>{ S.settings.recal.on=e.target.checked; save(); renderRecal(); renderBedHint(); };
-  $('#recalWake').onchange=e=>{ if(e.target.value){ S.settings.recal.wake=e.target.value; save(); renderRecal(); renderBedHint(); } };
-  $('#recalBed').onchange=e=>{ if(e.target.value){ S.settings.recal.bed=e.target.value; save(); renderRecal(); renderBedHint(); } };
-  bindSeg('#segRecalStep',v=>{ S.settings.recal.step=+v; save(); renderRecal(); renderBedHint(); });
+  $('#setWake').onchange=e=>{S.settings.wake=e.target.value;save();renderRecal();renderBedHint();};
+  const applyLead=()=>{ S.ctx.bed=leadBed(S.settings); save(); renderRecal(); syncCtxInputs(); renderRoutine(); renderTimeline(); renderNow(); };
+  $('#recalOn').onchange=e=>{ S.settings.recal.on=e.target.checked; applyLead(); };
+  $('#recalWake').onchange=e=>{ if(e.target.value){ S.settings.recal.wake=e.target.value; applyLead(); } };
+  $('#recalBed').onchange=e=>{ if(e.target.value){ S.settings.recal.bed=e.target.value; applyLead(); } };
+  bindSeg('#segRecalStep',v=>{ S.settings.recal.step=+v; applyLead(); });
   // le coucher habituel devient aussi le coucher estimé du jour
-  $('#setBed').onchange=e=>{ if(!e.target.value) return; S.settings.bed=e.target.value; S.ctx.bed=e.target.value; save(); syncCtxInputs(); renderRoutine(); renderTimeline(); renderNow(); renderRecal(); };
+  $('#setBed').onchange=e=>{ if(!e.target.value) return; S.settings.bed=e.target.value; S.ctx.bed=leadBed(S.settings); save(); syncCtxInputs(); renderRoutine(); renderTimeline(); renderNow(); renderRecal(); };
 
   $('#setWeight').onchange=e=>{S.settings.weight=+e.target.value;save();};
   $('#setPd').onchange=e=>{S.settings.pd=e.target.value;S.calc.pd=e.target.value;save();renderCalc();};
