@@ -683,7 +683,20 @@
       <div class="formrow"><label>Heure de réveil habituelle</label><input type="time" id="setWake" value="08:40"></div>
       <div class="formrow"><label>Coucher habituel (endormissement)</label><input type="time" id="setBed" value="00:40">
         <small class="muted" style="display:block;margin-top:4px">Valeur reprise chaque jour dans « Coucher estimé ce soir ». Les seuils du dîner (complet / allégé / minimal / sauté) et la routine pré-sommeil se calent dessus.</small></div>
-      <div class="formrow"><label>Poids (kg) — référence cibles énergie</label><input type="number" id="setWeight" value="80" min="40" max="160" step="1"></div>
+      <div class="toggle" style="border-top:1px solid var(--line);margin-top:12px;padding-top:12px">
+        <div><b style="font-size:14px">🧭 Recalage automatique du rythme</b><div class="muted" style="font-size:12px">Chaque matin, l'app avance ton réveil et ton coucher habituels d'un cran, jusqu'à la cible. Plus rien à ressaisir.</div></div>
+        <label class="switch"><input type="checkbox" id="recalOn"><span class="slider"></span></label>
+      </div>
+      <div id="recalBox" style="display:none">
+        <div class="grid2">
+          <div class="formrow"><label>Réveil visé</label><input type="time" id="recalWake" value="08:40"></div>
+          <div class="formrow"><label>Coucher visé</label><input type="time" id="recalBed" value="00:40"></div>
+        </div>
+        <div class="formrow"><label>Cran par jour</label>
+          <div class="seg" id="segRecalStep"><button data-v="15">15 min</button><button data-v="30" class="on">30 min</button><button data-v="45">45 min</button></div></div>
+        <div class="banner info" style="margin-top:4px"><span class="ic">🧭</span><div id="recalStatus"></div></div>
+      </div>
+      <div class="formrow"><label>Poids (kg) — référence du protocole (n'entre dans aucun calcul)</label><input type="number" id="setWeight" value="80" min="40" max="160" step="1"></div>
       <div class="formrow"><label>Petit-déjeuner par défaut</label>
         <select id="setPd"><option value="avocat">½ avocat</option><option value="huile">Huile d'olive</option></select></div>
       <div class="formrow"><label>Saison piscine (planning natation)</label>
@@ -766,6 +779,8 @@
                 déjeuner manqué → pont skyr + pomme + amandes ; magnésium
                 calé sur le coucher (coucher − 7 h 40 / − 3 h 40).
    2026-11-29 : samedi soir = dinde 170 g (protéine fixée, accompagnement hors batch).
+   2026-11-29 : recalage automatique du rythme (Réglages) — réveil et coucher habituels
+                avancent d'un cran par jour jusqu'à la cible ; rechargement au changement de jour.
    2026-11-28 : contexte simplifié — les curseurs Readiness / Tension / Faim
                 sont remplacés par un interrupteur « Jour tendu » (remis
                 à zéro chaque matin) et trois boutons de faim.
@@ -833,10 +848,27 @@ const DINNER_PROT = {0:PROT_SAUMON,1:PROT_COLIN,2:PROT_BOEUF,3:PROT_DINDE,4:PROT
 function dinnerProt(){ return DINNER_PROT[logicalDate().getDay()]; }
 function oilTxt(pr){ return pr.oil===2?'2 c.s.':'1 c.s.'; }
 
+/* ---------- recalage automatique du rythme ----------
+   Réveil et coucher habituels avancent de `step` minutes par jour vers la cible,
+   sans la dépasser. Appliqué au changement de jour (05:00). */
+const RECAL_DEF = () => ({ on:false, step:30, wake:'08:40', bed:'00:40' });
+const bedAbsOf = v => { const b=pm(v); return b<720 ? b+1440 : b; };
+function recalNext(wake, bed, rc, n){
+  const tw=pm(rc.wake), tb=bedAbsOf(rc.bed), d=rc.step*n;
+  const w=pm(wake), b=bedAbsOf(bed);
+  return { wake: fm(w>tw ? Math.max(tw, w-d) : w), bed: fm(b>tb ? Math.max(tb, b-d) : b) };
+}
+function recalDone(wake, bed, rc){ return pm(wake)<=pm(rc.wake) && bedAbsOf(bed)<=bedAbsOf(rc.bed); }
+function recalDaysLeft(wake, bed, rc){
+  const a=Math.max(0,pm(wake)-pm(rc.wake)), b=Math.max(0,bedAbsOf(bed)-bedAbsOf(rc.bed));
+  return Math.ceil(Math.max(a,b)/rc.step);
+}
+function daysBetween(a,b){ return Math.max(1, Math.round((new Date(b+'T12:00')-new Date(a+'T12:00'))/86400000)); }
+
 /* ---------- état ---------- */
 const DEF = () => ({
   date: todayStr(),
-  settings:{ wake:'08:40', bed:'00:40', mealDur:15, weight:80, pd:'avocat', seasonOverride:'auto' },
+  settings:{ wake:'08:40', bed:'00:40', mealDur:15, weight:80, pd:'avocat', seasonOverride:'auto', recal:RECAL_DEF() },
   ctx:{ wake:'08:40', bed:'00:40', tendu:false, readiness:75, tics:2, faim:5, sport:'none', sportTime:'18:00', swimSession:null, tennisDur:90, tennisInt:'mod', sportManual:false, soiree:false },
   planDate:null,
   eaten:{ pd:false, dej:false, snack:false, diner:false, mg17:false, mg21:false, omega:false },
@@ -855,6 +887,7 @@ function load(){
     const s = Object.assign(DEF(), JSON.parse(raw));
     // données d'avant le 2026-11-27 : pas encore de coucher du jour
     if(!s.ctx.bed) s.ctx.bed = s.settings.bed || '00:40';
+    s.settings.recal = Object.assign(RECAL_DEF(), s.settings.recal||{});
     // rollover quotidien
     if(s.date !== todayStr()){
       // archive la veille
@@ -862,10 +895,18 @@ function load(){
       s.track[s.date] = Object.assign({}, s.track[s.date], {
         repas:(e.pd?1:0)+(e.dej?1:0)+(e.diner?1:0), date:s.date
       });
+      const prevDate = s.date;
       s.date = todayStr();
       s.eaten = DEF().eaten;
       s.times = DEF().times;
       s.ctx.sport='none'; s.ctx.swimSession=null; s.ctx.tennisDur=90; s.ctx.tennisInt='mod'; s.ctx.sportManual=false; s.ctx.soiree=false; s.ctx.faim=5; s.ctx.tics=2; s.ctx.tendu=false;
+      // recalage : un cran par jour écoulé, puis arrêt automatique une fois la cible atteinte
+      const rc=s.settings.recal;
+      if(rc.on){
+        const nx=recalNext(s.settings.wake, s.settings.bed, rc, daysBetween(prevDate, todayStr()));
+        s.settings.wake=nx.wake; s.settings.bed=nx.bed;
+        if(recalDone(nx.wake, nx.bed, rc)){ rc.on=false; rc.reached=todayStr(); }
+      }
       s.ctx.wake = s.settings.wake;
       s.ctx.bed = s.settings.bed;
       s.sim={on:false,time:''};
@@ -1854,7 +1895,7 @@ function bindSeg(sel,fn){ $$(sel+' button').forEach(b=>b.onclick=()=>{ segSet(se
 function renderBedHint(){
   const L=dinnerLimits();
   $('#bedVal').textContent=fm(L.bed);
-  $('#bedHint').innerHTML='Dîner complet : <b>terminé au plus tard à '+fm(L.endFull)+'</b> (début au plus tard '+fm(L.full)+') · allégé : terminé au plus tard à '+fm(L.endLight)+' · minimal : début avant '+fm(L.skip)+'. Retour au calme à <b>'+fm(L.routine)+'</b> (1 h avant). Revient chaque jour à la valeur des Réglages.';
+  $('#bedHint').innerHTML='Dîner complet : <b>terminé au plus tard à '+fm(L.endFull)+'</b> (début au plus tard '+fm(L.full)+') · allégé : terminé au plus tard à '+fm(L.endLight)+' · minimal : début avant '+fm(L.skip)+'. Retour au calme à <b>'+fm(L.routine)+'</b> (1 h avant). '+(S.settings.recal.on && !recalDone(S.settings.wake,S.settings.bed,S.settings.recal) ? ('🧭 Recalage : demain <b>'+recalNext(S.settings.wake,S.settings.bed,S.settings.recal,1).wake+' / '+recalNext(S.settings.wake,S.settings.bed,S.settings.recal,1).bed+'</b>.') : 'Revient chaque jour à la valeur des Réglages.');
 }
 
 function syncCtxInputs(){
@@ -1892,6 +1933,21 @@ function syncCtxInputs(){
   renderPlanBanner();
 }
 
+function renderRecal(){
+  const rc=S.settings.recal, box=$('#recalBox'); if(!box) return;
+  $('#recalOn').checked=!!rc.on;
+  box.style.display = rc.on ? 'block' : 'none';
+  $('#recalWake').value=rc.wake; $('#recalBed').value=rc.bed; segSet('#segRecalStep', String(rc.step));
+  const w=S.settings.wake, b=S.settings.bed, el=$('#recalStatus');
+  if(recalDone(w,b,rc)) el.innerHTML='Cible atteinte : <b>'+w+' / '+fm(bedAbsOf(b))+'</b>. Rien à avancer.';
+  else {
+    const nx=recalNext(w,b,rc,1), n=recalDaysLeft(w,b,rc);
+    el.innerHTML='Aujourd\'hui <b>'+w+' / '+fm(bedAbsOf(b))+'</b> → demain <b>'+nx.wake+' / '+nx.bed+'</b>. Cible '+rc.wake+' / '+rc.bed+' atteinte dans <b>'+n+' jour'+(n>1?'s':'')+'</b>.'
+      +'<br><span class="muted">Mets ton réveil sur l\'heure du lendemain : l\'app suit le plan, elle ne te réveille pas.</span>';
+  }
+  $('#setWake').value=S.settings.wake; $('#setBed').value=S.settings.bed;
+}
+
 function renderPlanBanner(){
   const el=$('#planBanner'); if(!el) return;
   const p=todayPlan();
@@ -1912,6 +1968,8 @@ function init(){
   $('#setWake').value=S.settings.wake; $('#setBed').value=S.settings.bed;
   $('#setWeight').value=S.settings.weight; $('#setPd').value=S.settings.pd;
   $('#setSeason').value=S.settings.seasonOverride||'auto';
+  if(!S.settings.recal) S.settings.recal=RECAL_DEF();
+  renderRecal();
 
   syncCtxInputs();
   renderNow(); renderTimeline(); renderSuppsDay(); renderRoutine(); renderCalc(); renderShop(); renderTrack();
@@ -1972,9 +2030,13 @@ function init(){
   };
 
   // settings
-  $('#setWake').onchange=e=>{S.settings.wake=e.target.value;save();};
+  $('#setWake').onchange=e=>{S.settings.wake=e.target.value;save();renderRecal();};
+  $('#recalOn').onchange=e=>{ S.settings.recal.on=e.target.checked; save(); renderRecal(); renderBedHint(); };
+  $('#recalWake').onchange=e=>{ if(e.target.value){ S.settings.recal.wake=e.target.value; save(); renderRecal(); renderBedHint(); } };
+  $('#recalBed').onchange=e=>{ if(e.target.value){ S.settings.recal.bed=e.target.value; save(); renderRecal(); renderBedHint(); } };
+  bindSeg('#segRecalStep',v=>{ S.settings.recal.step=+v; save(); renderRecal(); renderBedHint(); });
   // le coucher habituel devient aussi le coucher estimé du jour
-  $('#setBed').onchange=e=>{ if(!e.target.value) return; S.settings.bed=e.target.value; S.ctx.bed=e.target.value; save(); syncCtxInputs(); renderRoutine(); renderTimeline(); renderNow(); };
+  $('#setBed').onchange=e=>{ if(!e.target.value) return; S.settings.bed=e.target.value; S.ctx.bed=e.target.value; save(); syncCtxInputs(); renderRoutine(); renderTimeline(); renderNow(); renderRecal(); };
 
   $('#setWeight').onchange=e=>{S.settings.weight=+e.target.value;save();};
   $('#setPd').onchange=e=>{S.settings.pd=e.target.value;S.calc.pd=e.target.value;save();renderCalc();};
@@ -2008,7 +2070,7 @@ function init(){
   };
 
   // auto-refresh chaque minute (heure réelle)
-  setInterval(()=>{ if(!S.sim.on){ renderNow(); } }, 60000);
+  setInterval(()=>{ if(S.date!==todayStr()){ location.reload(); return; } if(!S.sim.on){ renderNow(); } }, 60000);
 }
 
 document.addEventListener('DOMContentLoaded', init);
