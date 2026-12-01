@@ -602,7 +602,7 @@
       <details class="block"><summary>⚖️ Rendements & cuissons</summary>
         <div class="body"><ul>
           <li><b>Lentilles</b> : 480 g sec → 1 200 g cuits (×2,4–2,5) · 1,5 L eau froide, sans sel, 30 min après ébullition · al dente</li>
-          <li><b>Quinoa</b> : 405 g sec → ~1 030 g cuits (720 base + 3× Q+100) · <b>×2,55</b> · eau = 2× le volume, 12 min après ébullition</li>
+          <li><b>Quinoa</b> : 340 g sec (240 base + 100 pour 3× Q+100 ; 240 g sans sport) · dose fixée en sec : 40 g par déjeuner, 357 kcal/100 g sec · cuisson par absorption : eau = 2× le volume du quinoa (jamais la casserole pleine), couvercle, feu doux, 12 min après ébullition, sans passoire · peser le total cuit : chaque BOOST-Q = 10 % du total, le reste ÷ 6 (repère ≈ 120 g par boîte) · ne jamais recuire pour compléter</li>
           <li><b>Patate douce</b> : 2,0 kg crue → 1 650 g cuits (1 500 base + 1× PD+150) · dés 2,5 cm · H.Koenig 2 fournées ~1 kg : 22 min puis 20 min</li>
           <li><b>Courgettes</b> : 1,3 kg → 6×200 g · demi-rondelles 8–10 mm · 2 fournées ~650 g, 8 min (jamais plus de 10)</li>
           <li><b>Poulet</b> (midi) : aplati à ~1,5 cm, poêle 3 min/face couvercle + 1 min de repos · lancer à 12:50</li>
@@ -611,12 +611,12 @@
           <li><b>Steaks hachés 5 %</b> (MAR, JEU) : poêle moyen-vif 4–5 min/face, sans décongeler · <b>cuits à cœur</b></li>
           <li><b>Dinde</b> (MER, VEN décongelée · SAM fraîche) : aplatie à ~1,5 cm, poêle + 1 c.c. huile, 3–4 min/face · <b>cuite à cœur</b></li>
           <li><b>Sauces à la minute</b> : vinaigrette citron 1 c.s. + huile 1 c.c. · yaourt-aneth 100 g + ¼ citron</li>
-          <li>Pas de sel dans les cuissons · tout refroidir étalé avant de fermer</li>
+          <li>Pas de sel dans les cuissons · tout refroidir avant de fermer (étalé, sauf le quinoa : boîtes ouvertes 15–20 min)</li>
         </ul></div>
       </details>
       <details class="block"><summary>🔋 Boosters à préparer en réserve <span class="meta">v1.3 vérifié</span></summary>
         <div class="body"><ul>
-          <li><b>Semaine natation type</b> : <b>3× BOOST-Q</b> (quinoa 100 g, séances A/B/C) + <b>1× BOOST-PD</b> (patate douce 150 g, séance C), cuits dans le batch</li>
+          <li><b>Semaine natation type</b> : <b>3× BOOST-Q</b> (quinoa ≈ 100 g = 10 % du quinoa cuit, séances A/B/C) + <b>1× BOOST-PD</b> (patate douce 150 g, séance C), cuits dans le batch</li>
           <li>Stockage : BOOST-Q ×2 au frigo, ×1 au congélo · BOOST-PD au frigo si séance C lun → mer, sinon congélo · non utilisé → congélo pour la semaine suivante</li>
           <li>Semaine avec tennis : recalculer les boosters avec la matrice tennis <b>avant</b> les courses</li>
           <li><b>Hors sport : aucun booster Q / PD</b> (phase de perte de poids). Faim ou grosse journée → 1 correctif simple : skyr 150 g ou pomme + amandes · jours sport = uniquement les ajouts du protocole · protéine du dîner en portion pleine les jours durs</li>
@@ -787,6 +787,8 @@
                 Rythmes plus matinaux que 08:40 : plus de plancher fixe
                 09:00 / 13:00 — petit-déj à réveil + 25 min, déjeuner pas
                 avant réveil + 4 h 20 (13:00 en référence).
+   2026-12-01 : quinoa 285 → 240 g sec (340 g avec 3 boosters), dose fixée en sec,
+                cuisson par absorption, répartition du total cuit en parts.
 ============================================================ */
 
 const KEY = 'jc_nutri_v1';
@@ -1846,7 +1848,7 @@ function renderCalc(){
 
 /* ---- courses ---- */
 const SHOP = {
-  '🧰 Batch':['Lentilles vertes sèches 480 g','Quinoa trio sec 405 g (285 base + 120 boosters)','Patates douces 2,0 kg','Courgettes 1,3 kg','Persil ou coriandre 1 botte'],
+  '🧰 Batch':['Lentilles vertes sèches 480 g','Quinoa trio sec 340 g (240 base + 100 boosters) — 1 paquet de 400 g · sans sport : 240 g','Patates douces 2,0 kg','Courgettes 1,3 kg','Persil ou coriandre 1 botte'],
   '🍗 Protéines à la minute':['Filets de poulet 6 × 150 g (~900 g) — DLC ≥ mardi','Saumon 1 pavé surgelé nature 170–180 g (DIM)','Colin d\'Alaska ou cabillaud surgelé nature 200 g (LUN)','Steaks hachés pur bœuf 5 % MG surgelés 4 × 100 g (MAR + JEU)','Filets de dinde 3 × 170 g — SAM : au frigo pour le soir même · MER + VEN : à congeler au retour'],
   '🍳 Petit-déj & snack — 7 j':['Œufs ×21','Avocats ×4 (2 mûrs + 2 fermes)','Pain levain complet ~350 g (farine complète en 1er)','Lait végétal non sucré 1,4 L','Whey isolate 210 g (vérifier le stock)','Bananes ×5','Myrtilles surgelées 700 g','Lin moulu 70 g','Amandes 180 g','Pommes ×6','Skyr nature 2 × 150 g — correctif faim (ne pas remplacer par un yaourt à la grecque)'],
   '🥗 Crudités & sauces':['Carottes 600 g (~5)','Concombres ×2','Pousses / salade 300 g — DLC ≥ samedi suivant','Olives vertes faible sel (≥36)','Yaourt grec 0 % ou 2 % : 4 pots de 150 g (600 g) — étiquette : 9–10 g protéines /100 g · pas « à la grecque » entier · pas de pot de 1 kg','Citrons ×4','Aneth 1 botte (ou surgelé)'],
