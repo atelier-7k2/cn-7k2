@@ -5,14 +5,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<meta name="apple-mobile-web-app-title" content="Coach Nutrition">
+<meta name="apple-mobile-web-app-title" content="Keystone">
 <meta name="robots" content="noindex, nofollow">
 <link rel="apple-touch-icon" sizes="180x180" href="icon.png">
 <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="theme-color" content="#2e9e6b">
-<title>Coach Nutrition</title>
+<title>Keystone</title>
 <style>
   :root{
     --bg:#eef5f0; --surface:#ffffff; --surface2:#f4faf6;
@@ -215,7 +215,7 @@
     <div class="brand">
       <div class="logo">🥗</div>
       <div>
-        <h1>Coach Nutrition</h1>
+        <h1>Keystone</h1>
         <small id="dateBadge">…</small>
       </div>
     </div>
@@ -752,7 +752,7 @@
     </div>
 
     <div class="mantra">« Base stable = cerveau libre. Boosters = ajustement propre, sans improvisation. »</div>
-    <div class="foot">Coach Nutrition — Gold A · outil personnel hors-ligne · ne remplace pas un avis médical.</div>
+    <div class="foot">Keystone — Gold A · outil personnel hors-ligne · ne remplace pas un avis médical.</div>
   </section>
 </div>
 
@@ -768,7 +768,7 @@
 <script>
 "use strict";
 /* ============================================================
-   COACH NUTRITION — Gold A
+   KEYSTONE — Gold A
    Single-file, offline, localStorage. Vanilla JS.
    Coeur : moteur de décision selon l'heure (decide()).
    2026-11-10 : zéro caféine (chocolat et mentions de café retirés).
@@ -2082,7 +2082,7 @@ function init(){
     try{
       const blob=new Blob([json],{type:'application/json'});
       const a=document.createElement('a'); a.href=URL.createObjectURL(blob);
-      a.download='coach-nutrition-'+todayStr()+'.json'; a.click();
+      a.download='keystone-'+todayStr()+'.json'; a.click();
     }catch(e){}
   };
   $('#impBtn').onclick=()=>$('#impFile').click();
