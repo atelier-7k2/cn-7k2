@@ -818,6 +818,8 @@
    2026-12-03 : début ET fin de chaque repas — case à trois états (début ▶, fin ✓, remise
                 à zéro). Les repas suivants se recalent sur la fin réelle (+ 3 h 15) ;
                 déjeuner tardif jugé sur son heure de fin ; durée à table dans le Tracker.
+                Écart entre repas = le plus tard de (début + 3 h 30, fin réelle + 3 h 15) :
+                un repas court n'avance pas le suivant, un repas long le retarde.
 ============================================================ */
 
 const KEY = 'jc_nutri_v1';
@@ -1179,7 +1181,7 @@ function mealSchedule(){
   const pdEnd = (T.pd!=null && E.pd!=null) ? E.pd : pd+D;
   const pdSkip = T.pd==null && late;                       // réveil tardif : PD sauté
   /* --- Déjeuner prévu : PD + 3h30, pas avant réveil + 4h20 (= 13:00 en référence) ; réveil tardif → réveil + 40 --- */
-  const dejPlan = pdSkip ? Math.max(wake+40, Math.min(pm('13:00'), bed-235-D-G2)) : Math.max(dejFloorT, pdEnd+195);
+  const dejPlan = pdSkip ? Math.max(wake+40, Math.min(pm('13:00'), bed-235-D-G2)) : Math.max(dejFloorT, pd+G1, pdEnd+195);   // le plus tard de : début + 3 h 30, fin réelle + 3 h 15
   // limites du petit-déj : au-delà, il s'empile avec le déjeuner
   const pdEndMax = dejPlan-75, pdStartMax = pdEndMax-D;
   const pdGone = T.pd==null && !late && t>pdStartMax;      // fenêtre passée sans PD
@@ -1207,7 +1209,7 @@ function mealSchedule(){
 
   /* --- Snack : ~3h30 après le déj, optionnel s'il reste ≥2h avant le dîner --- */
   const dejEnd = (T.dej!=null && E.dej!=null) ? E.dej : dej+D;   // fin du déjeuner : réelle si notée
-  const snackReco = dejEnd+195;
+  const snackReco = Math.max(dej+GS, dejEnd+195);   // le plus tard de : début + 3 h 30, fin réelle + 3 h 15
   const snackRoom = (din - snackReco) >= 120;
   const snack = T.snack!=null ? T.snack : snackReco;
   const snackMax = din-120;
@@ -1778,7 +1780,7 @@ function renderSchedule(){
   else dinRow=Object.assign(dinBase,{off:true, note:'à sauter — trop près du coucher · manqué : <b>'+skipTxt('diner')+'</b>'});
   const rows=[pdRow, dejRow, snackRow, dinRow];
   let html='<div class="card"><h2 style="margin:0 0 2px">🕐 Tes horaires aujourd\'hui</h2>'
-    +'<p class="muted" style="font-size:12.5px;margin:2px 0 8px"><b>En vert</b> : heure conseillée pour <b>commencer</b>, calculée depuis ton réveil et ton coucher estimé. <b>En dessous</b> : la <b>fin au plus tard</b> (limite ferme) et un repère de début pour '+sc.dur+' min à table. <b>Barré</b> : fenêtre passée sans repas coché. <b>1ᵉʳ appui</b> sur la case quand tu commences à manger, <b>2ᵉ appui</b> quand tu as fini : les repas suivants se recalent sur ta fin réelle.</p>';
+    +'<p class="muted" style="font-size:12.5px;margin:2px 0 8px"><b>En vert</b> : heure conseillée pour <b>commencer</b>, calculée depuis ton réveil et ton coucher estimé. <b>En dessous</b> : la <b>fin au plus tard</b> (limite ferme) et un repère de début pour '+sc.dur+' min à table. <b>Barré</b> : fenêtre passée sans repas coché. <b>1ᵉʳ appui</b> sur la case quand tu commences à manger, <b>2ᵉ appui</b> quand tu as fini : le repas suivant est au plus tôt 3 h 30 après ton début et 3 h 15 après ta fin.</p>';
   rows.forEach(r=>{
     const right = r.eaten
       ? eatenRight(r)
