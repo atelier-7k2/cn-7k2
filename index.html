@@ -821,6 +821,8 @@
                 Écart entre repas = le plus tard de (début + 3 h 30, fin réelle + 3 h 15) :
                 un repas court n'avance pas le suivant, un repas long le retarde.
                 Bloc des règles : « Ce qui compte le plus, par ordre d'impact » en tête.
+                Snack : entre 1 h 30 et 2 h avant le dîner, version mini si faim réelle
+                (½ pomme + 5 amandes) au lieu de « sauté ». Jours sans sport uniquement.
 ============================================================ */
 
 const KEY = 'jc_nutri_v1';
@@ -1212,13 +1214,15 @@ function mealSchedule(){
   const dejEnd = (T.dej!=null && E.dej!=null) ? E.dej : dej+D;   // fin du déjeuner : réelle si notée
   const snackReco = Math.max(dej+GS, dejEnd+195);   // le plus tard de : début + 3 h 30, fin réelle + 3 h 15
   const snackRoom = (din - snackReco) >= 120;
+  // entre 1 h 30 et 2 h avant le dîner : snack en version mini, si faim réelle (jours sans sport)
+  const snackMini = !snackRoom && (din - snackReco) >= 90 && S.ctx.sport==='none';
   const snack = T.snack!=null ? T.snack : snackReco;
-  const snackMax = din-120;
+  const snackMax = din-(snackMini?90:120);
 
   // début de la phase « midi » de l'onglet Maintenant
   const midiStart = pdGone ? dejPlan-60 : (pdSkip ? dej-20 : dej-60);
   const dejPlan0 = Math.max(dejFloorT, pdPlan+G1);       // déjeuner prévu si PD pris à l'heure
-  return { pd,dej,snack,din, dejReco,dinReco,dinCap,dinFloor,dinLate,lateLunch,snackReco,snackRoom,snackMax,late,
+  return { pd,dej,snack,din, dejReco,dinReco,dinCap,dinFloor,dinLate,lateLunch,snackReco,snackRoom,snackMini,snackMax,late,
     pdSkip,pdGone,pdEndMax,pdStartMax,dejGone,dejEndMax,dejStartMax,dejHardMax,midiStart,dur:D,
     pdEaten:T.pd!=null, dejEaten:T.dej!=null, snackEaten:T.snack!=null, dinEaten:T.diner!=null,
     dejGap:dej-pd, shifted:(T.pd!=null && dejReco>dejPlan0+30), sw, dejConflict, dinConflict };
@@ -1353,7 +1357,7 @@ function decide(){
     const lines=[];
     if(!S.eaten.dej) lines.push('Déjeuner non pris : <b>ne le rattrape pas maintenant</b> (il s\'empilerait avec le dîner). Prends un <b>pont</b> tout de suite : <b>skyr 150 g + 1 pomme + 10 amandes</b> (≈ 250 kcal, 20 g de protéines), puis dîner complet à l\'heure prévue.');
     if(!S.eaten.snack && S.eaten.dej){
-      lines.push(sc.snackRoom?('Optionnel : <b>½ pomme + 5 amandes</b>, ou skyr si faim réelle.'):('Snack optionnel — dîner proche, tu peux le sauter.'));
+      lines.push(sc.snackRoom?('Optionnel : <b>½ pomme + 5 amandes</b>, ou skyr si faim réelle.'):sc.snackMini?('Dîner dans moins de 2 h → snack en <b>version mini</b>, seulement si faim réelle : <b>½ pomme + 5 amandes</b>. Sinon, saute-le.'):('Snack optionnel — dîner proche, tu peux le sauter.'));
     }
     if(!S.eaten.mg17){
       lines.push('🧲 <b>Magnésium : 2 gélules'+(t>MG.t1+15?' maintenant</b> (prévues avec '+MG.l1+' de '+fm(MG.t1)+', pas encore cochées)':' avec '+MG.l1+'</b> ('+fm(MG.t1)+')')+(stress?' · +1 avec le dîner, jour tendu.':'.'));
@@ -1376,7 +1380,7 @@ function decide(){
       const mgTxt = S.eaten.mg17 ? '' : (t>MG.t1+15 ? ' · <b>magnésium maintenant</b> (prévu avec '+MG.l1+', pas encore coché)' : ' · <b>magnésium avec '+MG.l1+'</b> ('+fm(MG.t1)+')');
       P={tone:'info',icon:'✅',title:'Déjeuner pris',when:fm(t),
         lines:['Hydrate-toi.',
-          (sc.snackRoom?('Prochain : <b>snack vers '+fm(sc.snack)+'</b>'):('Pas de snack (dîner proche)'))+mgTxt+'.',
+          (sc.snackRoom?('Prochain : <b>snack vers '+fm(sc.snack)+'</b>'):sc.snackMini?('Snack <b>mini</b> vers '+fm(sc.snack)+' si faim réelle (½ pomme + 5 amandes)'):('Pas de snack (dîner proche)'))+mgTxt+'.',
           'Dîner vers <b>'+fm(sc.din)+'</b>'+(sc.lateLunch?' en <b>version allégée</b> (déjeuner tardif, pour ne pas empiler).':'.')],
         why:'Glycémie lissée par les lentilles/quinoa : pas besoin de re-manger avant le snack.'};
     }
@@ -1695,7 +1699,7 @@ function rulesHTML(){
   if(Math.abs(dH)<0.5) wakeLine='Aujourd\'hui : <b>'+humanGap(awake)+' d\'éveil</b>, comme la journée de référence (16 h) → dépense inchangée, rien à ajuster.';
   else if(dH>0){
     const cover = late ? 'déjà plus que couvert par le petit-déj sauté (−'+skipCosts().pd.kcal.toLocaleString('fr-FR')+' kcal)'
-      : (!sc0.snackRoom ? 'déjà couvert par le snack sauté (−'+MAC.snack.kcal+' kcal)' : 'écart faible : aucun ajustement, garde les portions du jour');
+      : ((!sc0.snackRoom && !sc0.snackMini) ? 'déjà couvert par le snack sauté (−'+MAC.snack.kcal+' kcal)' : 'écart faible : aucun ajustement, garde les portions du jour');
     wakeLine='Aujourd\'hui : <b>'+humanGap(awake)+' d\'éveil</b> au lieu de 16 h → dépense ≈ <b>−'+r10(dH*hLo)+' à −'+r10(dH*hHi)+' kcal</b>, '+cover+'.';
   } else wakeLine='Aujourd\'hui : <b>'+humanGap(awake)+' d\'éveil</b> au lieu de 16 h → dépense ≈ <b>+'+r10(-dH*hLo)+' à +'+r10(-dH*hHi)+' kcal</b>. Aucun ajout : faim réelle → skyr 150 g ou pomme + amandes.';
   return `<details class="block" id="schedRules" style="margin-top:12px">
@@ -1714,7 +1718,7 @@ function rulesHTML(){
         <tr><th>Repas</th><th>Cible</th><th>Début au plus tard</th></tr>
         <tr><td>🍳 Petit-déj</td><td>réveil + 25 min</td><td>déjeuner prévu − 1 h 30</td></tr>
         <tr><td>🥗 Déjeuner</td><td>petit-déj + 3 h 30, pas avant réveil + 4 h 20 (13:00 au plus)</td><td>dîner − 4 h 30</td></tr>
-        <tr><td>🍏 Snack</td><td>déjeuner + 3 h 30</td><td>dîner − 2 h</td></tr>
+        <tr><td>🍏 Snack</td><td>déjeuner + 3 h 30</td><td>dîner − 2 h · version mini jusqu'à dîner − 1 h 30</td></tr>
         <tr><td>🍽️ Dîner</td><td>coucher − 4 h 10</td><td>coucher − 3 h 40 (complet)</td></tr>
       </table></div>
       <h3 style="margin-top:12px">🍳 Limite du petit-déj</h3>
@@ -1770,10 +1774,12 @@ function renderSchedule(){
   else dejRow=Object.assign(dejBase,{max:sc.dejHardMax, pre:'dîner allégé ensuite',
       note:'limite pour un dîner complet passée ('+fm(sc.dejStartMax)+') → encore possible, mais dîner en version allégée'});
   /* snack */
-  const snackGone = !sc.snackEaten && sc.snackRoom && t>sc.snackMax;
-  const snackRow = {k:'snack', em:'🍏', name:'Snack', time:sc.snack, eaten:sc.snackEaten, off:!sc.snackRoom||snackGone,
-    max:(sc.snackRoom&&!snackGone)?sc.snackMax:null,
-    note: !sc.snackRoom?'à sauter (dîner proche)' : snackGone?('fenêtre passée depuis '+fm(sc.snackMax)+' → on le saute') : 'optionnel · plus tard → on le saute'};
+  const snackOk = sc.snackRoom || sc.snackMini;
+  const snackGone = !sc.snackEaten && snackOk && t>sc.snackMax;
+  const snackRow = {k:'snack', em:'🍏', name:'Snack', time:sc.snack, eaten:sc.snackEaten, off:!snackOk||snackGone,
+    max:(snackOk&&!snackGone)?sc.snackMax:null, pre:(sc.snackMini&&!snackGone)?'version mini':null,
+    note: !snackOk?'à sauter (dîner proche)' : snackGone?('fenêtre passée depuis '+fm(sc.snackMax)+' → on le saute')
+        : sc.snackMini?('dîner dans '+humanGap(sc.din-sc.snack)+' → <b>mini, si faim réelle</b> : ½ pomme + 5 amandes · sinon on le saute') : 'optionnel · plus tard → on le saute'};
   /* dîner : la ligne suit la version encore possible à l'heure qu'il est */
   const dinBase={k:'diner',em:pr.em, name:'Dîner', time:sc.din, eaten:sc.dinEaten};
   const dmNow=dinnerMode();
@@ -1806,7 +1812,7 @@ function renderSchedule(){
     </div>`;
   });
   if(sc.dejConflict) html+=`<div class="banner warn" style="margin-top:10px"><span class="ic">🏊</span><div>Natation à <b>${fm(sc.sw.start)}</b> : ton déjeuner tomberait pendant la séance. Il passe <b>après, vers ${fm(sc.dej)}</b> (fenêtre récup). <b>Collation légère avant</b> si faim (½ banane + skyr). Dîner vers <b>${fm(sc.din)}</b>.</div></div>`;
-  else if(sc.shifted) html+=`<div class="banner warn" style="margin-top:10px"><span class="ic">↪️</span><div>Petit-déj à <b>${fm(sc.pd)}</b> → déjeuner décalé à <b>~${fm(sc.dej)}</b>. Snack ${sc.snackRoom?'léger vers '+fm(sc.snack):'à sauter'}. Dîner maintenu vers <b>${fm(sc.din)}</b> pour ne pas perturber le sommeil.</div></div>`;
+  else if(sc.shifted) html+=`<div class="banner warn" style="margin-top:10px"><span class="ic">↪️</span><div>Petit-déj à <b>${fm(sc.pd)}</b> → déjeuner décalé à <b>~${fm(sc.dej)}</b>. Snack ${sc.snackRoom?'léger vers '+fm(sc.snack):sc.snackMini?'mini vers '+fm(sc.snack)+' si faim réelle':'à sauter'}. Dîner maintenu vers <b>${fm(sc.din)}</b> pour ne pas perturber le sommeil.</div></div>`;
   if(sc.lateLunch && !sc.dinEaten) html+=`<div class="banner warn" style="margin-top:10px"><span class="ic">🌙</span><div>Déjeuner ${S.ends.dej!=null?'terminé après <b>'+fm(sc.dejEndMax):'commencé après <b>'+fm(sc.dejStartMax)}</b> : le dîner reste à <b>${fm(sc.din)}</b>, mais en <b>version allégée</b> (patate douce 150 g, 1 c.s. d'huile maximum) pour ne pas empiler.</div></div>`;
   if(!sc.dinEaten) html+=`<div class="bedLine">🌙 Coucher estimé <b>${fm(L.bed)}</b> → dîner <b>complet : terminé au plus tard à ${fm(L.endFull)}</b> (début ${fm(L.full)}) · allégé : terminé au plus tard à ${fm(L.endLight)} (début ${fm(L.light)}) · minimal : début avant ${fm(L.skip)}, ensuite on le saute. Retour au calme à <b>${fm(L.routine)}</b>.</div>`;
   html+=rulesHTML();
@@ -1846,7 +1852,7 @@ function renderTimeline(){
   const qLbl = lb.includes('q150')?' + Q+150' : lb.includes('q100')?' + Q+100' : '';
   const snackSub = (swimFuel()&&swimFuel().snack==='post')?'skyr 150 g + ½ banane (post-séance)'
     : (dinnerBoost()||lb.length)?'1 pomme + 10 amandes (jour sport)'
-    : (sc.snackRoom?'½ pomme + 5 amandes ou skyr':'optionnel — à sauter si dîner proche');
+    : (sc.snackRoom?'½ pomme + 5 amandes ou skyr':sc.snackMini?'version mini si faim réelle : ½ pomme + 5 amandes':'optionnel — à sauter si dîner proche');
   const items=[
     {k:'pd', t:fm(sc.pd), em:'🍳', name:'Petit-déjeuner Gold A',
       sub: S.calc.pd==='huile'?'œufs ×3 + huile + smoothie':'œufs ×3 + ½ avocat + smoothie'},
