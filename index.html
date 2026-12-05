@@ -389,7 +389,7 @@
       </div>
       <div class="toggle"><div><b style="font-size:14px">Q+100 quinoa bonus</b><div class="muted" style="font-size:12px">+120 kcal · jours de sport uniquement</div></div>
         <label class="switch"><input type="checkbox" id="cMq"><span class="slider"></span></label></div>
-      <div class="toggle"><div><b style="font-size:14px">Snack propre</b><div class="muted" style="font-size:12px">pomme + amandes / skyr · +150 kcal</div></div>
+      <div class="toggle"><div><b style="font-size:14px">Snack propre</b><div class="muted" style="font-size:12px">½ pomme + 5 amandes · +75 kcal (skyr 150 g : +95 · jour de sport, 1 pomme + 10 amandes : +155)</div></div>
         <label class="switch"><input type="checkbox" id="cMsnack"><span class="slider"></span></label></div>
 
       <div class="hr"></div>
@@ -996,6 +996,8 @@
                 par portion : petit-déj, boîte DEJ + poulet + crudités, boîte DIN + protéines du soir + sauce, snack,
                 apports de référence (ANSES), limites de sécurité (EFSA) et estimation du protocole par jour,
                 macros et micros. Information seulement, aucun calcul modifié.
+   2026-12-05 : snack standard recompté à ≈ 75 kcal (½ pomme + 5 amandes) au lieu de 150 ;
+                skyr 150 g ≈ 95 kcal ; 1 pomme + 10 amandes (jours de sport) ≈ 155 kcal, inchangé.
 ============================================================ */
 
 const KEY = 'jc_nutri_v1';
@@ -1033,7 +1035,7 @@ const MAC = {
   oil10:{kcal:90,p:0,g:0,l:10,f:0},           // 2ᵉ c.s. d'huile les soirs colin / dinde
   pdouce_per100:{kcal:90,p:1,g:21,l:0,f:2},   // patate douce cuite /100g (pour ajuster)
   q100:{kcal:120,p:4,g:22,l:2,f:3},
-  snack:{kcal:150,p:5,g:14,l:9,f:3}
+  snack:{kcal:75,p:1,g:10,l:3,f:3}    // ½ pomme + 5 amandes (2026-12-05 : 150 kcal correspondait à 1 pomme + 10 amandes, le snack des jours de sport)
 };
 function addMac(...xs){const o={kcal:0,p:0,g:0,l:0,f:0};xs.forEach(x=>{if(!x)return;for(const k in o)o[k]+=(x[k]||0)});return o;}
 function scale(m,f){const o={};for(const k in m)o[k]=m[k]*f;return o;}
