@@ -141,6 +141,9 @@
   .checkline .gt{flex:1}
   .checkline .gt .s{font-size:12px;color:var(--muted)}
   .checkline.done .gt .t{text-decoration:line-through;color:var(--muted)}
+  .vc-checks{margin-top:6px}
+  .vc-checks .checkline.done .gt .t{text-decoration:none;color:var(--good,#4ade80)}
+  #suppsDay .checkline.done .gt .t{text-decoration:none}
 
   /* horaires recalculés */
   .schedRow{display:flex;align-items:center;gap:11px;padding:9px 0;border-top:1px solid var(--line)}
@@ -1092,6 +1095,7 @@ const DEF = () => ({
   eaten:{ pd:false, dej:false, snack:false, diner:false, mg17:false, mg21:false, omega:false },
   times:{ pd:null, dej:null, snack:null, diner:null },
   ends:{ pd:null, dej:null, snack:null, diner:null },    // heure de fin réelle de chaque repas (2ᵉ appui)
+  suppAt:{ mg17:null, mg21:null, omega:null },           // heure de prise réelle des compléments (2026-12-07)
   calc:{ pd:'avocat', poulet:120, saumon:160, pdouce:250, q:false, snack:false },   // calc.saumon = portion de la protéine du dîner (0 = sauté)
   shop:{},
   sim:{ on:false, time:'' },
@@ -1107,6 +1111,7 @@ function load(){
     // données d'avant le 2026-11-27 : pas encore de coucher du jour
     if(!s.ctx.bed) s.ctx.bed = s.settings.bed || '00:40';
     s.settings.recal = Object.assign(RECAL_DEF(), s.settings.recal||{});
+    s.suppAt = Object.assign(DEF().suppAt, s.suppAt||{});
     // rollover quotidien
     if(s.date !== todayStr()){
       // archive la veille
@@ -1119,6 +1124,7 @@ function load(){
       s.eaten = DEF().eaten;
       s.times = DEF().times;
       s.ends = DEF().ends;
+      s.suppAt = DEF().suppAt;
       s.ctx.sport='none'; s.ctx.swimSession=null; s.ctx.tennisDur=90; s.ctx.tennisInt='mod'; s.ctx.sportManual=false; s.ctx.soiree=false; s.ctx.faim=5; s.ctx.tics=2; s.ctx.tendu=false;
       // recalage : un cran par jour écoulé, puis arrêt automatique une fois la cible atteinte
       const rc=s.settings.recal;
@@ -1792,14 +1798,38 @@ function sportCard(t){
       : 'Cible énergie calée sur la séance. Ajouts = exactement ceux du protocole (½ banane pré-séance + boosters aux repas), jamais tout le menu ni à l\'envie.'};
 }
 
-function suppCard(t){
+/* 2026-12-07 : prise des compléments cochée avec l'heure réelle. Une fois cochée,
+   la consigne ne « glisse » plus vers le repas suivant (snack → déjeuner → dîner). */
+function markSupp(k,on){
+  S.eaten[k]=on; S.suppAt=S.suppAt||{}; S.suppAt[k]= on ? fm(nowMin()) : null; save();
+}
+function suppTaken(k){ return S.eaten[k] ? ' ✅ prises'+(S.suppAt&&S.suppAt[k]?' <span class="muted" style="font-size:12px">(coché à '+S.suppAt[k]+')</span>':'') : ''; }
+function suppChecks(){
   const mp=magnesiumPlan(); const op=omegaPlan(); const MG=mgTimes();
+  const rows=[];
+  rows.push({k:'mg17', t: S.eaten.mg17
+      ? '🧲 Magnésium 2 gél'+suppTaken('mg17')
+      : '🧲 Magnésium : 2 gél avec '+MG.l1+' ('+fm(MG.t1)+')',
+    s: S.eaten.mg17 ? 'Dose du jour faite (≈180 mg). Rien à reprendre au dîner'+(mp.dose21?' sauf la 3ᵉ gélule.':'.') : 'Coche dès que c\'est pris, quel que soit le repas.'});
+  if(mp.dose21) rows.push({k:'mg21', t: S.eaten.mg21 ? '🧲 +1 gélule'+suppTaken('mg21') : '🧲 +1 gélule avec le dîner ('+fm(MG.t2)+')',
+    s: mp.stress?'Jour tendu.':'Jour de sport dur.'});
+  if(op.caps>0) rows.push({k:'omega', t: S.eaten.omega ? '🐟 Oméga-3 2 capsules'+suppTaken('omega') : '🐟 Oméga-3 : 2 capsules au dîner',
+    s: S.eaten.omega ? 'Fait.' : 'Pendant le repas (pas de poisson gras ce soir).'});
+  return rows;
+}
+function checksHTML(rows, attr){
+  return rows.map(r=>`
+    <label class="checkline ${S.eaten[r.k]?'done':''}">
+      <input type="checkbox" ${attr}="${r.k}" ${S.eaten[r.k]?'checked':''}>
+      <span class="gt"><div class="t">${r.t}</div><div class="s">${r.s}</div></span>
+    </label>`).join('');
+}
+function suppCard(t){
+  const mp=magnesiumPlan(); const op=omegaPlan();
   const lines=[];
-  lines.push('🧲 Magnésium : <b>2 gél avec '+MG.l1+'</b> ('+fm(MG.t1)+')'+(S.eaten.mg17?' ✅':'')+(mp.dose21?' · <b>+1 avec le dîner</b> ('+fm(MG.t2)+')'+(S.eaten.mg21?' ✅':'')+', jour tendu':'')+'.');
   if(op.caps===0) lines.push('🐟 Oméga-3 : <b>0 capsule</b> (saumon ce soir).');
-  else lines.push('🐟 Oméga-3 : <b>2 capsules au dîner</b>, pendant le repas (pas de poisson gras ce soir)'+(S.eaten.omega?' ✅':'')+'.');
-  return {tone:'info',icon:'💊',title:'Compléments du jour',lines,
-    why:mp.stress?'Readiness basse ou tension ≥6 → on active la 3ᵉ gélule, avec le dîner.':'Jour standard : dose minimale efficace, on ne sur-dose pas.'};
+  return {tone:'info',icon:'💊',title:'Compléments du jour',lines, checks:suppChecks(),
+    why:mp.stress?'Readiness basse ou tension ≥6 → on active la 3ᵉ gélule, avec le dîner.':'Jour standard : dose minimale efficace, on ne sur-dose pas. Une case cochée = la consigne ne bascule plus sur le repas suivant.'};
 }
 
 /* ============================================================
@@ -1809,6 +1839,7 @@ function vcardHTML(c){
   return `<div class="vcard ${c.tone}${c.primary?' primary':''}">
     <div class="vc-h"><span class="vc-ic">${c.icon}</span><b>${c.title}</b>${c.when?`<span class="vc-when">${c.when}</span>`:''}</div>
     ${c.lines.map(l=>`<div class="vc-l">${l}</div>`).join('')}
+    ${c.checks?`<div class="vc-checks">${checksHTML(c.checks,'data-supp')}</div>`:''}
     ${c.why?`<div class="vc-why">💡 ${c.why}</div>`:''}
   </div>`;
 }
@@ -1849,6 +1880,9 @@ function renderNow(){
   renderHero();
   renderSchedule();
   $('#nowVerdicts').innerHTML = decide().map(vcardHTML).join('');
+  $$('#nowVerdicts input[data-supp]').forEach(c=>c.onchange=e=>{
+    markSupp(e.target.dataset.supp, e.target.checked); renderNow(); renderTimeline(); renderSuppsDay();
+  });
   // résumé contexte
   const parts=[];
   if(isTendu()) parts.push('jour tendu');
@@ -2034,7 +2068,7 @@ function renderTimeline(){
     {k:'dej', t:fm(sc.dej), em:'🥗', name:'Déjeuner Gold A',
       sub:'lentilles + quinoa + poulet '+(dejBig?'150 g':'120 g')+qLbl},
     {k:'snack', t:fm(sc.snack), em:'🍏', name:'Snack contrôlé', sub:snackSub},
-    {k:'mg17', t:fm(mgTimes().t1), em:'🧲', name:'Magnésium', sub:'2 gélules avec '+mgTimes().l1+(magnesiumPlan().dose21?' (+1 avec le dîner)':'')},
+    {k:'mg17', t:(S.eaten.mg17&&S.suppAt&&S.suppAt.mg17)||fm(mgTimes().t1), em:'🧲', name:'Magnésium', sub:S.eaten.mg17?'2 gélules prises ✅':'2 gélules avec '+mgTimes().l1+(magnesiumPlan().dose21?' (+1 avec le dîner)':'')},
     {k:'diner', t:fm(sc.din), em:pr.em, name:'Dîner Gold A',
       sub:pr.name.toLowerCase()+' '+pr.g+' + patate douce + courgettes — '+dinnerModeLabel(dm)+(omegaPlan().caps?' · oméga-3 ×2':'')}
   ];
@@ -2044,24 +2078,20 @@ function renderTimeline(){
       <span class="gt"><div class="t"><b>${it.t}</b> ${it.em} ${it.name}</div><div class="s">${it.sub}</div></span>
     </label>`).join('');
   $$('#timeline input[data-eat]').forEach(c=>c.onchange=e=>{
-    setEaten(e.target.dataset.eat, e.target.checked); renderTimeline(); renderNow();
+    const k=e.target.dataset.eat;
+    if(k==='mg17') markSupp(k, e.target.checked); else setEaten(k, e.target.checked);
+    renderTimeline(); renderNow(); renderSuppsDay();
   });
 }
 
 function renderSuppsDay(){
-  const mp=magnesiumPlan(); const op=omegaPlan();
-  const rows=[
-    {k:'mg17', t:'🧲 Magnésium '+fm(mgTimes().t1), s:'2 gélules (≈180 mg) avec '+mgTimes().l1+(mgTimes().l1==='le snack'?' · snack sauté : avec le repas suivant':' (pas de snack aujourd\'hui)')},
-  ];
-  if(mp.dose21) rows.push({k:'mg21', t:'🧲 Magnésium '+fm(mgTimes().t2), s:'+1 gélule avec le dîner — jour tendu (readiness <70 ou tension ≥6)'});
-  rows.push({k:'omega', t:'🐟 Oméga-3', s: op.caps===0?'0 capsule — saumon ce soir':'2 capsules au dîner, pendant le repas — pas de poisson gras ce soir'});
-  $('#suppsDay').innerHTML = rows.map(r=>`
-    <label class="checkline ${S.eaten[r.k]?'done':''}">
-      <input type="checkbox" data-eat="${r.k}" ${S.eaten[r.k]?'checked':''} ${r.k==='omega'&&op.caps===0?'disabled':''}>
-      <span class="gt"><div class="t">${r.t}</div><div class="s">${r.s}</div></span>
-    </label>`).join('');
+  const op=omegaPlan();
+  const rows=suppChecks();
+  if(op.caps===0) rows.push({k:'omega', t:'🐟 Oméga-3', s:'0 capsule — saumon ce soir'});
+  $('#suppsDay').innerHTML = checksHTML(rows,'data-eat');
+  if(op.caps===0){ const o=$('#suppsDay input[data-eat="omega"]'); if(o) o.disabled=true; }
   $$('#suppsDay input[data-eat]').forEach(c=>c.onchange=e=>{
-    S.eaten[e.target.dataset.eat]=e.target.checked; save(); renderSuppsDay(); renderNow();
+    markSupp(e.target.dataset.eat, e.target.checked); renderSuppsDay(); renderNow(); renderTimeline();
   });
 }
 
