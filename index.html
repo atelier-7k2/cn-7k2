@@ -1580,9 +1580,15 @@ function decide(){
     if(!S.eaten.mg17){
       lines.push('🧲 <b>Magnésium : 2 gélules'+(t>MG.t1+15?' maintenant</b> (prévues avec '+MG.l1+' de '+fm(MG.t1)+', pas encore cochées)':' avec '+MG.l1+'</b> ('+fm(MG.t1)+')')+(stress?' · +1 avec le dîner, jour tendu.':'.'));
     }
+    /* 2026-12-12 : snack coché → carte « Snack pris » (même logique que « Déjeuner pris ») */
+    const snackDone = S.eaten.snack && !mealRunning('snack');
+    if(snackDone) lines.unshift('Plus rien à manger avant le dîner. Hydrate-toi.');
     lines.push('Dîner vers <b>'+fm(sc.din)+'</b> : <b>'+dinnerProt().name+'</b> → mode prévu : <b>'+dinnerModeLabel(dm)+'</b>.');
-    P={tone: stress?'adjust':'go',icon:'🍏',title:'Creux avant le dîner',when:fm(t),lines,
-      why:'Le snack est un signal de pause sans pic glycémique. Magnésium pris avec '+MG.l1+' : pendant un repas, comme le demande l\'étiquette.'};
+    P = snackDone
+      ? {tone:'info',icon:'✅',title:'Snack pris',when:fm(t),lines,
+          why:'Snack = signal de pause, pas un repas : on ne remange pas avant le dîner.'+(S.eaten.mg17?' Magnésium du jour fait.':'')}
+      : {tone: stress?'adjust':'go',icon:'🍏',title:'Creux avant le dîner',when:fm(t),lines,
+          why:'Le snack est un signal de pause sans pic glycémique. Magnésium pris avec '+MG.l1+' : pendant un repas, comme le demande l\'étiquette.'};
     }
   }
   // PHASE MIDI (déjeuner − 1 h → snack)
