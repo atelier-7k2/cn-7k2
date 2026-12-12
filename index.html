@@ -1434,6 +1434,36 @@ function tapMeal(meal){
   }
   setEaten(meal,false);
 }
+/* 2026-12-12 : repas commencé (1er appui) mais pas terminé (pas de 2e appui) = EN COURS, pas « pris ».
+   Au-delà de 1 h 30 sans fin notée, on considère la fin oubliée (même règle que tapMeal). */
+function mealRunning(k){
+  if(!S.ends || S.times[k]==null || S.ends[k]!=null) return false;
+  const d=nowMin()-S.times[k];
+  return d>=0 && d<=90;
+}
+function runningCard(k,t){
+  const sc=mealSchedule(), L=dinnerLimits(), s=S.times[k], d=Math.max(0,t-s);
+  const NAMES={pd:'Petit-déjeuner',dej:'Déjeuner',diner:'Dîner'};
+  const endMax = k==='pd' ? sc.pdEndMax : k==='dej' ? sc.dejEndMax : ((sc.lateLunch || s>L.full || isTendu() || S.ctx.faim<=3) ? L.endLight : L.endFull);
+  const lines=['Commencé à <b>'+fm(s)+'</b> · à table depuis <b>'+(d<60?d+' min':humanGap(d))+'</b>.'];
+  lines.push(d<15 ? 'Vise <b>15–20 min</b> : petites bouchées, mastication bilatérale'+(k==='dej'?', crudités d\'abord':'')+'.'
+              : d<=25 ? 'Bon rythme : termine tranquillement.'
+              : 'Plus de 25 min à table : finis et <b>note la fin</b>.');
+  if(t<=endMax) lines.push('⏳ À <b>terminer au plus tard à '+fm(endMax)+'</b>.');
+  else lines.push('⚠️ Limite de fin ('+fm(endMax)+') dépassée : termine maintenant'+(k==='dej'?', dîner en version allégée ce soir':'')+'.');
+  if(k==='dej' && !S.eaten.mg17 && mgTimes().l1==='le déjeuner') lines.push('🧲 Magnésium : <b>2 gélules pendant ce déjeuner</b>.');
+  if(k==='diner'){
+    const ol=omegaLine(); if(ol) lines.push(ol);
+    if(magnesiumPlan().dose21 && !S.eaten.mg21) lines.push('🧲 Magnésium : <b>+1 gélule pendant ce dîner</b> (jour tendu).');
+  }
+  lines.push('✋ <b>Appuie sur ▶</b> dans « Tes horaires » quand tu as fini : '+(k==='diner'?'la routine du soir se cale dessus.':'le repas suivant se recale sur ta fin réelle.'));
+  const next = k==='pd' ? 'Prochain repas prévu : <b>Déjeuner vers '+fm(sc.dej)+'</b> (recalculé à la fin).'
+             : k==='dej' ? 'Ensuite : '+(sc.snackRoom?'snack vers '+fm(sc.snack):sc.snackMini?'snack mini si faim réelle':'pas de snack')+' · dîner vers <b>'+fm(sc.din)+'</b>.'
+             : 'Ensuite : retour au calme à <b>'+fm(L.routine)+'</b>.';
+  lines.push(next);
+  return {tone:'adjust',icon:'🍽️',title:NAMES[k]+' en cours',when:fm(t),lines,
+    why:'Le repas n\'est compté comme pris qu\'une fois la fin notée : c\'est elle qui fixe l\'écart avec le repas suivant (fin + 3 h 15).'};
+}
 /* durée à table (min) des repas dont le début et la fin sont notés */
 function mealDurs(T,E){ const o={}; ['pd','dej','diner'].forEach(k=>{ if(T&&E&&T[k]!=null&&E[k]!=null&&E[k]>T[k]) o[k]=E[k]-T[k]; }); return o; }
 function eatenRight(r){
@@ -1500,7 +1530,11 @@ function decide(){
 
   // PHASE NUIT (à moins de 1 h 50 du coucher estimé)
   // dîner non pris : trop tard à moins de 1 h 50 du coucher · dîner pris : retour au calme 1 h avant le coucher
-  if(S.eaten.diner ? t>=L.routine : t>=L.skip){
+  const RUN=['diner','dej','pd'].find(mealRunning);
+  if(RUN){
+    P=runningCard(RUN,t);
+  }
+  else if(S.eaten.diner ? t>=L.routine : t>=L.skip){
     if(!S.eaten.diner){
       P={tone:'sleep',icon:'🌙',title:'Trop tard pour un vrai dîner — saute-le',
         when:fm(t),
@@ -2076,7 +2110,7 @@ function renderTimeline(){
       sub:pr.name.toLowerCase()+' '+pr.g+' + patate douce + courgettes — '+dinnerModeLabel(dm)+(omegaPlan().caps?' · oméga-3 ×2':'')}
   ];
   $('#timeline').innerHTML = items.map(it=>`
-    <label class="checkline ${S.eaten[it.k]?'done':''}">
+    <label class="checkline ${S.eaten[it.k]&&!mealRunning(it.k)?'done':''}">
       <input type="checkbox" data-eat="${it.k}" ${S.eaten[it.k]?'checked':''}>
       <span class="gt"><div class="t"><b>${it.t}</b> ${it.em} ${it.name}</div><div class="s">${it.sub}</div></span>
     </label>`).join('');
