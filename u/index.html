@@ -332,7 +332,7 @@ function targets(p){
   let T, why;
   if(p.goal==='perte'){
     const pace=p.pace||'mod';
-    if(pace==='cible'){ T=tdeeRef; why='dépense de ton poids de référence ('+ref+' kg)'; }
+    if(pace==='cible'){ T=tdeeRef; why='dépense de ton poids visé ('+ref+' kg)'; }
     else { T=tdeeNow*(1-PACE[pace].k); why='dépense actuelle − '+Math.round(PACE[pace].k*100)+' %'; }
     T=Math.min(T,tdeeNow);
   } else if(p.goal==='prise'){ T=tdeeNow*1.08; why='dépense actuelle + 8 %'; }
@@ -779,7 +779,7 @@ if(typeof module!=='undefined') module.exports=KS;
 (function(){
 "use strict";
 const K=KS, pm=K.pm, fm=K.fm, F=K.FOODS;
-const KEY='keystone_u_v1', VERSION='1.5.2';
+const KEY='keystone_u_v1', VERSION='1.6';
 /* ---------- réglages de mise sur le marché (vides = app ouverte à tous) ----------
    payUrl      : lien de paiement (ex. lien Stripe). Vide = aucun accès payant.
    price       : libellé du prix affiché, ex. « 9 € par mois ».
@@ -918,26 +918,29 @@ function renderOB(){
     h='<h2>Toi</h2><p class="lead">Ces quatre chiffres servent à calculer ta dépense d\'énergie. Sans eux, le calcul est faux.</p>'+
       '<div class="field"><label>Prénom <span class="muted" style="font-weight:400">facultatif</span></label>'+inp('name','text',d.name,'maxlength="24" autocomplete="given-name"')+'</div>'+
       '<div class="field"><label>Sexe</label>'+seg('sex',[['h','Homme'],['f','Femme']],d.sex)+'</div>'+
-      '<div class="grid3 plain"><div class="field"><label>Âge</label>'+inp('age','number',d.age,'inputmode="numeric" placeholder="ans"')+'</div><div class="field"><label>Taille</label>'+inp('height','number',d.height,'inputmode="numeric" placeholder="cm"')+'</div><div class="field"><label>Poids</label>'+inp('weight','number',d.weight,'inputmode="decimal" step="0.1" placeholder="kg"')+'</div></div>'+
-      '<span class="hint sm muted" id="bodyHint">'+(bodyOK(d)?'':'Âge 18–85 ans, taille 140–215 cm, poids 40–220 kg.')+'</span>';
+      '<div class="grid3 plain"><div class="field"><label>Âge</label>'+inp('age','number',d.age,'inputmode="numeric" placeholder="ans"')+'</div><div class="field"><label>Taille</label>'+inp('height','number',d.height,'inputmode="numeric" placeholder="cm"')+'</div><div class="field"><label>Poids actuel</label>'+inp('weight','number',d.weight,'inputmode="decimal" step="0.1" placeholder="kg"')+'</div></div>'+
+      '<span class="hint">Poids actuel : ton poids réel, mesuré le matin. Pas celui que tu vises, on te le demande juste après.</span><span class="hint sm muted" id="bodyHint">'+(bodyOK(d)?'':'Âge 18–85 ans, taille 140–215 cm, poids 40–220 kg.')+'</span>';
     canNext=bodyOK(d);
   } else if(st==='goal'){
     const p=draftProfile(), b=K.bmi(p.weight,p.height), tooLean=b<20;
     if(tooLean&&d.goal==='perte') d.goal='maintien';
     const sug=K.suggestRef(Object.assign({},p,{goal:d.goal})), ref=d.goal==='maintien'?p.weight:(+d.ref||sug);
-    const refB=K.bmi(ref,p.height);
+    const refB=K.bmi(ref,p.height), hm=p.height/100;
     h='<h2>Ton objectif</h2><p class="lead">Un seul objectif à la fois. Tu pourras en changer.</p>'+
       (tooLean?'':opt('goal','perte','Perdre du gras','Déficit modéré, protéines hautes pour garder le muscle.',d.goal))+
       opt('goal','maintien','Maintenir','Énergie stable, poids stable. Le mode « performance ».',d.goal)+
       opt('goal','prise','Prendre du muscle','Léger surplus (+8 %), à coupler avec de la musculation.',d.goal)+
       (tooLean?'<div class="banner"><span></span><div>Ton IMC est de '+b.toFixed(1)+' : la perte de poids n\'est pas proposée.</div></div>':'')+
-      (d.goal!=='maintien'?'<div class="field"><label>Poids de référence <span class="muted" style="font-weight:400">proposé : '+sug+' kg</span></label>'+inp('ref','number',d.ref||sug,'inputmode="decimal" step="0.5"')+
-        '<span class="hint">Tes protéines sont calculées sur ce poids, pas sur ton poids actuel. C\'est le poids que tu vises comme prochaine étape, pas forcément ton poids final.</span></div>':'')+
+      (d.goal!=='maintien'?'<div class="field"><label>Ton poids visé <span class="muted" style="font-weight:400">proposé : '+sug+' kg</span></label>'+inp('ref','number',d.ref||sug,'inputmode="decimal" step="0.5"')+
+        '<span class="hint">Ce n\'est pas ton poids d\'aujourd\'hui ('+p.weight+' kg, déjà saisi). C\'est ta prochaine étape, et tout le calcul part de lui : tu manges comme la personne que tu vises. '+
+        (d.goal==='perte'?'La proposition : le haut de la zone de poids santé pour ta taille ('+Math.round(25*hm*hm)+' kg), ou 12 % sous ton poids actuel si c\'est encore loin. ':'La proposition : 5 % au-dessus de ton poids actuel. ')+
+        'Zone de poids santé pour '+(hm.toFixed(2).replace('.',','))+' m : '+Math.round(18.5*hm*hm)+' à '+Math.round(25*hm*hm)+' kg. Tu peux ajuster si tu as un objectif précis.</span></div>':'')+
       (d.goal==='perte'?'<div class="field"><label>Rythme</label>'+['cible','mod','sout'].map(k=>opt('pace',k,K.PACE[k].n,K.PACE[k].d,d.pace,k==='cible'?'Conseillé':'')).join('')+'</div>':'');
     if(d.goal!=='maintien'){
-      if(refB<18.5){ canNext=false; h+='<div class="banner stop"><span></span><div>Ce poids de référence correspond à un IMC de '+refB.toFixed(1)+', sous le seuil de 18,5. Choisis un poids plus élevé.</div></div>'; }
-      else if(d.goal==='perte'&&ref>=p.weight){ canNext=false; h+='<div class="banner warn"><span></span><div>Pour perdre du gras, le poids de référence doit être inférieur à ton poids actuel ('+p.weight+' kg).</div></div>'; }
-      else if(d.goal==='prise'&&ref<=p.weight){ canNext=false; h+='<div class="banner warn"><span></span><div>Pour une prise de muscle, le poids de référence doit être supérieur à ton poids actuel.</div></div>'; }
+      if(refB<18.5){ canNext=false; h+='<div class="banner stop"><span></span><div>Ce poids visé correspond à un IMC de '+refB.toFixed(1)+', sous le seuil de 18,5. Choisis un poids plus élevé.</div></div>'; }
+      else if(d.goal==='perte'&&ref>=p.weight){ canNext=false; h+='<div class="banner warn"><span></span><div>Pour perdre du gras, le poids visé doit être inférieur à ton poids actuel ('+p.weight+' kg).</div></div>'; }
+      else if(d.goal==='prise'&&ref<=p.weight){ canNext=false; h+='<div class="banner warn"><span></span><div>Pour une prise de muscle, le poids visé doit être supérieur à ton poids actuel.</div></div>'; }
+      else if(d.goal==='perte'&&ref<p.weight*0.8){ h+='<div class="banner warn"><span></span><div>C\'est plus de 20 % sous ton poids actuel. Vise plutôt une étape intermédiaire : tu la déplaceras une fois atteinte.</div></div>'; }
     }
   } else if(st==='activity'){
     const sp=d.sport;
@@ -1243,7 +1246,7 @@ function renderMeals(){
   const tot=K.total(pl), kT=isToday?C.kcal:T.kcal;
   let h='<div class="card tight"><div class="daysel">'+[1,2,3,4,5,6,0].map(d=>'<button data-a="mealday|'+d+'" class="'+(d===sel?'on':'')+(d===C.d?' today':'')+'">'+K.DOW[d]+'</button>').join('')+'</div>'+
     '<div><div class="row between" style="align-items:baseline"><b style="font-family:var(--serif);font-weight:500;font-size:21px">'+(isToday?'Aujourd\'hui':K.DOW_FR[sel][0].toUpperCase()+K.DOW_FR[sel].slice(1))+'</b><span class="sm muted">'+nf(tot.kcal)+' / '+nf(kT)+' kcal</span></div><div class="bar"><i style="width:'+Math.min(100,tot.kcal/kT*100)+'%"></i></div>'+macroHTML(tot)+
-    '<p class="sm muted" style="margin-bottom:0">Lipides '+nf(tot.l*9/tot.kcal*100)+' % de l\'énergie · protéines '+(tot.p/T.ref).toFixed(1).replace('.',',')+' g/kg de référence.'+(isToday&&C.boosted?' Booster du jour inclus.':' Hors booster.')+'</p></div></div>';
+    '<p class="sm muted" style="margin-bottom:0">Lipides '+nf(tot.l*9/tot.kcal*100)+' % de l\'énergie · protéines '+(tot.p/T.ref).toFixed(1).replace('.',',')+' g/kg de poids visé.'+(isToday&&C.boosted?' Booster du jour inclus.':' Hors booster.')+'</p></div></div>';
   h+=mealBlock('Petit-déjeuner',pl.pd, pl.pd&&pl.pd.kind==='oeufs'?'<div class="field" style="margin:10px 0 0"><label>Graisse du matin</label>'+seg('profile.pdFat',[['avocat','½ avocat'],['huile','Huile d\'olive']],p.pdFat||'avocat','set')+'</div>':'');
   h+=mealBlock('Déjeuner',pl.dej,isToday?swapSel(C,'dej'):'');
   h+=mealBlock('Dîner',pl.din,(isToday?swapSel(C,'din'):'')+(pl.din.type==='ks'?'<details style="margin-top:10px"><summary class="sm">Versions allégée et minimale</summary><p class="sm muted">Allégé (dîner tardif, peu de faim, écart le midi) :</p>'+itemsHTML(K.lighten(pl.din,'light').items)+'<p class="sm muted">Minimal (très tard) :</p>'+itemsHTML(K.lighten(pl.din,'minimal').items)+'</details>':''));
@@ -1258,7 +1261,7 @@ function renderMeals(){
     (p.coverage!=='midi'?'<p><b>Sauce du soir, 1 min.</b> '+(dairy?'100 g de skyr nature détendu avec 1 c.s. d\'eau':(K.has(p,'soy')?'1 c.s. de tahini détendu avec 2 c.s. d\'eau':'100 g de yaourt de soja nature'))+', un quart de citron, herbes ou épices du jour, sel léger. Servie froide sur la protéine chaude.</p><p><b>Réchauffer la boîte.</b> Micro-ondes 2 min à 2 min 30 sans le couvercle, remue à mi-temps. Ajoute l\'huile d\'olive après, jamais avant.</p>':'')+
     '<p class="muted">Sel : léger par défaut, un peu plus les jours où tu transpires beaucoup. Sel iodé de préférence.</p></div></details>';
   h+=urgentCard(p)+microCard(p,pl,W);
-  h+='<details class="card tight"><summary>Pourquoi ces quantités</summary><div class="sm" style="margin-top:8px"><p><b>Énergie.</b> Dépense au repos (formule de Mifflin-St Jeor) × ton niveau d\'activité hors sport = '+nf(T.tdeeNow)+' kcal. Ta cible : '+T.why+', soit <b>'+nf(T.kcal)+' kcal</b>. Le sport s\'ajoute le jour même.</p><p><b>Protéines.</b> '+T.gkg.toLocaleString('fr-FR')+' g par kg de ton poids de référence ('+T.ref+' kg) = '+T.p+' g. Bien étayé : cette fourchette protège le muscle, surtout en déficit.</p><p><b>Dans l\'assiette.</b> Chaque repas part d\'une assiette de référence éprouvée. Tes bases (lentilles, féculent, pain, oléagineux, huile) sont mises à l\'échelle ensemble selon ton énergie, les protéines selon ta cible. Tes boîtes restent identiques toute la semaine : seule la protéine tourne, et le total du jour bouge de quelques pour cent avec elle.</p><p><b>Glucides.</b> À index glycémique bas, placés autour de l\'activité. Ce sont eux qui varient avec le sport.</p><p><b>Lipides.</b> Le reste, surtout insaturés (huile d\'olive, avocat, poisson gras, oléagineux).</p><p class="muted">Ces chiffres sont des estimations (± 10 %). L\'arbitre, c\'est ta tendance de poids sur 2 à 3 semaines, dans l\'onglet Suivi. Jamais un repas isolé.</p></div></details>';
+  h+='<details class="card tight"><summary>Pourquoi ces quantités</summary><div class="sm" style="margin-top:8px"><p><b>Énergie.</b> Dépense au repos (formule de Mifflin-St Jeor) × ton niveau d\'activité hors sport = '+nf(T.tdeeNow)+' kcal. Ta cible : '+T.why+', soit <b>'+nf(T.kcal)+' kcal</b>. Le sport s\'ajoute le jour même.</p><p><b>Protéines.</b> '+T.gkg.toLocaleString('fr-FR')+' g par kg de ton poids visé ('+T.ref+' kg) = '+T.p+' g. Bien étayé : cette fourchette protège le muscle, surtout en déficit.</p><p><b>Dans l\'assiette.</b> Chaque repas part d\'une assiette de référence éprouvée. Tes bases (lentilles, féculent, pain, oléagineux, huile) sont mises à l\'échelle ensemble selon ton énergie, les protéines selon ta cible. Tes boîtes restent identiques toute la semaine : seule la protéine tourne, et le total du jour bouge de quelques pour cent avec elle.</p><p><b>Glucides.</b> À index glycémique bas, placés autour de l\'activité. Ce sont eux qui varient avec le sport.</p><p><b>Lipides.</b> Le reste, surtout insaturés (huile d\'olive, avocat, poisson gras, oléagineux).</p><p class="muted">Ces chiffres sont des estimations (± 10 %). L\'arbitre, c\'est ta tendance de poids sur 2 à 3 semaines, dans l\'onglet Suivi. Jamais un repas isolé.</p></div></details>';
   $('#app').innerHTML=h+'<p class="foot">Viandes et poissons : poids cru. Féculents : dose pesée à sec, équivalent cuit indiqué.</p>';
 }
 
@@ -1399,8 +1402,8 @@ function renderTrack(){
 function renderProfile(){
   const p=S.profile, T=K.targets(p);
   const cov={both:'Midi + soir',soir:'Soir seulement',midi:'Midi seulement'}, goal={perte:'Perdre du gras',maintien:'Maintenir',prise:'Prendre du muscle'};
-  let h='<div class="card"><h2>'+(p.name?esc(p.name):'Ton profil')+'</h2><div class="grid3"><div class="kpi"><b>'+nf(T.kcal)+'</b><span>kcal par jour, hors sport</span></div><div class="kpi"><b>'+T.p+' g</b><span>protéines</span></div><div class="kpi"><b>'+T.ref+' kg</b><span>poids de référence</span></div></div>'+
-    '<table style="margin-top:10px"><tr><td>Objectif</td><td class="n"><b>'+goal[p.goal]+'</b>'+(p.goal==='perte'?' · '+K.PACE[p.pace||'mod'].n.toLowerCase():'')+'</td></tr><tr><td>Cible</td><td class="n" style="white-space:normal">'+T.why+(p.kcalAdj?' · ajustement '+(p.kcalAdj>0?'+':'')+p.kcalAdj+' kcal':'')+'</td></tr><tr><td>Activité</td><td class="n">'+({assis:'Assise',actif:'Active',physique:'Physique'})[p.activity||'assis']+'</td></tr><tr><td>Portions</td><td class="n" style="white-space:normal">'+(function(){ const F=K.factors(p), pc=x=>Math.round(x*100)+' %'; return 'bases '+pc(F.f)+' · protéines '+pc(F.ep)+' de l\'assiette de référence'; })()+'</td></tr><tr><td>Corps</td><td class="n">'+p.age+' ans · '+p.height+' cm · '+p.weight+' kg</td></tr><tr><td>Rythme</td><td class="n">'+p.wake+' → '+p.bed+'</td></tr><tr><td>Formule</td><td class="n">'+cov[p.coverage]+'</td></tr><tr><td>Batch</td><td class="n">'+S.batch.days+' jours</td></tr></table>'+
+  let h='<div class="card"><h2>'+(p.name?esc(p.name):'Ton profil')+'</h2><div class="grid3"><div class="kpi"><b>'+nf(T.kcal)+'</b><span>kcal par jour, hors sport</span></div><div class="kpi"><b>'+T.p+' g</b><span>protéines</span></div><div class="kpi"><b>'+T.ref+' kg</b><span>poids visé</span></div></div>'+
+    '<table style="margin-top:10px"><tr><td>Objectif</td><td class="n"><b>'+goal[p.goal]+'</b>'+(p.goal==='perte'?' · '+K.PACE[p.pace||'mod'].n.toLowerCase():'')+'</td></tr><tr><td>Cible</td><td class="n" style="white-space:normal">'+T.why+(p.kcalAdj?' · ajustement '+(p.kcalAdj>0?'+':'')+p.kcalAdj+' kcal':'')+'</td></tr><tr><td>Activité</td><td class="n">'+({assis:'Assise',actif:'Active',physique:'Physique'})[p.activity||'assis']+'</td></tr><tr><td>Portions</td><td class="n" style="white-space:normal">'+(function(){ const F=K.factors(p), pc=x=>Math.round(x*100)+' %'; return 'bases '+pc(F.f)+' · protéines '+pc(F.ep)+' de l\'assiette de référence'; })()+'</td></tr><tr><td>Corps</td><td class="n">'+p.age+' ans · '+p.height+' cm · '+p.weight+' kg actuels</td></tr><tr><td>Rythme</td><td class="n">'+p.wake+' → '+p.bed+'</td></tr><tr><td>Formule</td><td class="n">'+cov[p.coverage]+'</td></tr><tr><td>Batch</td><td class="n">'+S.batch.days+' jours</td></tr></table>'+
     '<div class="row" style="margin-top:12px"><button class="btn sm" data-a="edit|body">Modifier mon profil</button><button class="btn sm" data-a="edit|food">Aliments</button><button class="btn sm" data-a="weight">Mettre à jour mon poids</button></div></div>';
   h+='<div class="card tight"><h2>Ton système</h2>'+Object.keys(K.SYSTEMS).map(k=>{ const s=K.SYSTEMS[k]; return '<button class="opt'+(p.system===k?' on':'')+'" data-a="set|profile.system|'+k+'"><span class="tag">'+s.tag+'</span><b>'+s.em+' '+s.n+'</b><span>'+s.d+'</span></button>'; }).join('')+'<p class="sm muted" style="margin-bottom:0">Tu peux changer à chaque batch. Si tu te lasses, monte d\'un cran plutôt que d\'abandonner.</p></div>';
   h+='<div class="card tight"><h2>Bientôt</h2><p class="sm muted" style="margin-top:-4px">Aperçu de ce qui est en préparation. Dis ce qui t\'intéresse : rien n\'est envoyé, c\'est noté sur cet appareil.</p>'+

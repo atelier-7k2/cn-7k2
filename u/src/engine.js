@@ -123,7 +123,7 @@ function targets(p){
   let T, why;
   if(p.goal==='perte'){
     const pace=p.pace||'mod';
-    if(pace==='cible'){ T=tdeeRef; why='dépense de ton poids de référence ('+ref+' kg)'; }
+    if(pace==='cible'){ T=tdeeRef; why='dépense de ton poids visé ('+ref+' kg)'; }
     else { T=tdeeNow*(1-PACE[pace].k); why='dépense actuelle − '+Math.round(PACE[pace].k*100)+' %'; }
     T=Math.min(T,tdeeNow);
   } else if(p.goal==='prise'){ T=tdeeNow*1.08; why='dépense actuelle + 8 %'; }
