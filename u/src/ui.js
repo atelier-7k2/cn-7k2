@@ -5,7 +5,7 @@
 (function(){
 "use strict";
 const K=KS, pm=K.pm, fm=K.fm, F=K.FOODS;
-const KEY='keystone_u_v1', VERSION='1.8.1';
+const KEY='keystone_u_v1', VERSION='1.8.2';
 /* ---------- réglages de mise sur le marché (vides = app ouverte à tous) ----------
    payUrl      : lien de paiement (ex. lien Stripe). Vide = aucun accès payant.
    price       : libellé du prix affiché, ex. « 9 € par mois ».
@@ -368,14 +368,15 @@ function renderNow(){
   const C=compute(), p=C.p, sc=C.sc, d=logicalDate(), ctx=C.ctx, sp=ctx.sport;
   const hello=C.now<720?'Bonjour':(C.now<1080?'Bon après-midi':'Bonsoir');
   const slp=K.sleepPlanned(ctx,p);
-  let h=(S.notice?'<div class="banner"><span></span><div>'+S.notice+' <a href="#" data-a="notice">Compris</a></div></div>':'')+'<div class="card hero"><div class="row between" style="align-items:flex-start"><div class="sub">'+hello+(p.name?' '+esc(p.name):'')+', '+K.DOW_FR[d.getDay()]+' '+d.getDate()+' '+FR_MON[d.getMonth()]+'</div><button class="simbtn" data-a="sim">'+(S.sim?'Heure réelle':'Simuler')+'</button></div><div class="clock">'+fm(C.now)+'</div>'+
-    (S.sim?'<div style="margin-top:8px"><input type="time" data-b="sim" value="'+S.sim+'"></div>':'')+
+  let h=(S.notice?'<div class="banner"><span></span><div>'+S.notice+' <a href="#" data-a="notice">Compris</a></div></div>':'')+(S.sim?'<div class="banner warn"><span></span><div><b>Heure simulée : '+S.sim+'.</b> Ce que tu vois n\'est pas calé sur l\'heure réelle. <a href="#" data-a="sim">Revenir à l\'heure réelle</a></div></div>':'')+
+    '<div class="card hero"><div class="sub">'+hello+(p.name?' '+esc(p.name):'')+', '+K.DOW_FR[d.getDay()]+' '+d.getDate()+' '+FR_MON[d.getMonth()]+'</div><div class="clock">'+fm(C.now)+'</div>'+
     '<div class="meta"><span class="chip"><i>Énergie'+(C.boosted?' + sport':'')+'</i>'+nf(C.kcal)+' kcal</span><span class="chip"><i>Protéines</i>'+C.base.T.p+' g</span><span class="chip"><i>Coucher</i>'+fm(sc.bed)+'</span><span class="chip"><i>Sommeil</i>'+gap(slp)+'</span></div></div>';
   h+=startCard(C)+decide(C).map(vcard).join('');
-  h+='<div class="card tight"><h2 style="margin-bottom:2px">Tes horaires aujourd\'hui</h2><p class="sm muted" style="margin:0 0 4px">1ᵉʳ appui : je commence. 2ᵉ appui : j\'ai fini. 3ᵉ : remise à zéro.</p>'+
-    schedRow(C,'pd','Petit-déj','')+schedRow(C,'dej','Déjeuner',p.coverage==='soir'?'hors système':'')+schedRow(C,'snack','Snack','')+schedRow(C,'din','Dîner','')+
+  h+='<div class="card tight"><h2 style="margin-bottom:2px">Tes horaires aujourd\'hui</h2><p class="sm muted" style="margin:0 0 4px">Touche un repas quand tu commences à manger, puis encore quand tu as fini : l\'app recale la suite de ta journée. Un troisième appui efface.</p>'+
+    schedRow(C,'pd','Petit-déj','')+schedRow(C,'dej','Déjeuner',p.coverage==='soir'?'repas libre':'')+schedRow(C,'snack','Snack','')+schedRow(C,'din','Dîner','')+
     '<details style="margin-top:8px"><summary class="sm">Comment ces heures sont calculées</summary><div class="sm muted" style="margin-top:8px"><p><b>Par ordre d\'impact :</b> 1. le contenu et la quantité des repas, extras compris · 2. un rythme régulier · 3. dîner terminé au moins 3 h 25 avant le coucher · 4. 3 à 4 h entre deux repas.</p><p>Petit-déj : réveil + 25 min. Déjeuner : ton heure habituelle, jamais à moins de 3 h 30 du petit-déj. Snack : 3 h 30 après le déjeuner, seulement s\'il reste 2 h avant le dîner. Dîner : calé sur ton coucher de ce soir.</p><p>Solide : la marge entre dîner et coucher, la régularité. Convention du système : les minutes exactes. 3 h 20 ou 3 h 40, aucune différence mesurable.</p></div></details></div>';
-  h+='<details class="card tight" '+(S.ctxOpen?'open':'')+' data-keep="ctxOpen"><summary><span>Contexte du jour</span><span class="muted sm" style="font-weight:400;margin-left:auto;margin-right:8px">'+[sp?'sport':'',ctx.soiree?'soirée':'',ctx.off?'hors plan':'',ctx.faim!=='n'?'faim '+ctx.faim:''].filter(Boolean).join(' · ')+'</span></summary>'+
+  h+='<details class="card tight" '+(S.ctxOpen?'open':'')+' data-keep="ctxOpen"><summary><span>Aujourd\'hui est différent ?</span><span class="muted sm" style="font-weight:400;margin-left:auto;margin-right:8px">'+([sp?'sport':'',ctx.soiree?'soirée':'',ctx.off?'hors plan':'',ctx.faim!=='n'?'faim '+ctx.faim:''].filter(Boolean).join(' · ')||'sport, horaires, sortie')+'</span></summary>'+
+    '<p class="sm muted">Signale ce qui change aujourd\'hui : l\'app adapte tes repas et tes horaires. Tout revient à la normale demain.</p>'+
     '<div class="grid2"><div class="field"><label>Réveil aujourd\'hui</label><input type="time" data-b="day.ctx.wake" value="'+ctx.wake+'"></div><div class="field"><label>Coucher ce soir</label><input type="time" data-b="day.ctx.bed" value="'+ctx.bed+'"></div></div>'+
     '<div class="field"><label>Faim aujourd\'hui</label>'+seg('day.ctx.faim',[['peu','Peu'],['n','Normale'],['forte','Forte']],ctx.faim,'set')+'<span class="hint">Peu : dîner allégé. Forte : plus de protéine au déjeuner.</span></div>'+
     '<div class="field"><label>Sport aujourd\'hui <span class="muted" style="font-weight:400">jamais inclus par défaut</span></label><select data-b="sporttype"><option value="">Aucun</option>'+Object.keys(K.SPORT_FR).map(k=>'<option value="'+k+'"'+(sp&&sp.type===k?' selected':'')+'>'+K.SPORT_FR[k]+'</option>').join('')+'</select></div>'+
@@ -691,6 +692,10 @@ function renderProfile(){
     [['coach','Coach en langage naturel','« J\'ai mangé un bo bun ce midi, ça change mon dîner ? » Tu écris, il ajuste ton plan.'],['kit','Le kit Keystone','Tes bases déjà prêtes (bocaux, crudités, sauces) et tes protéines fraîches livrées. Tu ne fais plus que cuire la protéine, 5 minutes.'],['week','Plats du week-end','Un vrai plat de restaurant le samedi, calculé pour rester dans ton plan.']].map(x=>'<div class="toggle" style="border-top:1px solid var(--line)"><div><b style="font-size:14px">'+x[1]+'</b><div class="muted sm">'+x[2]+'</div></div><label class="switch"><input type="checkbox" data-b="interest.'+x[0]+'" '+(S.interest[x[0]]?'checked':'')+'><i></i></label></div>').join('')+'</div>';
   h+='<div class="card tight"><h2>Tes données</h2><p class="sm muted" style="margin-top:-4px">Tout reste dans ce navigateur. Aucun compte, aucun envoi. Exporte de temps en temps : le fichier se réimporte sur un autre appareil.</p><div class="row"><button class="btn sm" data-a="export">Exporter</button><label class="btn sm" style="cursor:pointer">Importer<input type="file" accept="application/json,.json" id="impFile" style="display:none"></label><button class="btn sm danger" data-a="reset">Tout effacer</button></div></div>';
   if(CFG.feedbackUrl) h+='<div class="card tight"><h2>Ton avis compte</h2><p class="sm muted" style="margin-top:-4px">Deux minutes pour dire ce qui marche et ce qui coince. C\'est ce qui décide de la suite.</p><a class="btn pri block" href="'+esc(CFG.feedbackUrl)+'" target="_blank" rel="noopener">Donner mon avis</a></div>';
+  h+='<details class="card tight"'+(S.sim?' open':'')+'><summary>Voir l\'app à une autre heure</summary><div class="sm" style="margin-top:8px"><p>Pour découvrir ce que l\'app te dira au déjeuner, au goûter ou le soir, sans attendre. Choisis une heure, puis ouvre l\'onglet Maintenant. Tes repas enregistrés ne sont pas modifiés.</p>'+
+    '<div class="field"><label>Heure à simuler</label><input type="time" data-b="sim" value="'+(S.sim||'')+'"></div>'+
+    '<div class="row" style="margin-top:10px">'+(S.sim?'<button class="btn sm" data-a="tab|now">Voir l\'onglet Maintenant</button><button class="btn sm" data-a="sim">Revenir à l\'heure réelle</button>':'')+'</div>'+
+    '<p class="muted">L\'heure simulée s\'annule d\'elle-même le lendemain.</p></div></details>';
   h+='<details class="card tight"><summary>Limites et niveau de preuve</summary><div class="sm" style="margin-top:8px"><p><b>Solide :</b> protéines à 1,6–2,2 g/kg pour préserver le muscle · déficit modéré plutôt que brutal · fibres et aliments peu transformés · dîner loin du coucher · sommeil suffisant.</p><p><b>Plausible, non démontré :</b> l\'écart exact entre les repas, l\'effet précis d\'un repas sur la concentration de l\'après-midi. Ce sont des conventions raisonnables du système.</p><p><b>Estimations :</b> ta dépense (± 10 %), la dépense d\'une séance de sport (± 20 %), les valeurs des aliments (± 10 à 20 % selon le produit).</p><p class="muted">Keystone est un outil d\'organisation alimentaire pour adultes en bonne santé. Il ne pose pas de diagnostic, ne traite aucune maladie et ne remplace ni un médecin ni un diététicien. Compléments alimentaires : hors périmètre, à voir avec un professionnel.</p></div></details>';
   $('#app').innerHTML=h+'<p class="foot">Keystone universel · v'+VERSION+'</p>';
 }
@@ -773,7 +778,7 @@ document.addEventListener('click',ev=>{
     case 'obstop': S.ob.stop=a[1]==='1'; break;
     case 'edit': S.ob.d=Object.assign(obDefaults(),JSON.parse(JSON.stringify(S.profile)),{batchDays:S.batch.days,batchDay:(S.batch.start+6)%7}); if(!S.ob.d.sport) S.ob.d.sport={type:'',dur:60,int:'mod',n:0}; S.ob.editing=true; S.ob.stop=false; S.ob.step=OB_STEPS.indexOf(a[1]); window.scrollTo(0,0); break;
     case 'tap': tap(a[1]); break;
-    case 'sim': S.sim=S.sim?null:fm(nowMin()); break;
+    case 'sim': S.sim=null; break;
     case 'set': setPath(a[1],a[2]); break;
     case 'setn': setPath(a[1],+a[2]); if(a[1]==='batch.days') S.batch.sessions=Math.min(S.batch.sessions,+a[2]); break;
     case 'off': { const c=S.day.ctx; if(a[1]==='offmeal'){ c.off=a[2]?{meal:a[2],size:(c.off&&c.off.size)||'copieux'}:null; if(a[2]&&S.day.T[a[2]]==null){ S.day.T[a[2]]=nowMin(); S.day.E[a[2]]=nowMin()+15; } } else if(c.off) c.off.size=a[2]; break; }
