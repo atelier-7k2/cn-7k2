@@ -1,0 +1,1 @@
+{"name":"keystone-coach","private":true,"type":"module","scripts":{"build":"esbuild src/worker.js --bundle --format=esm --platform=browser --conditions=worker,browser --outfile=dist/worker.js","test":"node test.mjs"},"dependencies":{"@anthropic-ai/sdk":"^1.23.0"},"devDependencies":{"esbuild":"^0.25.0","wrangler":"^4.176.0"}}

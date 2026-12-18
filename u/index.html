@@ -857,14 +857,14 @@ if(typeof module!=='undefined') module.exports=KS;
 (function(){
 "use strict";
 const K=KS, pm=K.pm, fm=K.fm, F=K.FOODS;
-const KEY='keystone_u_v1', VERSION='1.9';
+const KEY='keystone_u_v1', VERSION='1.10';
 /* ---------- réglages de mise sur le marché (vides = app ouverte à tous) ----------
    payUrl      : lien de paiement (ex. lien Stripe). Vide = aucun accès payant.
    price       : libellé du prix affiché, ex. « 9 € par mois ».
    trialDays   : jours d'essai gratuit avant l'écran de paiement.
    codes       : empreintes SHA-256 des codes d'accès valides (jamais les codes en clair).
    feedbackUrl : lien du formulaire d'avis (Tally, Google Forms…). Vide = bouton masqué. */
-const CFG={payUrl:'',price:'',trialDays:7,codes:[],feedbackUrl:''};
+const CFG={payUrl:'',price:'',trialDays:7,codes:[],feedbackUrl:'',coachUrl:''};
 const $=s=>document.querySelector(s);
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const nf=x=>Math.round(x).toLocaleString('fr-FR').replace('-','−');
@@ -1128,7 +1128,7 @@ function renderOB(){
       '<div class="card tight"><h3 style="margin-bottom:6px">Un lundi type</h3>'+dayPreview(pl)+macroHTML(t)+'</div>'+
       '<div class="card tight"><h3 style="margin-bottom:6px">Ta semaine</h3>'+weekTable(p,W)+'</div>'+
       K.warnings(p).map(x=>'<div class="banner warn"><span></span><div>'+x+'</div></div>').join('')+
-      '<p class="sm muted">Les boosters de sport ne sont jamais inclus par défaut : tu indiques ta séance le jour même et l\'app ajoute ce qu\'il faut.</p>';
+      '<p class="sm muted">Booster : ce que l\'app ajoute à tes repas un jour de sport, surtout du féculent autour de la séance. Il n\'est jamais inclus par défaut : tu indiques ta séance le jour même et l\'app ajoute ce qu\'il faut.</p>';
     next=edit?'Enregistrer':'C\'est parti';
   }
   const n=OB_STEPS.length;
@@ -1246,6 +1246,54 @@ function schedRow(C,k,label,sub){
   if(st==='done'&&k==='snack') note='pris à '+fm(T[k]);
   return '<div class="sched'+(gone?' gone':'')+'"><div class="t">'+fm(sc[k])+'</div><div class="d"><b>'+label+'</b><small>'+note+'</small></div><button class="chk '+st+'" data-a="tap|'+k+'" aria-label="'+label+'">'+(st==='done'?'<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>':'')+'</button></div>';
 }
+/* ---------- coach en langage naturel : le message et le plan du jour partent vers le service intermédiaire, jamais de clé ici ---------- */
+let _coachDraft='', _coachBusy=false, _coachErr='';
+function coachUrl(){ return (CFG.coachUrl||S.coachUrl||'').replace(/\/+$/,''); }
+function coachSetup(){
+  try{ const q=new URLSearchParams(location.search).get('coach'); if(q==null) return;
+    if(q==='off'){ S.coachUrl=''; save(); return; }
+    const u=new URL(q); if(u.protocol==='https:'&&/(^|\.)workers\.dev$/.test(u.hostname)){ S.coachUrl=u.origin; save(); }
+  }catch(e){}
+}
+function coachContext(C){
+  const p=C.p, T=C.base.T, sc=C.sc, t=S.day.T, L=[];
+  const line=(nm,m,k)=>{ if(!m) return; const st=t[k]!=null?' [déjà pris à '+fm(t[k])+']':' [prévu à '+fm(sc[k==='col'?'snack':k])+']';
+    if(m.type!=='ks'){ L.push(nm+st+' : '+(m.type==='free'?'repas libre':'hors système')+', repère ≈ '+nf(m.target.kcal)+' kcal'); return; }
+    L.push(nm+st+' : '+m.items.map(i=>F[i.food].n+' '+qty(i).replace(/<[^>]+>/g,' ').replace(/\s+/g,' ').trim()).join(' ; ')+' (≈ '+nf(m.mac.kcal)+' kcal, '+nf(m.mac.p)+' g de protéines)'); };
+  L.push('Heure actuelle : '+fm(C.now)+'. Coucher prévu : '+fm(sc.bed)+'. Dîner complet possible jusqu\'à '+fm(sc.L.full)+'.');
+  L.push('Profil : '+(p.sex==='f'?'femme':'homme')+', '+p.age+' ans, '+p.height+' cm, '+p.weight+' kg, poids visé '+T.ref+' kg. Objectif : '+({perte:'perdre du gras',maintien:'maintenir',prise:'prendre du muscle'})[p.goal]+'. Régime : '+({omni:'tout',noporc:'sans porc',pesc:'sans viande',vege:'végétarien'})[p.diet||'omni']+((p.allergies||[]).length?'. Allergies : '+p.allergies.join(', '):'')+'.');
+  L.push('Cible du jour : '+nf(C.kcal)+' kcal'+(C.boosted?' (booster de sport inclus)':' (hors sport)')+', protéines '+T.p+' g.');
+  line('Petit-déjeuner',C.base.pd,'pd'); line('Déjeuner',C.dej,'dej'); if(C.col) line('Collation',C.col,'col'); line('Dîner ('+({base:'normal',light:'version allégée',minimal:'version minimale',boost:'récupération après sport',skip:'trop tard pour dîner',done:'déjà pris',soiree:'soirée prévue'}[C.mode]||'normal')+')',C.dinShown,'din');
+  if(!C.col) L.push('Snack optionnel : ½ pomme + 5 amandes'+(t.snack!=null?' [pris]':'')+'.');
+  const sp=C.ctx.sport; L.push(sp?'Sport déclaré aujourd\'hui : '+K.SPORT_FR[sp.type]+', '+sp.dur+' min, intensité '+K.INT_FR[sp.int]+', à '+sp.time+(C.boosted?'. Booster : +'+nf(C.b.extra)+' kcal.':'. Séance légère, pas de booster.'):'Aucun sport déclaré aujourd\'hui.');
+  if(C.ctx.off) L.push('Repas hors plan déjà déclaré : '+(C.ctx.off.meal==='dej'?'ce midi':'ce soir')+', taille '+K.OFF_SIZE[C.ctx.off.size].n.toLowerCase()+'.');
+  if(C.ctx.soiree) L.push('Soirée ou repas social prévu ce soir.');
+  return L.join('\n').slice(0,6500);
+}
+function coachCard(C){
+  if(!coachUrl()) return '';
+  const th=S.day.coach||[], left=S.day.coachLeft;
+  return '<div class="card tight" id="coach"><div class="row between" style="align-items:baseline"><h2 style="margin:0">Coach</h2>'+(left!=null?'<span class="sm muted">'+left+' message'+(left>1?'s':'')+' restant'+(left>1?'s':'')+' aujourd\'hui</span>':'')+'</div>'+
+    '<p class="sm muted" style="margin:6px 0 10px">Un imprévu ? Écris-le comme tu le dirais : « J\'ai mangé un bo bun ce midi, ça change mon dîner ? »</p>'+
+    th.map(m=>'<div class="'+(m.role==='user'?'banner':'why')+'" style="margin:8px 0;white-space:pre-wrap">'+(m.role==='user'?'<span></span><div>':'')+esc(m.content)+(m.role==='user'?'</div>':'')+'</div>').join('')+
+    (_coachErr?'<div class="banner warn"><span></span><div>'+esc(_coachErr)+'</div></div>':'')+
+    '<div class="field" style="margin:10px 0 8px"><textarea id="coachIn" rows="3" maxlength="600" placeholder="Ton message" style="width:100%;font:inherit;padding:12px;border:1px solid var(--line);border-radius:10px;background:transparent;color:inherit;resize:vertical"'+(_coachBusy?' disabled':'')+'>'+esc(_coachDraft)+'</textarea></div>'+
+    '<button class="btn pri block" data-a="coach"'+(_coachBusy?' disabled':'')+'>'+(_coachBusy?'Le coach réfléchit…':'Envoyer')+'</button>'+
+    '<p class="sm muted" style="margin:10px 0 0">Ton message et ton plan du jour sont envoyés au service du coach pour répondre. Ni ton prénom ni ton suivi ne partent. Le coach ajuste ton plan, il ne donne pas d\'avis médical.</p></div>';
+}
+async function coachSend(){
+  const msg=(_coachDraft||'').trim(); if(!msg||_coachBusy) return;
+  if(!S.uid){ S.uid='u-'+Array.from(crypto.getRandomValues(new Uint8Array(12))).map(b=>b.toString(16).padStart(2,'0')).join(''); }
+  const th=S.day.coach=S.day.coach||[];
+  _coachBusy=true; _coachErr=''; render();
+  try{
+    const r=await fetch(coachUrl()+'/coach',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({uid:S.uid,message:msg,context:coachContext(compute()),history:th.slice(-6).map(m=>({role:m.role,content:m.content.slice(0,1900)}))})});
+    const j=await r.json().catch(()=>({}));
+    if(r.ok&&j.reply){ th.push({role:'user',content:msg},{role:'assistant',content:j.reply}); if(th.length>20) th.splice(0,th.length-20); _coachDraft=''; if(j.left!=null) S.day.coachLeft=j.left; }
+    else { _coachErr=j.message||'Le coach n\'a pas pu répondre. Réessaie dans un instant.'; if(j.error==='limit') S.day.coachLeft=0; }
+  }catch(e){ _coachErr='Pas de connexion au coach. Ton plan reste valable : vérifie ta connexion et réessaie.'; }
+  _coachBusy=false; save(); render();
+}
 function renderNow(){
   const C=compute(), p=C.p, sc=C.sc, d=logicalDate(), ctx=C.ctx, sp=ctx.sport;
   const hello=C.now<720?'Bonjour':(C.now<1080?'Bon après-midi':'Bonsoir');
@@ -1253,7 +1301,7 @@ function renderNow(){
   let h=(S.notice?'<div class="banner"><span></span><div>'+S.notice+' <a href="#" data-a="notice">Compris</a></div></div>':'')+(S.sim?'<div class="banner warn"><span></span><div><b>Heure simulée : '+S.sim+'.</b> Ce que tu vois n\'est pas calé sur l\'heure réelle. <a href="#" data-a="sim">Revenir à l\'heure réelle</a></div></div>':'')+
     '<div class="card hero"><div class="sub">'+hello+(p.name?' '+esc(p.name):'')+', '+K.DOW_FR[d.getDay()]+' '+d.getDate()+' '+FR_MON[d.getMonth()]+'</div><div class="clock">'+fm(C.now)+'</div>'+
     '<div class="meta"><span class="chip"><i>Énergie'+(C.boosted?' + sport':'')+'</i>'+nf(C.kcal)+' kcal</span><span class="chip"><i>Protéines</i>'+C.base.T.p+' g</span><span class="chip"><i>Coucher</i>'+fm(sc.bed)+'</span><span class="chip"><i>Sommeil</i>'+gap(slp)+'</span></div></div>';
-  h+=startCard(C)+decide(C).map(vcard).join('');
+  h+=startCard(C)+decide(C).map(vcard).join('')+coachCard(C);
   h+='<div class="card tight"><h2 style="margin-bottom:2px">Tes horaires aujourd\'hui</h2><p class="sm muted" style="margin:0 0 4px">Touche un repas quand tu commences à manger, puis encore quand tu as fini : l\'app recale la suite de ta journée. Un troisième appui efface.</p>'+
     schedRow(C,'pd','Petit-déj','')+schedRow(C,'dej','Déjeuner',p.coverage==='soir'?'repas libre':'')+schedRow(C,'snack',C.col?'Collation':'Snack','')+schedRow(C,'din','Dîner','')+
     '<details style="margin-top:8px"><summary class="sm">Comment ces heures sont calculées</summary><div class="sm muted" style="margin-top:8px"><p><b>Par ordre d\'impact :</b> 1. le contenu et la quantité des repas, extras compris · 2. un rythme régulier · 3. dîner terminé au moins 3 h 25 avant le coucher · 4. 3 à 4 h entre deux repas.</p><p>Petit-déj : réveil + 25 min. Déjeuner : ton heure habituelle, jamais à moins de 3 h 30 du petit-déj. Snack : 3 h 30 après le déjeuner, seulement s\'il reste 2 h avant le dîner. Dîner : calé sur ton coucher de ce soir.</p><p>Solide : la marge entre dîner et coucher, la régularité. Convention du système : les minutes exactes. 3 h 20 ou 3 h 40, aucune différence mesurable.</p></div></details></div>';
@@ -1261,7 +1309,7 @@ function renderNow(){
     '<p class="sm muted">Signale ce qui change aujourd\'hui : l\'app adapte tes repas et tes horaires. Tout revient à la normale demain.</p>'+
     '<div class="grid2"><div class="field"><label>Réveil aujourd\'hui</label><input type="time" data-b="day.ctx.wake" value="'+ctx.wake+'"></div><div class="field"><label>Coucher ce soir</label><input type="time" data-b="day.ctx.bed" value="'+ctx.bed+'"></div></div>'+
     '<div class="field"><label>Faim aujourd\'hui</label>'+seg('day.ctx.faim',[['peu','Peu'],['n','Normale'],['forte','Forte']],ctx.faim,'set')+'<span class="hint">Peu : dîner allégé. Forte : plus de protéine au déjeuner.</span></div>'+
-    '<div class="field"><label>Sport aujourd\'hui <span class="muted" style="font-weight:400">jamais inclus par défaut</span></label><select data-b="sporttype"><option value="">Aucun</option>'+Object.keys(K.SPORT_FR).map(k=>'<option value="'+k+'"'+(sp&&sp.type===k?' selected':'')+'>'+K.SPORT_FR[k]+'</option>').join('')+'</select></div>'+
+    '<div class="field"><label>Sport aujourd\'hui <span class="muted" style="font-weight:400">déclenche le booster : du féculent en plus autour de la séance</span></label><select data-b="sporttype"><option value="">Aucun</option>'+Object.keys(K.SPORT_FR).map(k=>'<option value="'+k+'"'+(sp&&sp.type===k?' selected':'')+'>'+K.SPORT_FR[k]+'</option>').join('')+'</select></div>'+
     (sp?'<div class="field"><label>Durée</label>'+seg('day.ctx.sport.dur',[[30,'30 min'],[60,'1 h'],[90,'1 h 30'],[120,'2 h']],sp.dur,'setn')+'</div><div class="field"><label>Intensité</label>'+seg('day.ctx.sport.int',[['low','Faible'],['mod','Modérée'],['high','Forte']],sp.int,'set')+'</div><div class="field"><label>Heure de début</label><input type="time" data-b="day.ctx.sport.time" value="'+sp.time+'"></div>':'')+
     '<div class="toggle"><div><b style="font-size:14px">Soirée ou repas social ce soir</b><div class="muted sm">Sortie, restaurant, apéro.</div></div><label class="switch"><input type="checkbox" data-b="day.ctx.soiree" '+(ctx.soiree?'checked':'')+'><i></i></label></div>'+
     '<div class="field"><label>J\'ai mangé hors plan</label>'+seg('offmeal',[['','Non'],['dej','Ce midi'],['din','Ce soir']],ctx.off?ctx.off.meal:'','off')+
@@ -1599,8 +1647,8 @@ function renderProfile(){
     '<div class="row" style="margin-top:12px"><button class="btn sm" data-a="edit|body">Modifier mon profil</button><button class="btn sm" data-a="edit|food">Aliments</button><button class="btn sm" data-a="weight">Mettre à jour mon poids</button></div></div>';
   h+='<div class="card tight"><h2>Ton système</h2>'+Object.keys(K.SYSTEMS).map(k=>{ const s=K.SYSTEMS[k]; return '<button class="opt'+(p.system===k?' on':'')+'" data-a="set|profile.system|'+k+'"><span class="tag">'+s.tag+'</span><b>'+s.em+' '+s.n+'</b><span>'+s.d+'</span></button>'; }).join('')+'<p class="sm muted" style="margin-bottom:0">Tu peux changer à chaque batch. Si tu te lasses, monte d\'un cran plutôt que d\'abandonner.</p></div>';
   h+='<div class="card tight"><h2>Bientôt</h2><p class="sm muted" style="margin-top:-4px">Aperçu de ce qui est en préparation. Dis ce qui t\'intéresse : rien n\'est envoyé, c\'est noté sur cet appareil.</p>'+
-    [['coach','Coach en langage naturel','« J\'ai mangé un bo bun ce midi, ça change mon dîner ? » Tu écris, il ajuste ton plan.'],['kit','Le kit Keystone','Tes bases déjà prêtes (bocaux, crudités, sauces) et tes protéines fraîches livrées. Tu ne fais plus que cuire la protéine, 5 minutes.'],['week','Plats du week-end','Un vrai plat de restaurant le samedi, calculé pour rester dans ton plan.']].map(x=>'<div class="toggle" style="border-top:1px solid var(--line)"><div><b style="font-size:14px">'+x[1]+'</b><div class="muted sm">'+x[2]+'</div></div><label class="switch"><input type="checkbox" data-b="interest.'+x[0]+'" '+(S.interest[x[0]]?'checked':'')+'><i></i></label></div>').join('')+'</div>';
-  h+='<div class="card tight"><h2>Tes données</h2><p class="sm muted" style="margin-top:-4px">Tout reste dans ce navigateur. Aucun compte, aucun envoi. Exporte de temps en temps : le fichier se réimporte sur un autre appareil.</p><div class="row"><button class="btn sm" data-a="export">Exporter</button><label class="btn sm" style="cursor:pointer">Importer<input type="file" accept="application/json,.json" id="impFile" style="display:none"></label><button class="btn sm danger" data-a="reset">Tout effacer</button></div></div>';
+    [['coach','Coach en langage naturel','« J\'ai mangé un bo bun ce midi, ça change mon dîner ? » Tu écris, il ajuste ton plan.'],['kit','Le kit Keystone','Tes bases déjà prêtes (bocaux, crudités, sauces) et tes protéines fraîches livrées. Tu ne fais plus que cuire la protéine, 5 minutes.'],['week','Plats du week-end','Un vrai plat de restaurant le samedi, calculé pour rester dans ton plan.']].filter(x=>x[0]!=='coach'||!coachUrl()).map(x=>'<div class="toggle" style="border-top:1px solid var(--line)"><div><b style="font-size:14px">'+x[1]+'</b><div class="muted sm">'+x[2]+'</div></div><label class="switch"><input type="checkbox" data-b="interest.'+x[0]+'" '+(S.interest[x[0]]?'checked':'')+'><i></i></label></div>').join('')+'</div>';
+  h+='<div class="card tight"><h2>Tes données</h2><p class="sm muted" style="margin-top:-4px">'+(coachUrl()?'Ton profil et ton suivi restent dans ce navigateur, sans compte. Seule exception : quand tu écris au coach, ton message et ton plan du jour lui sont envoyés pour qu\'il réponde.':'Tout reste dans ce navigateur. Aucun compte, aucun envoi.')+' Exporte de temps en temps : le fichier se réimporte sur un autre appareil.</p><div class="row"><button class="btn sm" data-a="export">Exporter</button><label class="btn sm" style="cursor:pointer">Importer<input type="file" accept="application/json,.json" id="impFile" style="display:none"></label><button class="btn sm danger" data-a="reset">Tout effacer</button></div></div>';
   if(CFG.feedbackUrl) h+='<div class="card tight"><h2>Ton avis compte</h2><p class="sm muted" style="margin-top:-4px">Deux minutes pour dire ce qui marche et ce qui coince. C\'est ce qui décide de la suite.</p><a class="btn pri block" href="'+esc(CFG.feedbackUrl)+'" target="_blank" rel="noopener">Donner mon avis</a></div>';
   h+='<details class="card tight"'+(S.sim?' open':'')+'><summary>Voir l\'app à une autre heure</summary><div class="sm" style="margin-top:8px"><p>Pour découvrir ce que l\'app te dira au déjeuner, au goûter ou le soir, sans attendre. Choisis une heure, puis ouvre l\'onglet Maintenant. Tes repas enregistrés ne sont pas modifiés.</p>'+
     '<div class="field"><label>Heure à simuler</label><input type="time" data-b="sim" value="'+(S.sim||'')+'"></div>'+
@@ -1687,6 +1735,7 @@ document.addEventListener('click',ev=>{
     case 'obprev': if(S.ob.step===0||(S.ob.editing&&S.ob.step<=2)){ if(S.profile){ S.ob.editing=false; S.ob.step=0; } } else S.ob.step--; window.scrollTo(0,0); break;
     case 'obstop': S.ob.stop=a[1]==='1'; break;
     case 'edit': S.ob.d=Object.assign(obDefaults(),JSON.parse(JSON.stringify(S.profile)),{batchDays:S.batch.days,batchDay:(S.batch.start+6)%7}); if(!S.ob.d.sport) S.ob.d.sport={type:'',dur:60,int:'mod',n:0}; S.ob.editing=true; S.ob.stop=false; S.ob.step=OB_STEPS.indexOf(a[1]); window.scrollTo(0,0); break;
+    case 'coach': coachSend(); return;
     case 'tap': tap(a[1]); break;
     case 'sim': S.sim=null; break;
     case 'set': setPath(a[1],a[2]); break;
@@ -1727,13 +1776,14 @@ document.addEventListener('change',ev=>{
   }
 });
 document.addEventListener('input',ev=>{
-  const el=ev.target; if(!el.dataset.d||el.dataset.r||el.type==='checkbox'||el.tagName==='SELECT') return;
+  const el=ev.target; if(el.id==='coachIn'){ _coachDraft=el.value; return; } if(!el.dataset.d||el.dataset.r||el.type==='checkbox'||el.tagName==='SELECT') return;
   S.ob.d[el.dataset.d]=el.value; save();
   if(OB_STEPS[S.ob.step]==='body'){ const ok=bodyOK(S.ob.d), b=$('#obNext'); if(b) b.disabled=!ok; const hnt=$('#bodyHint'); if(hnt) hnt.textContent=ok?'':'Âge 18–85 ans, taille 140–215 cm, poids 40–220 kg.'; }
 });
 document.addEventListener('toggle',ev=>{ const el=ev.target; if(el.dataset&&el.dataset.keep){ S[el.dataset.keep]=el.open; save(); } },true);
-setInterval(()=>{ if(S.profile&&!S.ob.editing&&S.tab==='now'&&!document.querySelector('input:focus,select:focus')) render(); },30000);
+setInterval(()=>{ if(S.profile&&!S.ob.editing&&S.tab==='now'&&!document.querySelector('input:focus,select:focus,textarea:focus')&&!_coachBusy) render(); },30000);
 document.addEventListener('visibilitychange',()=>{ if(!document.hidden) render(); });
+coachSetup();
 $('#logoTop').innerHTML=ARCH(66,2.4);
 render();
 if('serviceWorker' in navigator && location.protocol==='https:') navigator.serviceWorker.register('sw.js').catch(()=>{});
