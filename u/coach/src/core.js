@@ -3,7 +3,7 @@
 import Anthropic from "@anthropic-ai/sdk";
 
 export const MODEL = "claude-sonnet-5-5";
-export const LIMITS = { perUser: 10, perIp: 40, global: 800, msg: 600, ctx: 7000, turns: 6, turn: 2000 };
+export const LIMITS = { perUser: 10, perMonth: 100, perIp: 40, global: 800, msg: 600, ctx: 7000, turns: 6, turn: 2000 };
 
 export const SYSTEM = `Tu es le coach de Keystone, une application de nutrition et d'horaires de repas pour le travail en profondeur. L'utilisateur suit un plan calculé par l'application (repas pesés au gramme, cuisinés en batch). Tu l'aides à ajuster SA journée quand la réalité s'écarte du plan.
 
@@ -61,7 +61,7 @@ export function makeHandler(makeClient = (key, env) => new Anthropic({ apiKey: k
     const cors = { "access-control-allow-origin": allowed.includes(origin) ? origin : allowed[0], "access-control-allow-methods": "POST, GET, OPTIONS", "access-control-allow-headers": "content-type", "access-control-max-age": "86400", vary: "origin" };
     const url = new URL(request.url);
     if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: cors });
-    if (request.method === "GET" && url.pathname === "/health") return json({ ok: true, key: !!env.ANTHROPIC_API_KEY, limits: !!env.KV, model: MODEL }, 200, cors);
+    if (request.method === "GET" && url.pathname === "/health") return json({ ok: true, key: !!env.ANTHROPIC_API_KEY, limits: !!env.KV, perDay: parseInt(env.DAILY_LIMIT || "", 10) || LIMITS.perUser, perMonth: parseInt(env.MONTHLY_LIMIT || "", 10) || LIMITS.perMonth, model: MODEL }, 200, cors);
     if (request.method !== "POST" || url.pathname !== "/coach") return json({ error: "not_found" }, 404, cors);
     if (origin && !allowed.includes(origin)) return json({ error: "origin" }, 403, cors);
     if (!env.ANTHROPIC_API_KEY) return json({ error: "config", message: "Clé d'API absente côté service." }, 503, cors);
@@ -69,12 +69,17 @@ export function makeHandler(makeClient = (key, env) => new Anthropic({ apiKey: k
     const bad = validate(b); if (bad) return json({ error: "bad_request", message: bad }, 400, cors);
 
     const d = day(), ip = request.headers.get("cf-connecting-ip") || "0", per = parseInt(env.DAILY_LIMIT || "", 10) || LIMITS.perUser;
+    const mMax = parseInt(env.MONTHLY_LIMIT || "", 10) || LIMITS.perMonth, mKey = "m:" + d.slice(0, 7) + ":" + b.uid;
+    const mN = env.KV ? parseInt((await env.KV.get(mKey)) || "0", 10) : 0;
+    if (mN >= mMax) return json({ error: "month", left: 0, monthLeft: 0, message: "Tu as utilisé tes " + mMax + " messages du mois. Le compteur repart le 1er. Ton plan et les ajustements par boutons restent disponibles." }, 429, cors);
     const g = await bump(env.KV, "g:" + d, parseInt(env.GLOBAL_LIMIT || "", 10) || LIMITS.global);
     if (!g.ok) return json({ error: "busy", message: "Le coach a atteint son plafond du jour. Reviens demain." }, 429, cors);
     const i = await bump(env.KV, "i:" + d + ":" + ip, LIMITS.perIp);
     const u = i.ok ? await bump(env.KV, "u:" + d + ":" + b.uid, per) : i;
-    if (!u.ok) return json({ error: "limit", left: 0, message: "Tu as utilisé tes " + per + " messages du jour. Le compteur repart demain." }, 429, cors);
+    if (!u.ok) return json({ error: "limit", left: 0, monthLeft: env.KV ? mMax - mN : null, message: "Tu as utilisé tes " + per + " messages du jour. Le compteur repart demain." }, 429, cors);
 
+    if (env.KV) await env.KV.put(mKey, String(mN + 1));
+    const monthLeft = env.KV ? Math.max(0, mMax - mN - 1) : null;
     const messages = (b.history || []).map((t) => ({ role: t.role, content: t.content }));
     messages.push({ role: "user", content: "<plan>\n" + b.context + "\n</plan>\n\n<message>\n" + b.message.trim() + "\n</message>" });
     try {
@@ -89,10 +94,10 @@ export function makeHandler(makeClient = (key, env) => new Anthropic({ apiKey: k
         messages,
       });
       const left = env.KV ? Math.max(0, per - u.n) : null;
-      if (res.stop_reason === "refusal") return json({ reply: "Je ne peux pas répondre à cette demande. Pour ce qui touche à la santé, vois un médecin. Pour ton plan du jour, reformule ta question.", left }, 200, cors);
+      if (res.stop_reason === "refusal") return json({ reply: "Je ne peux pas répondre à cette demande. Pour ce qui touche à la santé, vois un médecin. Pour ton plan du jour, reformule ta question.", left, monthLeft }, 200, cors);
       const reply = (res.content || []).filter((c) => c.type === "text").map((c) => c.text).join("\n").trim();
       if (!reply) return json({ error: "empty", message: "Réponse vide. Réessaie." }, 502, cors);
-      return json({ reply, left }, 200, cors);
+      return json({ reply, left, monthLeft }, 200, cors);
     } catch (e) {
       if (e instanceof Anthropic.AuthenticationError) return json({ error: "config", message: "Clé d'API refusée côté service." }, 503, cors);
       if (e instanceof Anthropic.RateLimitError) return json({ error: "busy", message: "Le coach est très sollicité. Réessaie dans une minute." }, 503, cors);

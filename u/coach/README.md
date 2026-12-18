@@ -2,7 +2,7 @@
 
 Petit service (Cloudflare Worker) placé entre l'application et le modèle. Il garde la clé d'API côté serveur, limite l'usage et fixe le cadre des réponses.
 
-- `src/core.js` : cadre du coach, validation, limites (10 messages par jour et par appareil, 40 par adresse IP, 800 au total), gestion des erreurs.
+- `src/core.js` : cadre du coach, validation, limites (10 messages par jour et 100 par mois par appareil, 40 par adresse IP, 800 au total), gestion des erreurs.
 - `src/worker.js` : point d'entrée Cloudflare et compteur (Durable Object, rien à créer à la main).
 - `wrangler.toml` : configuration. `ALLOWED_ORIGIN` = seule origine autorisée à appeler le service.
 - `test.mjs` : tests sans clé (`npm test`).

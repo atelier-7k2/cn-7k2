@@ -29,6 +29,16 @@ env = { ANTHROPIC_API_KEY: "k", KV: kv() };
 for (let i = 0; i < 10; i++) { r = await h(req(ok), env); assert.equal(r.status, 200); }
 r = await h(req(ok), env); j = await r.json(); assert.equal(r.status, 429); assert.equal(j.error, "limit");
 r = await h(req({ ...ok, uid: "other-user-01" }), env); assert.equal(r.status, 200);
+// plafond mensuel : 100 par mois, compté côté service, indépendant du jour
+env = { ANTHROPIC_API_KEY: "k", KV: kv(), MONTHLY_LIMIT: "3", DAILY_LIMIT: "50" };
+r = await h(req(ok), env); j = await r.json(); assert.equal(j.monthLeft, 2); assert.equal(j.left, 49);
+await h(req(ok), env); r = await h(req(ok), env); j = await r.json(); assert.equal(j.monthLeft, 0); assert.equal(r.status, 200);
+r = await h(req(ok), env); j = await r.json(); assert.equal(r.status, 429); assert.equal(j.error, "month"); assert.equal(j.monthLeft, 0);
+r = await h(req({ ...ok, uid: "other-user-01" }), env); assert.equal(r.status, 200);
+// un message refusé par la limite du jour ne consomme pas le mois
+env = { ANTHROPIC_API_KEY: "k", KV: kv(), DAILY_LIMIT: "1" };
+await h(req(ok), env); r = await h(req(ok), env); j = await r.json(); assert.equal(j.error, "limit"); assert.equal(j.monthLeft, 99);
+assert.equal(LIMITS.perMonth, 100);
 // limite par adresse IP
 env = { ANTHROPIC_API_KEY: "k", KV: kv() };
 for (let i = 0; i < LIMITS.perIp; i++) { r = await h(req({ ...ok, uid: "user-" + String(i).padStart(6, "0") }), env); assert.equal(r.status, 200); }

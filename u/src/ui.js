@@ -5,7 +5,7 @@
 (function(){
 "use strict";
 const K=KS, pm=K.pm, fm=K.fm, F=K.FOODS;
-const KEY='keystone_u_v1', VERSION='1.10';
+const KEY='keystone_u_v1', VERSION='1.11';
 /* ---------- réglages de mise sur le marché (vides = app ouverte à tous) ----------
    payUrl      : lien de paiement (ex. lien Stripe). Vide = aucun accès payant.
    price       : libellé du prix affiché, ex. « 9 € par mois ».
@@ -420,8 +420,8 @@ function coachContext(C){
 }
 function coachCard(C){
   if(!coachUrl()) return '';
-  const th=S.day.coach||[], left=S.day.coachLeft;
-  return '<div class="card tight" id="coach"><div class="row between" style="align-items:baseline"><h2 style="margin:0">Coach</h2>'+(left!=null?'<span class="sm muted">'+left+' message'+(left>1?'s':'')+' restant'+(left>1?'s':'')+' aujourd\'hui</span>':'')+'</div>'+
+  const th=S.day.coach||[], left=S.day.coachLeft, cm=S.coachMonth&&S.coachMonth.m===new Date().toISOString().slice(0,7)?S.coachMonth.left:null;
+  return '<div class="card tight" id="coach"><div class="row between" style="align-items:baseline"><h2 style="margin:0">Coach</h2>'+(cm===0?'<span class="sm muted">Plafond du mois atteint</span>':left!=null?'<span class="sm muted" style="text-align:right">'+left+' restant'+(left>1?'s':'')+' aujourd\'hui'+(cm!=null?' · '+cm+' ce mois':'')+'</span>':'')+'</div>'+
     '<p class="sm muted" style="margin:6px 0 10px">Un imprévu ? Écris-le comme tu le dirais : « J\'ai mangé un bo bun ce midi, ça change mon dîner ? »</p>'+
     th.map(m=>'<div class="'+(m.role==='user'?'banner':'why')+'" style="margin:8px 0;white-space:pre-wrap">'+(m.role==='user'?'<span></span><div>':'')+esc(m.content)+(m.role==='user'?'</div>':'')+'</div>').join('')+
     (_coachErr?'<div class="banner warn"><span></span><div>'+esc(_coachErr)+'</div></div>':'')+
@@ -438,7 +438,8 @@ async function coachSend(){
     const r=await fetch(coachUrl()+'/coach',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({uid:S.uid,message:msg,context:coachContext(compute()),history:th.slice(-6).map(m=>({role:m.role,content:m.content.slice(0,1900)}))})});
     const j=await r.json().catch(()=>({}));
     if(r.ok&&j.reply){ th.push({role:'user',content:msg},{role:'assistant',content:j.reply}); if(th.length>20) th.splice(0,th.length-20); _coachDraft=''; if(j.left!=null) S.day.coachLeft=j.left; }
-    else { _coachErr=j.message||'Le coach n\'a pas pu répondre. Réessaie dans un instant.'; if(j.error==='limit') S.day.coachLeft=0; }
+    if(j.monthLeft!=null) S.coachMonth={m:new Date().toISOString().slice(0,7),left:j.monthLeft};
+    else { _coachErr=j.message||'Le coach n\'a pas pu répondre. Réessaie dans un instant.'; if(j.error==='limit'||j.error==='month') S.day.coachLeft=0; }
   }catch(e){ _coachErr='Pas de connexion au coach. Ton plan reste valable : vérifie ta connexion et réessaie.'; }
   _coachBusy=false; save(); render();
 }
