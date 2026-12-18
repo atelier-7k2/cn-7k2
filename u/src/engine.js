@@ -1,0 +1,505 @@
+/* ============================================================
+   KEYSTONE UNIVERSEL — moteur (pur, sans DOM)
+   Entrée : un profil. Sortie : cibles, grammes, rotation, boosters, batch.
+   Principe : socle fixe (structure de journée, logique batch, boosters par
+   séance) · grammes recalculés pour chaque profil · substitutions dans des
+   listes fermées, recalculées par le moteur.
+============================================================ */
+const KS = (function(){
+"use strict";
+const pm = s => { if(!s) return 0; const a=String(s).split(':').map(Number); return a[0]*60+(a[1]||0); };
+const fm = m => { m=((Math.round(m)%1440)+1440)%1440; return String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0'); };
+const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
+const rnd=(x,s)=>Math.round(x/s)*s;
+const M=(kcal,p,g,l,f)=>({kcal,p,g,l,f});
+const DOW=['DIM','LUN','MAR','MER','JEU','VEN','SAM'];
+const DOW_FR=['dimanche','lundi','mardi','mercredi','jeudi','vendredi','samedi'];
+
+/* ---------- aliments : valeurs pour 100 g de la base indiquée ----------
+   b = base de pesée : 'sec', 'cru', '' (tel quel) · y = poids cuit / poids de base
+   eur = prix indicatif au kg (ordre de grandeur, grande surface France) · r = rayon */
+const FOODS = {
+  egg:{n:'Œufs',m:M(143,12.6,0.7,9.9,0),u:55,ul:'œuf',eur:6,r:'frais'},
+  avocado:{n:'Avocat',m:M(160,2,2,14.7,6.5),u:140,ul:'avocat',eur:9,r:'fruits'},
+  oil:{n:"Huile d'olive",m:M(900,0,0,100,0),eur:10,r:'epicerie'},
+  almonds:{n:'Amandes nature',m:M(579,21,9,50,12),eur:14,r:'epicerie'},
+  pumpkin:{n:'Graines de courge',m:M(560,30,5,46,6),eur:12,r:'epicerie'},
+  bread:{n:'Pain au levain complet',m:M(240,9,44,2,7),eur:6,r:'epicerie'},
+  breadgf:{n:'Pain sans gluten complet',m:M(250,5,45,5,5),eur:10,r:'epicerie'},
+  whey:{n:'Whey isolate nature',m:M(370,87,3,1.5,0),eur:35,r:'epicerie'},
+  pea:{n:'Protéine de pois nature',m:M(380,80,3,6,2),eur:28,r:'epicerie'},
+  pmilk:{n:'Lait végétal non sucré',m:M(25,1.5,0.8,1.6,0.3),ml:1,eur:1.8,r:'epicerie'},
+  banana:{n:'Banane',m:M(92,0.8,21,0.2,2.5),u:120,ul:'banane',eur:2.2,r:'fruits'},
+  berries:{n:'Myrtilles (surgelées)',m:M(57,0.5,12,0.5,2.5),eur:9,r:'surgele'},
+  flax:{n:'Graines de lin moulues',m:M(530,20,2,40,26),eur:7,r:'epicerie'},
+  skyr:{n:'Skyr nature',m:M(63,11,4,0.2,0),eur:4.5,r:'frais'},
+  soyyog:{n:'Yaourt de soja nature',m:M(50,4,2,2.3,0.5),eur:3.5,r:'frais'},
+  tahini:{n:'Purée de sésame (tahini)',m:M(600,18,10,54,9),eur:12,r:'epicerie'},
+  oats:{n:"Flocons d'avoine",m:M(372,13,59,7,10),eur:2.5,r:'epicerie'},
+  apple:{n:'Pomme',m:M(53,0.3,12,0.2,2.4),u:150,ul:'pomme',eur:2.8,r:'fruits'},
+  lentils:{n:'Lentilles vertes',m:M(328,25,45,1.2,16),b:'sec',y:2.5,eur:4.5,r:'epicerie'},
+  chickpeas:{n:'Pois chiches (bocal, égouttés)',m:M(130,7,16,2.5,6),eur:4,r:'epicerie'},
+  quinoa:{n:'Quinoa',m:M(357,13.5,58,6,7),b:'sec',y:2.55,eur:8,r:'epicerie'},
+  brownrice:{n:'Riz complet',m:M(350,7.5,72,2.8,3.5),b:'sec',y:2.6,eur:3,r:'epicerie'},
+  basmati:{n:'Riz basmati',m:M(350,8,77,1,1.5),b:'sec',y:3,eur:3.5,r:'epicerie'},
+  wwpasta:{n:'Pâtes complètes',m:M(348,13,64,2.5,8),b:'sec',y:2.3,eur:3,r:'epicerie',gluten:1},
+  bulgur:{n:'Boulgour',m:M(342,12,63,1.3,12),b:'sec',y:2.8,eur:3.5,r:'epicerie',gluten:1},
+  sweetpotato:{n:'Patate douce',m:M(75,1.3,15.8,0.2,2),b:'cru',y:1/1.2,eur:3,r:'fruits'},
+  potato:{n:'Pomme de terre',m:M(70,1.7,14.8,0.1,1.6),b:'cru',y:1/1.15,eur:1.8,r:'fruits'},
+  zucchini:{n:'Courgettes',m:M(18,1,2,0.3,1),b:'cru',y:1,eur:3,r:'fruits'},
+  broccoli:{n:'Brocoli',m:M(30,2.8,2.5,0.4,2.8),b:'cru',y:1,eur:3.5,r:'fruits'},
+  greenbeans:{n:'Haricots verts (surgelés)',m:M(28,1.9,3.5,0.2,3.2),b:'cru',y:1,eur:3,r:'surgele'},
+  greens:{n:'Jeunes pousses / salade',m:M(20,2,2,0,2),eur:12,r:'fruits'},
+  cucumber:{n:'Concombre',m:M(15,0.5,2.5,0,0.5),u:300,ul:'concombre',eur:3,r:'fruits'},
+  carrot:{n:'Carottes',m:M(40,1,7,0,3),eur:1.6,r:'fruits'},
+  olives:{n:'Olives vertes (faible sel)',m:M(150,0,0,15,2.5),eur:10,r:'epicerie'},
+  chicken:{n:'Filet de poulet',m:M(117,25,0,2.5,0),b:'cru',eur:13,r:'viande'},
+  turkey:{n:'Filet de dinde',m:M(106,22.4,0,1.8,0),b:'cru',eur:12.5,r:'viande'},
+  cod:{n:'Colin / cabillaud (surgelé)',m:M(80,18,0,1,0),b:'cru',eur:14,r:'surgele'},
+  salmon:{n:'Pavé de saumon',m:M(181,21.9,0,10.6,0),b:'cru',eur:26,r:'viande'},
+  beef:{n:'Steak haché bœuf 5 %',m:M(125,21,0,5,0),b:'cru',eur:13,r:'viande'},
+  mackerel:{n:'Maquereau au naturel (boîte, égoutté)',m:M(200,21,0,13,0),eur:13,r:'epicerie'},
+  sardine:{n:'Sardines (boîte, égouttées)',m:M(190,23,0,11,0),eur:12,r:'epicerie'},
+  tuna:{n:'Thon au naturel (boîte, égoutté)',m:M(110,25,0,1,0),eur:16,r:'epicerie'},
+  shrimp:{n:'Crevettes cuites décortiquées',m:M(95,21,0.5,1,0),eur:22,r:'viande'},
+  pork:{n:'Filet mignon de porc',m:M(120,22,0,3.5,0),b:'cru',eur:12,r:'viande'},
+  tofu:{n:'Tofu ferme nature',m:M(140,15,2,8.5,1),eur:8,r:'frais'},
+  tempeh:{n:'Tempeh',m:M(190,19,7,10,5),eur:14,r:'frais'},
+  seitan:{n:'Seitan',m:M(125,24,5,2,1),eur:15,r:'frais'}
+};
+/* ---------- protéines : listes fermées de substitution ---------- */
+const PROT = {
+  chicken:{em:'🍗',t:['meat'],lunch:1,dinner:1,cook:'aplati à 1,5 cm · poêle 3–4 min par face · cuit à cœur',keep:'frais 2 j, sinon congélateur'},
+  turkey:{em:'🦃',t:['meat'],lunch:1,dinner:1,cook:'aplatie à 1,5 cm · poêle + 1 c.c. huile, 3–4 min par face',keep:'fraîche 2 j, sinon congélateur'},
+  tuna:{em:'🐟',t:['fish'],lunch:1,dinner:0,cook:'aucune cuisson · égoutter',keep:'placard'},
+  cod:{em:'🐟',t:['fish'],lunch:0,dinner:1,cook:'décongelé la veille · four 200 °C en papillote + citron 12 min, ou poêle 3–4 min par face',keep:'congélateur'},
+  salmon:{em:'🐟',t:['fish','fatty','premium'],lunch:0,dinner:1,cook:'four 200 °C 12–14 min (papillote) ou poêle côté peau 3–4 min + chair 2–3 min',keep:'frais, à manger sous 24–48 h'},
+  mackerel:{em:'🐟',t:['fish','fatty'],lunch:0,dinner:1,cook:'aucune cuisson · égoutter, citron',keep:'placard'},
+  sardine:{em:'🐟',t:['fish','fatty'],lunch:0,dinner:1,cook:'aucune cuisson · égoutter, citron',keep:'placard'},
+  beef:{em:'🥩',t:['meat','red'],lunch:0,dinner:1,cook:'poêle feu moyen-vif 4–5 min par face, sans décongeler · cuit à cœur',keep:'congélateur'},
+  pork:{em:'🥩',t:['meat','pork'],lunch:0,dinner:1,cook:'médaillons 2 cm · poêle 3–4 min par face · cuit à cœur',keep:'frais 2 j, sinon congélateur'},
+  shrimp:{em:'🍤',t:['shell','premium'],lunch:1,dinner:1,cook:'déjà cuites · 1 min à la poêle ou froides',keep:'frais 2 j, sinon congélateur'},
+  egg:{em:'🍳',t:['egg'],lunch:1,dinner:1,cook:'midi : œufs durs 9–10 min (se font au batch) · soir : omelette 2–3 min',keep:'frigo'},
+  tofu:{em:'🧊',t:['veg','soy'],lunch:1,dinner:1,cook:'pressé 5 min, dés · poêle 6–8 min avec sauce soja faible sel ou épices',keep:'frigo'},
+  tempeh:{em:'🟫',t:['veg','soy','premium'],lunch:1,dinner:1,cook:'tranches · poêle 3 min par face',keep:'frigo'},
+  seitan:{em:'🌾',t:['veg','gluten'],lunch:1,dinner:1,cook:'tranches · poêle 2–3 min par face',keep:'frigo'}
+};
+const PROT_ORDER=['chicken','turkey','salmon','mackerel','sardine','cod','beef','tuna','egg','shrimp','pork','tofu','tempeh','seitan'];
+const STARCH_L=['quinoa','brownrice','bulgur','wwpasta','basmati'];
+const STARCH_D=['sweetpotato','potato','basmati','quinoa'];
+const VEGS=['zucchini','broccoli','greenbeans'];
+const SAUCES=['aneth + citron','curry doux + citron','paprika doux + persil'];
+const SYSTEMS={
+  focus:{n:'Focus',em:'🎯',tag:'Zéro décision',d:'1 protéine le midi, rotation courte le soir, mêmes bases toute la semaine. Le plus simple à cuisiner et à suivre.',lunch:1,din:2,veg:1},
+  equi:{n:'Équilibre',em:'⚖️',tag:'Le bon compromis',d:'2 protéines le midi, rotation plus large le soir, 2 légumes et 2 sauces en alternance.',lunch:2,din:3,veg:2},
+  vari:{n:'Variété',em:'🎨',tag:'Anti-monotonie',d:'3 protéines le midi, bases et légumes qui alternent, 1 repas libre cadré le samedi soir.',lunch:3,din:5,veg:3}
+};
+const PAF={assis:1.3,actif:1.45,physique:1.6};
+const PACE={cible:{n:'Progressif',d:'Tu manges comme la personne que tu vises. Aucune sensation de régime.'},mod:{n:'Modéré',d:'Environ −10 %. Bon compromis énergie / résultat.',k:0.10},sout:{n:'Soutenu',d:'Environ −18 %. Plus rapide, plus exigeant.',k:0.18}};
+const MET={endurance:{low:4.5,mod:7,high:9.5},raquette:{low:4.5,mod:6.5,high:8.5},collectif:{low:5,mod:7,high:9},muscu:{low:3,mod:4.5,high:6},marche:{low:3,mod:4,high:5}};
+const SPORT_FR={endurance:'Endurance (natation, course, vélo)',raquette:'Raquette (tennis, padel)',collectif:'Sport collectif',muscu:'Musculation',marche:'Marche / rando'};
+const INT_FR={low:'faible',mod:'modérée',high:'forte'};
+
+/* ---------- utilitaires macros ---------- */
+function mac(food,g){ const f=FOODS[food].m,k=g/100; return {kcal:f.kcal*k,p:f.p*k,g:f.g*k,l:f.l*k,f:f.f*k}; }
+function add(a,b){ return {kcal:a.kcal+b.kcal,p:a.p+b.p,g:a.g+b.g,l:a.l+b.l,f:a.f+b.f}; }
+const Z=()=>({kcal:0,p:0,g:0,l:0,f:0});
+function sum(items){ return items.reduce((s,i)=>add(s,mac(i.food,i.g)),Z()); }
+function has(p,a){ return (p.allergies||[]).indexOf(a)>=0; }
+
+/* ---------- cibles ---------- */
+function bmi(w,hcm){ const h=hcm/100; return w/(h*h); }
+function suggestRef(p){
+  const h=p.height/100, b=bmi(p.weight,p.height);
+  if(p.goal==='perte') return Math.round(Math.max(25*h*h, p.weight*0.88, 18.5*h*h));
+  if(p.goal==='prise') return Math.round(p.weight*1.05);
+  return Math.round(p.weight);
+}
+function bmr(p,w){ return 10*w+6.25*p.height-5*p.age+(p.sex==='f'?-161:5); }
+function targets(p){
+  const paf=PAF[p.activity]||1.3;
+  const ref=p.goal==='maintien'?p.weight:(p.ref||suggestRef(p));
+  const tdeeNow=bmr(p,p.weight)*paf, tdeeRef=bmr(p,ref)*paf;
+  let T, why;
+  if(p.goal==='perte'){
+    const pace=p.pace||'mod';
+    if(pace==='cible'){ T=tdeeRef; why='dépense de ton poids de référence ('+ref+' kg)'; }
+    else { T=tdeeNow*(1-PACE[pace].k); why='dépense actuelle − '+Math.round(PACE[pace].k*100)+' %'; }
+    T=Math.min(T,tdeeNow);
+  } else if(p.goal==='prise'){ T=tdeeNow*1.08; why='dépense actuelle + 8 %'; }
+  else { T=tdeeNow; why='dépense actuelle (maintien)'; }
+  const floor=Math.max(p.sex==='f'?1300:1600, tdeeNow*0.75);
+  let floored=false;
+  T+= (p.kcalAdj||0);
+  if(T<floor){ T=floor; floored=true; }
+  T=rnd(T,10);
+  const gkg=p.goal==='maintien'?1.8:2.0;
+  let P=Math.round(gkg*ref);
+  P=Math.min(P, Math.round(T*0.35/4));
+  return {kcal:T, p:P, gkg, ref, tdeeNow:Math.round(tdeeNow), tdeeRef:Math.round(tdeeRef), bmr:Math.round(bmr(p,p.weight)), why, floored, delta:Math.round(T-tdeeNow)};
+}
+/* parts de la journée par repas : [énergie, protéines] */
+function shares(p){
+  if(p.breakfast==='none') return {pd:[0,0],dej:[0.52,0.52],din:[0.48,0.48]};
+  return {pd:[0.38,0.33],dej:[0.31,0.35],din:[0.31,0.32]};
+}
+
+/* ---------- solveur : recherche sur grille (≤ 3 variables) ---------- */
+function solve(fixed, vars, tk, tp){
+  const base=sum(fixed);
+  let best=null;
+  const rec=(i,acc,chosen)=>{
+    if(i===vars.length){
+      let sc=Math.abs(acc.kcal-tk)/tk + 0.9*Math.abs(acc.p-tp)/Math.max(tp,1);
+      vars.forEach((v,j)=>{ if(v.pref!=null) sc+= (v.w||0.03)*Math.abs(chosen[j]-v.pref)/Math.max(v.max-v.min,1); });
+      const fp=acc.l*9/Math.max(acc.kcal,1); sc+=1.5*Math.max(0,0.25-fp,fp-0.42);      // lipides : 24–42 % de l'énergie du repas
+      if(!best||sc<best.sc) best={sc,g:chosen.slice()};
+      return;
+    }
+    const v=vars[i];
+    for(let g=v.min; g<=v.max+1e-9; g+=v.step){ chosen[i]=g; rec(i+1, add(acc,mac(v.food,g)), chosen); }
+  };
+  rec(0,base,[]);
+  const items=fixed.concat(vars.map((v,j)=>({food:v.food,g:best.g[j],role:v.role})));
+  return items.filter(i=>i.g>0);
+}
+
+/* ---------- petit-déjeuner ---------- */
+function breakfast(p,T){
+  const sh=shares(p).pd, tk=T.kcal*sh[0], tp=T.p*sh[1];
+  if(p.breakfast==='none') return null;
+  if(p.breakfast==='own') return {type:'own',items:[],mac:{kcal:tk,p:tp,g:0,l:0,f:0},target:{kcal:tk,p:tp}};
+  const nut=has(p,'nuts')?'pumpkin':'almonds';
+  const powder=has(p,'milk')?'pea':'whey';
+  const bread=has(p,'gluten')?'breadgf':'bread';
+  const ban={food:'banana',g:T.kcal>2800?120:60,role:'fix'};
+  const common=[{food:'berries',g:100,role:'fix'},ban,{food:'flax',g:10,role:'fix'}];
+  let items, kind;
+  if(!has(p,'egg')){
+    kind='oeufs';
+    const fat=(p.pdFat==='huile')?{food:'oil',g:10,role:'fat'}:{food:'avocado',g:70,role:'fat'};
+    items=solve([{food:'pmilk',g:200,role:'fix'},fat].concat(common),
+      [{food:powder,min:15,max:30,step:5,role:'prot',pref:30,w:0.02},{food:'egg',min:110,max:220,step:55,role:'prot'},{food:bread,min:25,max:125,step:25,role:'starch'},{food:nut,min:10,max:35,step:5,role:'fat',pref:20}],tk,tp);
+  } else if(!has(p,'milk')){
+    kind='skyr';
+    items=solve(common,[{food:'skyr',min:200,max:450,step:50,role:'prot'},{food:'oats',min:30,max:120,step:10,role:'starch'},{food:nut,min:15,max:50,step:5,role:'fat'}],tk,tp);
+  } else {
+    kind='porridge';
+    items=solve([{food:'pmilk',g:250,role:'fix'}].concat(common),[{food:'pea',min:25,max:50,step:5,role:'prot'},{food:'oats',min:40,max:130,step:10,role:'starch'},{food:nut,min:15,max:50,step:5,role:'fat'}],tk,tp);
+  }
+  return {type:'ks',kind,items,mac:sum(items),target:{kcal:tk,p:tp}};
+}
+
+/* ---------- déjeuner / dîner ---------- */
+function protVar(id,lo,hi){
+  if(id==='egg') return {food:'egg',min:110,max:330,step:55,role:'prot'};
+  return {food:id,min:lo,max:hi,step:10,role:'prot'};
+}
+function starchVar(id,meal){
+  const f=FOODS[id];
+  if(f.b==='sec') return {food:id,min:0,max:meal==='dej'?130:140,step:5,role:'starch'};
+  return {food:id,min:0,max:720,step:12,role:'starch'};          // cru : pas de 12 g = 10 g cuit
+}
+function lunch(p,T,slot,tk,tp){
+  const sh=shares(p).dej; if(tk==null){ tk=T.kcal*sh[0]; tp=T.p*sh[1]; }
+  if(p.coverage==='soir') return {type:'own',items:[],mac:{kcal:tk,p:tp,g:0,l:0,f:0},target:{kcal:tk,p:tp}};
+  const lg=T.kcal<1900?60:(T.kcal<2900?80:100);
+  const fixed=[{food:'lentils',g:lg,role:'legume'},{food:'greens',g:50,role:'veg'},{food:'cucumber',g:100,role:'veg'},{food:'carrot',g:100,role:'veg'},{food:'olives',g:20,role:'fix'}];
+  const items=solve(fixed,[protVar(slot.lunchProt,50,260),starchVar(slot.lunchStarch,'dej'),{food:'oil',min:5,max:15,step:5,role:'fat',pref:5}],tk,tp);
+  return {type:'ks',items,mac:sum(items),target:{kcal:tk,p:tp},prot:slot.lunchProt,starch:slot.lunchStarch};
+}
+function sauceItem(p){
+  if(!has(p,'milk')) return {food:'skyr',g:100,role:'sauce'};
+  if(!has(p,'soy')) return {food:'soyyog',g:100,role:'sauce'};
+  return {food:'tahini',g:10,role:'sauce'};
+}
+function dinner(p,T,slot,tk,tp){
+  const sh=shares(p).din; if(tk==null){ tk=T.kcal*sh[0]; tp=T.p*sh[1]; }
+  if(p.coverage==='midi' || slot.free) return {type:slot.free&&p.coverage!=='midi'?'free':'own',items:[],mac:{kcal:tk,p:tp,g:0,l:0,f:0},target:{kcal:tk,p:tp}};
+  const fatty=PROT[slot.dinProt].t.indexOf('fatty')>=0 || slot.dinProt==='egg' || slot.dinProt==='tofu' || slot.dinProt==='tempeh';
+  const fixed=[{food:slot.veg,g:200,role:'veg'},sauceItem(p)];
+  const items=solve(fixed,[protVar(slot.dinProt,80,280),starchVar(slot.dinStarch,'din'),{food:'oil',min:5,max:25,step:5,role:'fat',pref:fatty?10:20,w:0.05}],tk,tp);
+  return {type:'ks',items,mac:sum(items),target:{kcal:tk,p:tp},prot:slot.dinProt,starch:slot.dinStarch,veg:slot.veg,sauce:slot.sauce};
+}
+/* variantes du dîner : allégé (féculent × 0,6, huile ≤ 10 g) · minimal (protéine × 0,6 + légumes) */
+function lighten(meal,mode){
+  if(!meal||meal.type!=='ks') return meal;
+  let items;
+  if(mode==='light') items=meal.items.map(i=> i.role==='starch'?Object.assign({},i,{g:scaleStep(i,0.6)}): i.role==='fat'?Object.assign({},i,{g:Math.min(i.g,10)}):i);
+  else items=meal.items.filter(i=>i.role==='prot'||i.role==='veg').map(i=> i.role==='prot'?Object.assign({},i,{g:scaleStep(i,0.6)}):i);
+  return Object.assign({},meal,{items,mac:sum(items),mode});
+}
+function scaleStep(i,k){ const st=i.food==='egg'?55:(FOODS[i.food].b==='cru'&&i.role==='starch'?12:(i.role==='starch'?5:10)); return Math.max(st,rnd(i.g*k,st)); }
+const SNACK_STD=p=>[{food:'apple',g:75,role:'fix'},{food:has(p,'nuts')?'pumpkin':'almonds',g:6,role:'fix'}];
+const SNACK_SPORT=p=>[{food:'apple',g:150,role:'fix'},{food:has(p,'nuts')?'pumpkin':'almonds',g:12,role:'fix'}];
+function bridge(p){ const it=(has(p,'milk')?[{food:'soyyog',g:200,role:'prot'}]:[{food:'skyr',g:150,role:'prot'}]).concat(SNACK_SPORT(p)); return {items:it,mac:sum(it)}; }
+
+/* ---------- rotation de la semaine ---------- */
+function dietOK(id,p){
+  const t=PROT[id].t, d=p.diet||'omni';
+  if((p.dislikes||[]).indexOf(id)>=0) return false;
+  if(d==='noporc' && t.indexOf('pork')>=0) return false;
+  if(d==='pesc' && t.indexOf('meat')>=0) return false;
+  if(d==='vege' && (t.indexOf('meat')>=0||t.indexOf('fish')>=0||t.indexOf('shell')>=0)) return false;
+  if(has(p,'fish') && t.indexOf('fish')>=0) return false;
+  if(has(p,'shell') && t.indexOf('shell')>=0) return false;
+  if(has(p,'egg') && t.indexOf('egg')>=0) return false;
+  if(has(p,'soy') && t.indexOf('soy')>=0) return false;
+  if(has(p,'gluten') && t.indexOf('gluten')>=0) return false;
+  if(p.budget==='eco' && t.indexOf('premium')>=0) return false;
+  return true;
+}
+function allowed(p,slot){ return PROT_ORDER.filter(id=>PROT[id][slot] && dietOK(id,p)); }
+function starchOK(id,p){ return !(has(p,'gluten') && FOODS[id].gluten); }
+function week(p){
+  const sys=SYSTEMS[p.system]||SYSTEMS.focus;
+  let L=allowed(p,'lunch');
+  if(p.lunchFirst && L.indexOf(p.lunchFirst)>=0) L=[p.lunchFirst].concat(L.filter(x=>x!==p.lunchFirst));
+  L=L.slice(0,sys.lunch);
+  const D=allowed(p,'dinner');
+  const fatty=D.find(id=>PROT[id].t.indexOf('fatty')>=0);
+  const lean=D.find(id=>PROT[id].t.indexOf('fish')>=0 && PROT[id].t.indexOf('fatty')<0);
+  let others=D.filter(id=>PROT[id].t.indexOf('fish')<0);
+  const notLunch=others.filter(id=>L.indexOf(id)<0);
+  if(notLunch.length>=2) others=notLunch; else others=notLunch.concat(others.filter(id=>notLunch.indexOf(id)<0));
+  others=others.slice(0,sys.din);
+  others.sort((a,b)=>(PROT[a].t.indexOf('red')>=0?1:0)-(PROT[b].t.indexOf('red')>=0?1:0));   // viande rouge jamais en premier → ≤ 2 par semaine
+  if(others.length>=3){ const r=others.findIndex(id=>PROT[id].t.indexOf('red')>=0); if(r>1){ const x=others.splice(r,1)[0]; others.splice(1,0,x); } }
+  if(!others.length) others=D.slice();
+  const sL=[p.starchL||'quinoa'].filter(s=>starchOK(s,p)); if(!sL.length) sL.push('quinoa');
+  const sD=[p.starchD||'sweetpotato'];
+  if(p.system==='vari'){ const a=STARCH_L.find(s=>s!==sL[0]&&starchOK(s,p)); if(a) sL.push(a); const b=STARCH_D.find(s=>s!==sD[0]); if(b) sD.push(b); }
+  const vegs=VEGS.slice(0,sys.veg);
+  const out=[]; let oi=0;
+  for(let pos=0;pos<7;pos++){            // pos 0 = lundi … 6 = dimanche
+    const dow=(pos+1)%7;
+    const blk=(n)=>Math.min(n-1,Math.floor(pos*n/7));
+    let dp;
+    if(pos===6 && fatty) dp=fatty; else if(pos===0 && lean) dp=lean; else { dp=others[oi%others.length]; oi++; }
+    out[dow]={dow, lunchProt:L.length?L[blk(L.length)]:null, lunchStarch:sL[blk(sL.length)], dinProt:dp, dinStarch:sD[blk(sD.length)],
+      veg:vegs[blk(vegs.length)], sauce:SAUCES[blk(Math.min(sys.veg,SAUCES.length))], free:(p.system==='vari'&&pos===5)};
+  }
+  return out;
+}
+function warnings(p){
+  const w=[], L=allowed(p,'lunch'), D=allowed(p,'dinner');
+  if(p.coverage!=='soir' && !L.length) w.push('Aucune protéine du midi compatible avec tes choix : réactive au moins une protéine.');
+  if(p.coverage!=='midi' && !D.length) w.push('Aucune protéine du soir compatible avec tes choix : réactive au moins une protéine.');
+  if(!D.some(id=>PROT[id].t.indexOf('fatty')>=0)) w.push('Aucun poisson gras dans ta rotation : les oméga-3 (EPA, DHA) ne sont pas couverts par l\'alimentation. Parles-en à ton médecin ou à ton pharmacien.');
+  if(p.diet==='vege') w.push('Végétarien : la vitamine B12 est à surveiller avec ton médecin. Le régime végétalien n\'est pas encore pris en charge.');
+  return w;
+}
+
+/* ---------- boosters : jamais par défaut, toujours liés à la séance du jour ---------- */
+function booster(p,T,s,dejTime,lunchDone){
+  if(!s||!s.type) return null;
+  const met=(MET[s.type]||MET.endurance)[s.int||'mod'];
+  const net=(met-1)*p.weight*(s.dur||60)/60;
+  const rep=p.goal==='perte'?0.7:(p.goal==='prise'?1:0.9);
+  const extra=rnd(net*rep,10);
+  const o={net:Math.round(net),extra,pre:null,snack:false,prot:null,recov:false,add:{dej:0,din:0},note:''};
+  if(extra<150){ o.extra=0; o.note='Séance légère : rien à ajouter, repas de base.'; return o; }
+  let R=extra;
+  const hard=s.int!=='low';
+  if(hard && s.dur>=60){ o.pre=(s.dur>=90)?120:60; R-=mac('banana',o.pre).kcal; }
+  if(extra>=300){ o.snack=true; R-=80; }
+  const end=pm(s.time||'18:00')+(s.dur||60);
+  const lunchOpen=p.coverage!=='soir' && !lunchDone, dinOpen=p.coverage!=='midi';
+  let first=(end<=pm(dejTime||'13:00')+30)?'dej':'din';
+  if(first==='dej'&&!lunchOpen) first='din';
+  if(first==='din'&&!dinOpen) first='dej';
+  if(extra>=450){ o.prot=first; R-=40; }
+  R=Math.max(0,R);
+  const CAP={dej:180,din:225};                       // plafonds : ≈ +150 g cuit de quinoa, +250 g cuit de patate douce
+  if(first==='dej'){ o.add.dej=Math.min(R,CAP.dej); if(dinOpen) o.add.din=Math.min(R-o.add.dej,CAP.din); }
+  else {                                             // séance après le déjeuner : 40 % avant (déjeuner), 60 % après (dîner)
+    if(lunchOpen) o.add.dej=Math.min(R*0.4,CAP.dej);
+    o.add.din=Math.min(R-o.add.dej,CAP.din);
+  }
+  if(R-o.add.dej-o.add.din>=70) o.recov=true;        // le reste : collation de récupération après la séance
+  o.first=first;
+  return o;
+}
+/* ajoute le booster à un repas résolu : féculent en plus (grammes dans la base de pesée) */
+function applyBoost(meal,kcal,protUp){
+  if(!meal||meal.type!=='ks'||(!kcal&&!protUp)) return meal;
+  const st=meal.starch, f=FOODS[st];
+  const step=f.b==='sec'?5:12;
+  const g=kcal?Math.max(step,rnd(kcal/f.m.kcal*100,step)):0;
+  let items=meal.items.map(i=>Object.assign({},i));
+  if(g){ const it=items.find(i=>i.role==='starch'); if(it) it.g+=g; else items.push({food:st,g,role:'starch'}); }
+  let pg=0;
+  if(protUp){ const it=items.find(i=>i.role==='prot'&&PROT[i.food]); if(it){ pg=it.food==='egg'?55:Math.max(10,rnd(it.g*0.2,10)); it.g+=pg; } }
+  return Object.assign({},meal,{items,mac:sum(items),boost:{food:st,g,cooked:Math.round(g*(f.y||1)),protG:pg}});
+}
+
+/* ---------- repas hors plan : on ajuste, on ne compense pas ---------- */
+const OFF_SIZE={leger:{n:'Léger',k:0.75},normal:{n:'Normal',k:1.1},copieux:{n:'Copieux',k:1.6},tres:{n:'Très copieux',k:2.2}};
+function offPlan(planned,size){
+  const est=planned*OFF_SIZE[size].k, sur=est-planned;
+  let mode='base', txt='Écart négligeable : dîner normal.';
+  if(sur>650){ mode='minimal'; txt='Gros écart : dîner minimal (protéine + légumes), à l\'heure prévue. Demain, retour au plan normal.'; }
+  else if(sur>250){ mode='light'; txt='Écart modéré : dîner allégé (moins de féculent, 1 c.s. d\'huile maximum), à l\'heure prévue.'; }
+  else if(sur<-150){ mode='base'; txt='Repas plus léger que prévu : dîner normal, snack autorisé si faim réelle.'; }
+  return {est:rnd(est,10),sur:rnd(sur,10),mode,txt};
+}
+
+/* ---------- journée complète ---------- */
+const _cache={};
+function basePlan(p,dow,ov){
+  const key=JSON.stringify([p,dow,ov||0]);
+  if(_cache[key]) return _cache[key];
+  const T=targets(p), W=week(p), slot=ov?Object.assign({},W[dow],ov):W[dow];
+  /* le petit-déj est résolu d'abord ; déjeuner et dîner se partagent ce qui reste (énergie et protéines) */
+  const sh=shares(p), pd=breakfast(p,T);
+  const remK=T.kcal-(pd?pd.mac.kcal:0), remP=T.p-(pd?pd.mac.p:0);
+  const fK=sh.dej[0]/(sh.dej[0]+sh.din[0]), fP=sh.dej[1]/(sh.dej[1]+sh.din[1]);
+  const dej=lunch(p,T,slot,remK*fK,remP*fP);
+  const din=dinner(p,T,slot,remK-dej.mac.kcal,Math.max(remP-dej.mac.p,remP*0.35));
+  const o={T,slot,pd,dej,din};
+  _cache[key]=o; return o;
+}
+function total(plan){ let s=Z(); ['pd','dej','din'].forEach(k=>{ if(plan[k]) s=add(s,plan[k].mac); }); return s; }
+
+/* ---------- horaires : matin ancré sur le réveil, soir ancré sur le coucher ---------- */
+function bedAbs(b){ const x=pm(b); return x<720?x+1440:x; }
+function schedule(p,ctx,T,E,now){
+  T=T||{}; E=E||{};
+  const wake=pm(ctx.wake), bed=bedAbs(ctx.bed), D=15;
+  const habWake=pm(p.wake), habBed=bedAbs(p.bed);
+  const shiftAM=wake-habWake;
+  const noPd=p.breakfast==='none';
+  const late=!noPd && (bed-wake<760);
+  const pdPlan=wake+25;
+  const pd=T.pd!=null?T.pd:pdPlan;
+  const pdEnd=(T.pd!=null&&E.pd!=null)?E.pd:pd+D;
+  const pdSkip=noPd || (T.pd==null&&late);
+  const lunchHab=pm(p.lunch||'13:00')+Math.max(0,shiftAM);
+  let dejPlan = pdSkip ? Math.max(wake+(noPd?150:40), noPd?lunchHab:Math.min(lunchHab,wake+40)) : Math.max(lunchHab, pd+210, pdEnd+195);
+  if(pdSkip&&!noPd) dejPlan=Math.max(wake+40, Math.min(lunchHab, bed-250-270));
+  const pdStartMax=dejPlan-90;
+  const pdGone=!pdSkip && T.pd==null && now>pdStartMax;
+  const dinMargin=clamp(habBed-pm(p.dinner||fm(habBed-250)),205+D,360);
+  const dinPlan=bed-dinMargin;
+  let dejReco=pdGone?dejPlan-60:dejPlan;
+  dejReco=Math.min(dejReco, dinPlan-270);
+  const dej=T.dej!=null?T.dej:dejReco;
+  const dejEnd=(T.dej!=null&&E.dej!=null)?E.dej:dej+D;
+  const dejStartMax=dinPlan-270;
+  const dejHardMax=Math.max(dejReco+30, Math.min(dejReco+210, dinPlan-180));
+  const dejGone=T.dej==null && now>dejHardMax;
+  const lateLunch=T.dej!=null && (E.dej!=null?E.dej>dejStartMax+D:T.dej>dejStartMax);
+  const din=T.din!=null?T.din:dinPlan;
+  const snackReco=Math.max(dej+210,dejEnd+195);
+  const gap=din-snackReco;
+  const snackRoom=gap>=120, snackMini=!snackRoom&&gap>=90;
+  const snack=T.snack!=null?T.snack:snackReco;
+  const L={full:bed-220,light:bed-160,skip:bed-110,endFull:bed-205,routine:bed-60,bed};
+  return {wake,bed,pd,pdPlan,pdSkip,pdGone,pdStartMax,dej,dejReco,dejGone,dejStartMax,dejHardMax,lateLunch,din,dinPlan,snack,snackReco,snackRoom,snackMini,snackMax:din-(snackMini?90:120),L,late,noPd,awake:bed-wake};
+}
+function dinnerMode(sc,ctx,T,now,off,boosted){
+  if(T&&T.din!=null) return 'done';
+  if(ctx.soiree) return 'soiree';
+  if(now>=sc.L.skip) return 'skip';
+  if(now>=sc.L.light) return 'minimal';
+  if(now>=sc.L.full) return 'light';
+  if(off&&off.mode!=='base') return off.mode;
+  if(boosted) return 'boost';
+  if(sc.lateLunch) return 'light';
+  if(ctx.faim==='peu') return 'light';
+  return 'base';
+}
+
+/* ---------- sommeil ---------- */
+function sleepRange(age){ return age>=65?[7,8]:(age<18?[8,10]:[7,9]); }
+function sleepPlanned(ctx,p){ let d=pm(p.wake)+1440-bedAbs(ctx.bed); while(d>1440) d-=1440; return d; }
+
+/* ---------- batch ---------- */
+function batch(p,opt){
+  const n=clamp(opt.days||5,2,7), start=opt.start==null?1:opt.start;
+  const T=targets(p), fridgeDays=3;
+  const days=[]; for(let i=0;i<n;i++) days.push((start+i)%7);
+  const need={}, cook={}, boxes=[], prot={};
+  const push=(food,g,what)=>{ if(!need[food]) need[food]=0; need[food]+=g; };
+  days.forEach((dow,i)=>{
+    const pl=basePlan(p,dow), st=i<fridgeDays?'frigo':'congélo';
+    ['pd','dej','din'].forEach(k=>{
+      const m=pl[k]; if(!m||m.type!=='ks') return;
+      m.items.forEach(it=>{
+        push(it.food,it.g);
+        const batchable=(it.role==='legume'||it.role==='starch'||(it.role==='veg'&&k==='din')) && k!=='pd';
+        if(batchable){ if(!cook[it.food]) cook[it.food]={food:it.food,raw:0,n:0,meal:k}; cook[it.food].raw+=it.g; cook[it.food].n++; }
+        if(it.role==='prot'&&PROT[it.food]&&k!=='pd'){ const id=it.food; if(!prot[id]) prot[id]={food:id,g:0,n:0,days:[]}; prot[id].g+=it.g; prot[id].n++; prot[id].days.push((k==='dej'?'midi ':'soir ')+DOW[dow]); }
+      });
+      if(k!=='pd') boxes.push({label:(k==='dej'?'DEJ':'DIN')+'-'+DOW[dow],meal:k,dow,store:st,
+        content:m.items.filter(it=>it.role==='legume'||it.role==='starch'||(it.role==='veg'&&k==='din')).map(it=>({food:it.food,g:it.g,cooked:Math.round(it.g*(FOODS[it.food].y||1))}))});
+    });
+    if(p.snack!==false){ SNACK_STD(p).forEach(it=>push(it.food,it.g)); }
+  });
+  /* boosters prévus : n séances types → féculent du soir en plus, en boîtes BOOST */
+  const boost=[];
+  const ns=clamp(opt.sessions||0,0,n);
+  if(ns>0 && p.sport && p.sport.type){
+    const b=booster(p,T,Object.assign({time:'18:00'},p.sport),p.lunch);
+    if(b&&b.extra>0){
+      ['dej','din'].forEach(mk=>{
+        if(!(b.add[mk]>0)) return;
+        const st=mk==='din'?(p.starchD||'sweetpotato'):(p.starchL||'quinoa');
+        const f=FOODS[st], step=f.b==='sec'?5:12;
+        const g=Math.max(step,rnd(b.add[mk]/f.m.kcal*100,step));
+        for(let i=0;i<ns;i++) boost.push({label:'BOOST-'+(mk==='dej'?'MIDI':'SOIR')+'-'+(i+1),food:st,g,cooked:Math.round(g*(f.y||1))});
+        push(st,g*ns);
+        if(!cook[st]) cook[st]={food:st,raw:0,n:0,meal:mk};
+        cook[st].raw+=g*ns; cook[st].bn=(cook[st].bn||0)+ns;
+      });
+      if(b.pre) push('banana',b.pre*ns);
+      if(b.snack){ push('apple',75*ns); push(has(p,'nuts')?'pumpkin':'almonds',6*ns); }
+      if(b.recov) push(has(p,'milk')?'soyyog':'skyr',150*ns);
+    }
+  }
+  const cookList=Object.keys(cook).map(k=>{ const c=cook[k], f=FOODS[k]; return Object.assign(c,{cooked:Math.round(c.raw*(f.y||1)),basis:f.b||''}); });
+  const AISLES={fruits:'🥕 Fruits & légumes',viande:'🥩 Boucherie & poissonnerie',frais:'🧊 Frais',surgele:'❄️ Surgelés',epicerie:'🫙 Épicerie'};
+  const shop={}; let cost=0;
+  Object.keys(need).forEach(k=>{
+    const f=FOODS[k], g=need[k]; let qty, c=g/1000*f.eur;
+    if(f.u){ const u=Math.ceil(g/f.u - 0.02); qty=u+' '+f.ul+(u>1?'s':''); c=u*f.u/1000*f.eur; }
+    else if(f.ml){ qty=(g>=1000?(Math.ceil(g/100)/10).toLocaleString('fr-FR')+' L':Math.ceil(g/50)*50+' ml'); }
+    else { const r=g>=1000?Math.ceil(g/50)*50:Math.ceil(g/10)*10; qty=r>=1000?(r/1000).toLocaleString('fr-FR')+' kg':r+' g'; }
+    cost+=c;
+    (shop[f.r]=shop[f.r]||[]).push({id:k,name:f.n,qty,g:Math.round(g),basis:f.b||'',cost:c});
+  });
+  const shopList=Object.keys(AISLES).filter(a=>shop[a]).map(a=>({aisle:AISLES[a],items:shop[a].sort((x,y)=>x.name.localeCompare(y.name))}));
+  const meals=boxes.length;
+  return {n,days,T,boxes,boost,cook:cookList,prot:Object.keys(prot).map(k=>prot[k]),shop:shopList,cost:Math.round(cost),perDay:Math.round(cost/n*10)/10,meals,
+    minutes: cookList.length? 40+16*n+(p.system==='vari'?20:0) : 0, fridgeDays};
+}
+
+/* ---------- tendance de poids : décision sur 2–3 semaines, jamais sur un repas ---------- */
+function trend(log,p){
+  const pts=Object.keys(log||{}).filter(d=>log[d]&&log[d].weight>0).sort().map(d=>({t:new Date(d+'T12:00').getTime()/86400000,w:log[d].weight}));
+  if(pts.length<4) return {ok:false,n:pts.length,msg:'Il faut au moins 4 pesées sur 14 jours pour lire une tendance.'};
+  const last=pts[pts.length-1].t, win=pts.filter(q=>q.t>=last-21);
+  const span=win[win.length-1].t-win[0].t;
+  if(win.length<4||span<13) return {ok:false,n:win.length,msg:'Encore '+Math.max(1,Math.ceil(14-span))+' jour(s) de pesées avant de conclure. Aucun ajustement sur un repas ou une journée isolée.'};
+  const mx=win.reduce((s,q)=>s+q.t,0)/win.length, my=win.reduce((s,q)=>s+q.w,0)/win.length;
+  const sl=win.reduce((s,q)=>s+(q.t-mx)*(q.w-my),0)/win.reduce((s,q)=>s+(q.t-mx)*(q.t-mx),0);
+  const perWeek=sl*7, pct=perWeek/my*100;
+  let adj=0, msg;
+  if(p.goal==='perte'){
+    if(pct>-0.2){ adj=-100; msg='Perte trop lente (moins de 0,2 % par semaine).'; }
+    else if(pct<-1){ adj=100; msg='Perte trop rapide (plus de 1 % par semaine) : risque pour l\'énergie et la concentration.'; }
+    else msg='Rythme de perte dans la cible (0,2 à 1 % par semaine). On ne touche à rien.';
+  } else if(p.goal==='prise'){
+    if(pct<0.1){ adj=100; msg='Prise trop lente.'; } else if(pct>0.5){ adj=-100; msg='Prise trop rapide : surtout du gras.'; } else msg='Rythme de prise dans la cible. On ne touche à rien.';
+  } else {
+    if(pct>0.3){ adj=-100; msg='Le poids monte.'; } else if(pct<-0.3){ adj=100; msg='Le poids descend.'; } else msg='Poids stable. On ne touche à rien.';
+  }
+  const cur=p.kcalAdj||0; if(Math.abs(cur+adj)>300) adj=0;
+  return {ok:true,perWeek:Math.round(perWeek*100)/100,pct:Math.round(pct*100)/100,adj,msg,n:win.length};
+}
+
+return {pm,fm,clamp,rnd,DOW,DOW_FR,FOODS,PROT,PROT_ORDER,STARCH_L,STARCH_D,VEGS,SYSTEMS,PAF,PACE,MET,SPORT_FR,INT_FR,OFF_SIZE,
+  mac,add,sum,has,bmi,suggestRef,targets,shares,breakfast,lunch,dinner,lighten,SNACK_STD,SNACK_SPORT,bridge,dietOK,allowed,starchOK,week,warnings,
+  booster,applyBoost,offPlan,basePlan,total,bedAbs,schedule,dinnerMode,sleepRange,sleepPlanned,batch,trend};
+})();
+if(typeof module!=='undefined') module.exports=KS;
