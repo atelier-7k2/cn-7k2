@@ -69,20 +69,20 @@ const FOODS = {
 };
 /* ---------- protéines : listes fermées de substitution ---------- */
 const PROT = {
-  chicken:{em:'🍗',t:['meat'],lunch:1,dinner:1,cook:'aplati à 1,5 cm · poêle 3–4 min par face · cuit à cœur',keep:'frais 2 j, sinon congélateur'},
-  turkey:{em:'🦃',t:['meat'],lunch:1,dinner:1,cook:'aplatie à 1,5 cm · poêle + 1 c.c. huile, 3–4 min par face',keep:'fraîche 2 j, sinon congélateur'},
-  tuna:{em:'🐟',t:['fish'],lunch:1,dinner:0,cook:'aucune cuisson · égoutter',keep:'placard'},
-  cod:{em:'🐟',t:['fish'],lunch:0,dinner:1,cook:'décongelé la veille · four 200 °C en papillote + citron 12 min, ou poêle 3–4 min par face',keep:'congélateur'},
-  salmon:{em:'🐟',t:['fish','fatty','premium'],lunch:0,dinner:1,cook:'four 200 °C 12–14 min (papillote) ou poêle côté peau 3–4 min + chair 2–3 min',keep:'frais, à manger sous 24–48 h'},
-  mackerel:{em:'🐟',t:['fish','fatty'],lunch:0,dinner:1,cook:'aucune cuisson · égoutter, citron',keep:'placard'},
-  sardine:{em:'🐟',t:['fish','fatty'],lunch:0,dinner:1,cook:'aucune cuisson · égoutter, citron',keep:'placard'},
-  beef:{em:'🥩',t:['meat','red'],lunch:0,dinner:1,cook:'poêle feu moyen-vif 4–5 min par face, sans décongeler · cuit à cœur',keep:'congélateur'},
-  pork:{em:'🥩',t:['meat','pork'],lunch:0,dinner:1,cook:'médaillons 2 cm · poêle 3–4 min par face · cuit à cœur',keep:'frais 2 j, sinon congélateur'},
-  shrimp:{em:'🍤',t:['shell','premium'],lunch:1,dinner:1,cook:'déjà cuites · 1 min à la poêle ou froides',keep:'frais 2 j, sinon congélateur'},
-  egg:{em:'🍳',t:['egg'],lunch:1,dinner:1,cook:'midi : œufs durs 9–10 min (se font au batch) · soir : omelette 2–3 min',keep:'frigo'},
-  tofu:{em:'🧊',t:['veg','soy'],lunch:1,dinner:1,cook:'pressé 5 min, dés · poêle 6–8 min avec sauce soja faible sel ou épices',keep:'frigo'},
-  tempeh:{em:'🟫',t:['veg','soy','premium'],lunch:1,dinner:1,cook:'tranches · poêle 3 min par face',keep:'frigo'},
-  seitan:{em:'🌾',t:['veg','gluten'],lunch:1,dinner:1,cook:'tranches · poêle 2–3 min par face',keep:'frigo'}
+  chicken:{em:'',t:['meat'],lunch:1,dinner:1,cook:'aplati à 1,5 cm · poêle 3–4 min par face · cuit à cœur',keep:'frais 2 j, sinon congélateur'},
+  turkey:{em:'',t:['meat'],lunch:1,dinner:1,cook:'aplatie à 1,5 cm · poêle + 1 c.c. huile, 3–4 min par face',keep:'fraîche 2 j, sinon congélateur'},
+  tuna:{em:'',t:['fish'],lunch:1,dinner:0,cook:'aucune cuisson · égoutter',keep:'placard'},
+  cod:{em:'',t:['fish'],lunch:0,dinner:1,cook:'décongelé la veille · four 200 °C en papillote + citron 12 min, ou poêle 3–4 min par face',keep:'congélateur'},
+  salmon:{em:'',t:['fish','fatty','premium'],lunch:0,dinner:1,cook:'four 200 °C 12–14 min (papillote) ou poêle côté peau 3–4 min + chair 2–3 min',keep:'frais, à manger sous 24–48 h'},
+  mackerel:{em:'',t:['fish','fatty'],lunch:0,dinner:1,cook:'aucune cuisson · égoutter, citron',keep:'placard'},
+  sardine:{em:'',t:['fish','fatty'],lunch:0,dinner:1,cook:'aucune cuisson · égoutter, citron',keep:'placard'},
+  beef:{em:'',t:['meat','red'],lunch:0,dinner:1,cook:'poêle feu moyen-vif 4–5 min par face, sans décongeler · cuit à cœur',keep:'congélateur'},
+  pork:{em:'',t:['meat','pork'],lunch:0,dinner:1,cook:'médaillons 2 cm · poêle 3–4 min par face · cuit à cœur',keep:'frais 2 j, sinon congélateur'},
+  shrimp:{em:'',t:['shell','premium'],lunch:1,dinner:1,cook:'déjà cuites · 1 min à la poêle ou froides',keep:'frais 2 j, sinon congélateur'},
+  egg:{em:'',t:['egg'],lunch:1,dinner:1,cook:'midi : œufs durs 9–10 min (se font au batch) · soir : omelette 2–3 min',keep:'frigo'},
+  tofu:{em:'',t:['veg','soy'],lunch:1,dinner:1,cook:'pressé 5 min, dés · poêle 6–8 min avec sauce soja faible sel ou épices',keep:'frigo'},
+  tempeh:{em:'',t:['veg','soy','premium'],lunch:1,dinner:1,cook:'tranches · poêle 3 min par face',keep:'frigo'},
+  seitan:{em:'',t:['veg','gluten'],lunch:1,dinner:1,cook:'tranches · poêle 2–3 min par face',keep:'frigo'}
 };
 const PROT_ORDER=['chicken','turkey','salmon','mackerel','sardine','cod','beef','tuna','egg','shrimp','pork','tofu','tempeh','seitan'];
 const STARCH_L=['quinoa','brownrice','bulgur','wwpasta','basmati'];
@@ -90,9 +90,9 @@ const STARCH_D=['sweetpotato','potato','basmati','quinoa'];
 const VEGS=['zucchini','broccoli','greenbeans'];
 const SAUCES=['aneth + citron','curry doux + citron','paprika doux + persil'];
 const SYSTEMS={
-  focus:{n:'Focus',em:'🎯',tag:'Zéro décision',d:'1 protéine le midi, rotation courte le soir, mêmes bases toute la semaine. Le plus simple à cuisiner et à suivre.',lunch:1,din:2,veg:1},
-  equi:{n:'Équilibre',em:'⚖️',tag:'Le bon compromis',d:'2 protéines le midi, rotation plus large le soir, 2 légumes et 2 sauces en alternance.',lunch:2,din:3,veg:2},
-  vari:{n:'Variété',em:'🎨',tag:'Anti-monotonie',d:'3 protéines le midi, bases et légumes qui alternent, 1 repas libre cadré le samedi soir.',lunch:3,din:5,veg:3}
+  focus:{n:'Focus',em:'',tag:'Zéro décision',d:'1 protéine le midi, rotation courte le soir, mêmes bases toute la semaine. Le plus simple à cuisiner et à suivre.',lunch:1,din:2,veg:1},
+  equi:{n:'Équilibre',em:'',tag:'Le bon compromis',d:'2 protéines le midi, rotation plus large le soir, 2 légumes et 2 sauces en alternance.',lunch:2,din:3,veg:2},
+  vari:{n:'Variété',em:'',tag:'Anti-monotonie',d:'3 protéines le midi, bases et légumes qui alternent, 1 repas libre cadré le samedi soir.',lunch:3,din:5,veg:3}
 };
 const PAF={assis:1.3,actif:1.45,physique:1.6};
 const PACE={cible:{n:'Progressif',d:'Tu manges comme la personne que tu vises. Aucune sensation de régime.'},mod:{n:'Modéré',d:'Environ −10 %. Bon compromis énergie / résultat.',k:0.10},sout:{n:'Soutenu',d:'Environ −18 %. Plus rapide, plus exigeant.',k:0.18}};
@@ -458,7 +458,7 @@ function batch(p,opt){
     }
   }
   const cookList=Object.keys(cook).map(k=>{ const c=cook[k], f=FOODS[k]; return Object.assign(c,{cooked:Math.round(c.raw*(f.y||1)),basis:f.b||''}); });
-  const AISLES={fruits:'🥕 Fruits & légumes',viande:'🥩 Boucherie & poissonnerie',frais:'🧊 Frais',surgele:'❄️ Surgelés',epicerie:'🫙 Épicerie'};
+  const AISLES={fruits:'Fruits & légumes',viande:'Boucherie & poissonnerie',frais:'Frais',surgele:'Surgelés',epicerie:'Épicerie'};
   const shop={}; let cost=0;
   Object.keys(need).forEach(k=>{
     const f=FOODS[k], g=need[k]; let qty, c=g/1000*f.eur;

@@ -1,4 +1,4 @@
-# Keystone universel (v1.0)
+# Keystone universel (v1.1)
 
 Version de Keystone utilisable par n'importe quel utilisateur. L'app personnelle reste à la racine du dépôt, inchangée.
 
