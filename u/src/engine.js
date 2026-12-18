@@ -19,7 +19,7 @@ const DOW_FR=['dimanche','lundi','mardi','mercredi','jeudi','vendredi','samedi']
    b = base de pesée : 'sec', 'cru', '' (tel quel) · y = poids cuit / poids de base
    eur = prix indicatif au kg (ordre de grandeur, grande surface France) · r = rayon */
 const FOODS = {
-  egg:{n:'Œufs',m:M(143,12.6,0.7,9.9,0),u:55,ul:'œuf',eur:6,r:'frais'},
+  egg:{n:'Œufs',m:M(130,11.5,0.6,9.1,0),u:55,ul:'œuf',eur:6,r:'frais'},   // par 100 g d'œuf entier pesé avec coquille (55 g l'œuf moyen, ≈ 50 g mangés) : 3 œufs = 215 kcal, 19 g de protéines
   avocado:{n:'Avocat',m:M(160,2,2,14.7,6.5),u:140,ul:'avocat',eur:9,r:'fruits'},
   oil:{n:"Huile d'olive",m:M(900,0,0,100,0),eur:10,r:'epicerie'},
   almonds:{n:'Amandes nature',m:M(579,21,9,50,12),eur:14,r:'epicerie'},
@@ -186,8 +186,8 @@ function tplPd(p){
     return {kind:'oeufs',fix:[{food:'pmilk',g:200,role:'fix'},fat].concat(common),
       prot:[E('egg',165,'prot',55,110,275),E(powder,30,'prot',5,15,45)], en:[E(bread,50,'starch',25,25,150),E(nut,20,'fat',5,10,45)]};
   }
-  if(!has(p,'milk')) return {kind:'skyr',fix:common.concat([{food:'avocado',g:70,role:'fat'},{food:nut,g:30,role:'fat'}]),prot:[E('skyr',300,'prot',50,200,500)],en:[E('oats',70,'starch',10,30,160)]};
-  return {kind:'porridge',fix:[{food:'pmilk',g:250,role:'fix'},{food:'avocado',g:70,role:'fat'},{food:nut,g:30,role:'fat'}].concat(common),prot:[E('pea',40,'prot',5,25,60)],en:[E('oats',70,'starch',10,30,160)]};
+  if(!has(p,'milk')) return {kind:'skyr',fix:common.concat([{food:'avocado',g:70,role:'fat'}]),prot:[E('skyr',300,'prot',50,200,500)],en:[E('oats',70,'starch',10,30,160),E(nut,30,'fat',5,10,45)]};
+  return {kind:'porridge',fix:[{food:'pmilk',g:250,role:'fix'},{food:'avocado',g:70,role:'fat'}].concat(common),prot:[E('pea',40,'prot',5,25,60)],en:[E('oats',70,'starch',10,30,160),E(nut,30,'fat',5,10,45)]};
 }
 function tplDej(p,slot){
   if(p.coverage==='soir'||!slot.lunchProt) return null;
@@ -207,7 +207,7 @@ function tplDin(p,slot){
   const rich=PROT[pr].t.indexOf('fatty')>=0 || pr==='beef', vrich=pr==='egg' || pr==='tofu' || pr==='tempeh';
   return {fix:[{food:slot.veg,g:200,role:'veg'},sauceItem(p)],
     prot:[E(pr,protRef(pr,'din'),'prot',eg?55:10,eg?110:80,eg?385:300)],
-    en:[E(st,starchRef(st,'din'),'starch',cru?12:5,cru?96:20,cru?720:150),E('oil',vrich?5:(rich?10:20),'fat',5,5,40)]};
+    en:[E(st,starchRef(st,'din'),'starch',cru?12:5,cru?96:20,cru?720:150),E('oil',vrich?5:(rich?10:20),'fat',5,5,30)]};
 }
 function tplBuild(t,ep,f){
   const sc=(i,k)=>({food:i.food,g:clamp(rnd(i.g*k,i.step),i.min,i.max),role:i.role});
@@ -245,7 +245,12 @@ function factors(p){
   const fOf=e=>(Tk-s.A.kcal-e*s.B.kcal)/Math.max(s.C.kcal,1);
   let f=fOf(ep);
   /* l'énergie prime : si les féculents tombaient trop bas (ou trop haut), on lâche du lest sur les protéines */
-  if(f<0.6){ ep=clamp((Tk-s.A.kcal-0.6*s.C.kcal)/Math.max(s.B.kcal,1),0.6,1.6); f=fOf(ep); }
+  if(f<0.6){
+    const epE=(Tk-s.A.kcal-0.6*s.C.kcal)/Math.max(s.B.kcal,1);                 // protéines qui laisseraient les bases à 60 %
+    const epP=(T.p*s.sp-s.A.p-0.55*s.C.p)/Math.max(s.B.p,1);                   // protéines nécessaires pour tenir la cible du profil
+    const epF=(Tk-s.A.kcal-0.5*s.C.kcal)/Math.max(s.B.kcal,1);                 // au-delà, les bases passeraient sous 50 % : l'énergie reprend la main
+    ep=clamp(Math.max(epE,Math.min(epP,ep,epF)),0.6,1.6); f=fOf(ep);
+  }
   else if(f>2.2){ ep=clamp((Tk-s.A.kcal-2.2*s.C.kcal)/Math.max(s.B.kcal,1),0.75,1.6); f=fOf(ep); }
   f=clamp(f,0.4,2.8);
   /* arrondis et bornes : on recale f sur l'énergie réellement servie (3 passes) */
@@ -257,7 +262,27 @@ function factors(p){
     const diff=Tk-got; if(Math.abs(diff)<0.012*Tk||en<1) break;
     f=clamp(f*(1+diff/en),0.4,2.8);
   }
-  return (_fc[key]={ep,f});
+  /* gros mangeurs : au-delà de FCAP, on ne gonfle plus les assiettes. Le surplus devient une collation comptée (4e prise). */
+  let col=0;
+  if(f>FCAP){
+    let got=0;
+    for(let d=0;d<7;d++) [tplPd(p),tplDej(p,W[d]),tplDin(p,W[d])].forEach(t=>{ if(t) got+=sum(tplBuild(t,ep,FCAP)).kcal; });
+    const miss=rnd((Tk-got)/7,10);
+    if(miss>=200){ f=FCAP; col=miss; }
+  }
+  return (_fc[key]={ep,f,col});
+}
+const FCAP=1.8;
+/* collation comptée : bol de skyr (ou yaourt de soja), banane, flocons d'avoine, oléagineux, à l'échelle de l'énergie manquante */
+function collation(p,kcal){
+  if(!kcal) return null;
+  const nut=has(p,'nuts')?'pumpkin':'almonds';
+  const items=[has(p,'milk')?{food:'soyyog',g:200,role:'prot'}:{food:'skyr',g:200,role:'prot'},{food:'banana',g:120,role:'fix'}];
+  let rem=kcal-sum(items).kcal;
+  if(rem>60){ const o=clamp(rnd(rem*0.62/FOODS.oats.m.kcal*100,10),20,120); items.push({food:'oats',g:o,role:'starch'}); rem-=mac('oats',o).kcal; }
+  if(rem>40){ items.push({food:nut,g:clamp(rnd(rem/FOODS[nut].m.kcal*100,5),10,50),role:'fat'}); }
+  const m=sum(items);
+  return {type:'ks',kind:'col',items,mac:m,target:{kcal:m.kcal,p:m.p}};
 }
 function ownMeal(T,sh,type){ const tk=T.kcal*sh[0], tp=T.p*sh[1]; return {type:type||'own',items:[],mac:{kcal:tk,p:tp,g:0,l:0,f:0},target:{kcal:tk,p:tp}}; }
 function mealOf(t,F,extra){ const items=tplBuild(t,F.ep,F.f), m=sum(items); return Object.assign({type:'ks',items,mac:m,target:{kcal:m.kcal,p:m.p}},extra||{}); }
@@ -272,7 +297,7 @@ function lunch(p,T,slot,F){
 }
 function dinner(p,T,slot,F){
   const t=tplDin(p,slot); if(!t) return ownMeal(T,shares(p).din,(slot.free&&p.coverage!=='midi')?'free':'own');
-  return mealOf(t,F||factors(p),{prot:slot.dinProt,starch:slot.dinStarch,veg:slot.veg,sauce:slot.sauce});
+  return mealOf(t,F||factors(p),{prot:slot.dinProt,starch:slot.dinStarch,veg:slot.veg,sauce:sauceFor(slot.dinProt,slot.pos||0,(SYSTEMS[p.system]||SYSTEMS.focus).veg)});
 }
 /* variantes du dîner : allégé (féculent × 0,6, huile ≤ 10 g) · minimal (protéine × 0,6 + légumes) */
 function lighten(meal,mode){
@@ -308,6 +333,8 @@ function week(p){
   const sys=SYSTEMS[p.system]||SYSTEMS.focus;
   let L=allowed(p,'lunch');
   if(p.lunchFirst && L.indexOf(p.lunchFirst)>=0) L=[p.lunchFirst].concat(L.filter(x=>x!==p.lunchFirst));
+  const eggAM=p.breakfast!=='none'&&p.breakfast!=='own'&&!has(p,'egg');
+  if(eggAM&&p.lunchFirst!=='egg'){ const ne=L.filter(id=>id!=='egg'); if(ne.length>=sys.lunch) L=ne; }   // déjà des œufs le matin
   L=L.slice(0,sys.lunch);
   const D=allowed(p,'dinner');
   const fatty=D.find(id=>PROT[id].t.indexOf('fatty')>=0);
@@ -315,6 +342,7 @@ function week(p){
   let others=D.filter(id=>PROT[id].t.indexOf('fish')<0);
   const notLunch=others.filter(id=>L.indexOf(id)<0);
   if(notLunch.length>=2) others=notLunch; else others=notLunch.concat(others.filter(id=>notLunch.indexOf(id)<0));
+  if(eggAM){ const ne=others.filter(id=>id!=='egg'); if(ne.length>=2) others=ne; }   // déjà des œufs le matin : pas d'œufs le soir tant qu'il reste deux autres choix
   others=others.slice(0,sys.din);
   others.sort((a,b)=>(PROT[a].t.indexOf('red')>=0?1:0)-(PROT[b].t.indexOf('red')>=0?1:0));   // viande rouge jamais en premier → ≤ 2 par semaine
   if(others.length>=3){ const r=others.findIndex(id=>PROT[id].t.indexOf('red')>=0); if(r>1){ const x=others.splice(r,1)[0]; others.splice(1,0,x); } }
@@ -329,10 +357,31 @@ function week(p){
     const blk=(n)=>Math.min(n-1,Math.floor(pos*n/7));
     let dp;
     if(pos===6 && fatty) dp=fatty; else if(pos===0 && lean) dp=lean; else { dp=others[oi%others.length]; oi++; }
-    out[dow]={dow, lunchProt:L.length?L[blk(L.length)]:null, lunchStarch:sL[blk(sL.length)], dinProt:dp, dinStarch:sD[blk(sD.length)],
-      veg:vegs[blk(vegs.length)], sauce:SAUCES[blk(Math.min(sys.veg,SAUCES.length))], free:(p.system==='vari'&&pos===5)};
+    /* protéines du midi : par blocs (un seul achat frais à la fois). Bases, légumes : en alternance, pour des boîtes équilibrées quel que soit le batch */
+    out[dow]={dow, pos, lunchProt:L.length?L[blk(L.length)]:null, lunchStarch:sL[pos%sL.length], dinProt:dp, dinStarch:sD[pos%sD.length],
+      veg:vegs[pos%vegs.length], free:(p.system==='vari'&&pos===5), fixed:(pos===6&&!!fatty)||(pos===0&&!!lean)};
   }
+  /* jamais la même protéine midi et soir quand un échange entre deux soirs l'évite */
+  const mov=out.filter(s=>!s.fixed&&!s.free);
+  mov.forEach(a=>{ if(a.dinProt!==a.lunchProt) return;
+    const b=mov.find(x=>x!==a&&x.dinProt!==a.dinProt&&x.dinProt!==a.lunchProt&&a.dinProt!==x.lunchProt);
+    if(b){ const t=a.dinProt; a.dinProt=b.dinProt; b.dinProt=t; } });
+  out.forEach(s=>{ s.sauce=sauceFor(s.dinProt,s.pos,sys.veg); });
   return out;
+}
+function sauceFor(id,pos,n){
+  if(!id) return SAUCES[0];
+  const t=PROT[id].t;
+  if(t.indexOf('fish')>=0||t.indexOf('shell')>=0) return SAUCES[0];
+  if(t.indexOf('red')>=0||t.indexOf('pork')>=0) return SAUCES[2];
+  if(t.indexOf('veg')>=0||t.indexOf('egg')>=0) return SAUCES[1];
+  return n>1&&pos%2?SAUCES[1]:SAUCES[0];
+}
+/* féculent principal de chaque repas : c'est lui qui va dans les boîtes BOOST */
+function mainStarch(p,meal){
+  const l=starchOK(p.starchL||'quinoa',p)?(p.starchL||'quinoa'):'quinoa';
+  if(meal==='dej') return l;
+  return (STARCH_D.indexOf(p.starchD)>=0&&p.starchD!==l)?p.starchD:'sweetpotato';
 }
 function warnings(p){
   const w=[], L=allowed(p,'lunch'), D=allowed(p,'dinner');
@@ -391,16 +440,17 @@ function booster(p,T,s,dejTime,lunchDone){
   return o;
 }
 /* ajoute le booster à un repas résolu : féculent en plus (grammes dans la base de pesée) */
-function applyBoost(meal,kcal,protUp){
+function boostG(st,kcal){ const f=FOODS[st], step=f.b==='sec'?5:12; return Math.max(step,rnd(kcal/f.m.kcal*100,step)); }
+function cookedOf(food,g){ const f=FOODS[food]; return f.b==='sec'?rnd(g*f.y,5):rnd(g*(f.y||1),10); }
+function applyBoost(meal,kcal,protUp,st){
   if(!meal||meal.type!=='ks'||(!kcal&&!protUp)) return meal;
-  const st=meal.starch, f=FOODS[st];
-  const step=f.b==='sec'?5:12;
-  const g=kcal?Math.max(step,rnd(kcal/f.m.kcal*100,step)):0;
+  st=st||meal.starch; const f=FOODS[st];
+  const g=kcal?boostG(st,kcal):0;
   let items=meal.items.map(i=>Object.assign({},i));
-  if(g){ const it=items.find(i=>i.role==='starch'); if(it) it.g+=g; else items.push({food:st,g,role:'starch'}); }
+  if(g){ const it=items.find(i=>i.role==='starch'&&i.food===st); if(it) it.g+=g; else items.push({food:st,g,role:'starch'}); }
   let pg=0;
   if(protUp){ const it=items.find(i=>i.role==='prot'&&PROT[i.food]); if(it){ pg=it.food==='egg'?55:Math.max(10,rnd(it.g*0.2,10)); it.g+=pg; } }
-  return Object.assign({},meal,{items,mac:sum(items),boost:{food:st,g,cooked:Math.round(g*(f.y||1)),protG:pg}});
+  return Object.assign({},meal,{items,mac:sum(items),boost:{food:st,g,cooked:cookedOf(st,g),protG:pg}});
 }
 
 /* ---------- repas hors plan : on ajuste, on ne compense pas ---------- */
@@ -428,16 +478,17 @@ function basePlan(p,dow,ov){
   for(let it=0;it<3;it++){
     const ks=[pd,dej,din].filter(m=>m&&m.type==='ks'); if(!ks.length) break;
     const got=ks.reduce((s,m)=>s+m.mac.kcal,0), sh=shares(p);
-    const want=calib().k*T.kcal*((pd&&pd.type==='ks'?sh.pd[0]:0)+(dej.type==='ks'?sh.dej[0]:0)+(din.type==='ks'?sh.din[0]:0));
+    const col0=factors(p).col||0;
+    const want=calib().k*T.kcal*((pd&&pd.type==='ks'?sh.pd[0]:0)+(dej.type==='ks'?sh.dej[0]:0)+(din.type==='ks'?sh.din[0]:0))-col0;
     const dev=(got-want)/want; if(Math.abs(dev)<=0.07||din.type!=='ks') break;
     const en=sum(din.items.filter(i=>i.role==='starch'||(i.role==='fat'&&i.food==='oil'))).kcal; if(en<1) break;
     const goal=want*(1+(dev>0?0.06:-0.06));
-    F={ep:F.ep,f:clamp(F.f*(1+(goal-got)/en),0.4,2.8)}; mk();
+    F={ep:F.ep,f:clamp(F.f*(1+(goal-got)/en),0.4,col0?FCAP:2.8)}; mk();
   }
-  const o={T,slot,pd,dej,din};
+  const o={T,slot,pd,dej,din,col:collation(p,factors(p).col)};
   _cache[key]=o; return o;
 }
-function total(plan){ let s=Z(); ['pd','dej','din'].forEach(k=>{ if(plan[k]) s=add(s,plan[k].mac); }); return s; }
+function total(plan){ let s=Z(); ['pd','dej','col','din'].forEach(k=>{ if(plan[k]) s=add(s,plan[k].mac); }); return s; }
 
 /* ---------- horaires : matin ancré sur le réveil, soir ancré sur le coucher ---------- */
 function bedAbs(b){ const x=pm(b); return x<720?x+1440:x; }
@@ -510,9 +561,10 @@ function batch(p,opt){
         if(it.role==='prot'&&PROT[it.food]&&k!=='pd'){ const id=it.food; if(!prot[id]) prot[id]={food:id,g:0,n:0,days:[]}; prot[id].g+=it.g; prot[id].n++; prot[id].days.push((k==='dej'?'midi ':'soir ')+DOW[dow]); }
       });
       if(k!=='pd') boxes.push({label:(k==='dej'?'DEJ':'DIN')+'-'+DOW[dow],meal:k,dow,store:st,
-        content:m.items.filter(it=>it.role==='legume'||it.role==='starch'||(it.role==='veg'&&k==='din')).map(it=>({food:it.food,g:it.g,cooked:Math.round(it.g*(FOODS[it.food].y||1))}))});
+        content:m.items.filter(it=>it.role==='legume'||it.role==='starch'||(it.role==='veg'&&k==='din')).map(it=>({food:it.food,g:it.g,cooked:cookedOf(it.food,it.g)}))});
     });
-    if(p.snack!==false){ SNACK_STD(p).forEach(it=>push(it.food,it.g)); }
+    if(pl.col) pl.col.items.forEach(it=>push(it.food,it.g));
+    else if(p.snack!==false){ SNACK_STD(p).forEach(it=>push(it.food,it.g)); }
   });
   /* boosters prévus : n séances types → féculent du soir en plus, en boîtes BOOST */
   const boost=[];
@@ -522,10 +574,10 @@ function batch(p,opt){
     if(b&&b.extra>0){
       ['dej','din'].forEach(mk=>{
         if(!(b.add[mk]>0)) return;
-        const st=mk==='din'?(p.starchD||'sweetpotato'):(p.starchL||'quinoa');
-        const f=FOODS[st], step=f.b==='sec'?5:12;
-        const g=Math.max(step,rnd(b.add[mk]/f.m.kcal*100,step));
-        for(let i=0;i<ns;i++) boost.push({label:'BOOST-'+(mk==='dej'?'MIDI':'SOIR')+'-'+(i+1),food:st,g,cooked:Math.round(g*(f.y||1))});
+        if((mk==='dej'&&p.coverage==='soir')||(mk==='din'&&p.coverage==='midi')) return;
+        const st=mainStarch(p,mk), f=FOODS[st];
+        const g=boostG(st,b.add[mk]);
+        for(let i=0;i<ns;i++) boost.push({label:'BOOST-'+(mk==='dej'?'MIDI':'SOIR')+'-'+(i+1),food:st,g,cooked:cookedOf(st,g)});
         push(st,g*ns);
         if(!cook[st]) cook[st]={food:st,raw:0,n:0,meal:mk};
         cook[st].raw+=g*ns; cook[st].bn=(cook[st].bn||0)+ns;
@@ -535,7 +587,7 @@ function batch(p,opt){
       if(b.recov) push(has(p,'milk')?'soyyog':'skyr',150*ns);
     }
   }
-  const cookList=Object.keys(cook).map(k=>{ const c=cook[k], f=FOODS[k]; return Object.assign(c,{cooked:Math.round(c.raw*(f.y||1)),basis:f.b||''}); });
+  const cookList=Object.keys(cook).map(k=>{ const c=cook[k], f=FOODS[k]; return Object.assign(c,{cooked:rnd(c.raw*(f.y||1),10),basis:f.b||''}); });
   const AISLES={fruits:'Fruits & légumes',viande:'Boucherie & poissonnerie',frais:'Frais',surgele:'Surgelés',epicerie:'Épicerie'};
   const shop={}; let cost=0;
   Object.keys(need).forEach(k=>{
@@ -578,6 +630,6 @@ function trend(log,p){
 
 return {pm,fm,clamp,rnd,DOW,DOW_FR,FOODS,PROT,PROT_ORDER,ORDER_L,ORDER_D,PROT_NOTE,STARCH_L,STARCH_D,VEGS,SYSTEMS,PAF,PACE,MET,SPORT_FR,INT_FR,OFF_SIZE,
   factors,mac,add,sum,has,bmi,suggestRef,targets,shares,breakfast,lunch,dinner,lighten,SNACK_STD,SNACK_SPORT,bridge,dietOK,allowed,starchOK,week,warnings,
-  booster,applyBoost,offPlan,basePlan,total,bedAbs,schedule,dinnerMode,sleepRange,sleepPlanned,batch,trend};
+  booster,applyBoost,mainStarch,cookedOf,collation,FCAP,offPlan,basePlan,total,bedAbs,schedule,dinnerMode,sleepRange,sleepPlanned,batch,trend};
 })();
 if(typeof module!=='undefined') module.exports=KS;
