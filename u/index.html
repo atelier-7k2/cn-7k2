@@ -112,7 +112,8 @@ input[type=number],input[type=text],input[type=time],select{width:100%;padding:1
 input:focus,select:focus{border-bottom-color:var(--ink)}
 input::placeholder{color:var(--line2);font-style:italic}
 select{font-size:17px;background-image:linear-gradient(45deg,transparent 50%,var(--muted) 50%),linear-gradient(135deg,var(--muted) 50%,transparent 50%);background-position:calc(100% - 11px) 55%,calc(100% - 6px) 55%;background-size:5px 5px,5px 5px;background-repeat:no-repeat;padding-right:24px}
-.hero input[type=time]{color:#f3eee5;border-bottom-color:rgba(243,238,229,.3)}
+.hero input[type=time]{color:#f3eee5;border-bottom-color:rgba(243,238,229,.3);color-scheme:dark}
+@media (prefers-color-scheme: dark){input,select{color-scheme:dark}}
 .toggle{display:flex;justify-content:space-between;align-items:center;gap:16px;padding:14px 0}
 .toggle b{font-family:var(--serif);font-weight:500;font-size:17px!important}
 .switch{position:relative;width:46px;height:26px;flex:none}
@@ -804,7 +805,7 @@ if(typeof module!=='undefined') module.exports=KS;
 (function(){
 "use strict";
 const K=KS, pm=K.pm, fm=K.fm, F=K.FOODS;
-const KEY='keystone_u_v1', VERSION='1.8';
+const KEY='keystone_u_v1', VERSION='1.8.1';
 /* ---------- réglages de mise sur le marché (vides = app ouverte à tous) ----------
    payUrl      : lien de paiement (ex. lien Stripe). Vide = aucun accès payant.
    price       : libellé du prix affiché, ex. « 9 € par mois ».
@@ -1353,6 +1354,7 @@ function gearList(B){
   /* confort */
   L.push({id:'label',n:1,name:'Étiquettes ou marqueur effaçable',why:'DEJ-LUN, DIN-MAR… pour ne jamais réfléchir',eur:4,conf:1});
   L.push({id:'cup',n:1,name:'Verre doseur',why:'l\'eau de cuisson, sans calcul',eur:5,conf:1});
+  if(lunch) L.push({id:'egrater',n:1,name:'Râpe et éminceur électrique',why:'carottes râpées et concombre en rondelles en 30 secondes au lieu de 3 minutes · se rince sous l\'eau',eur:45,conf:1});
   L.push({id:'zip',n:1,name:'Sacs de congélation à zip',why:'les protéines crues, portionnées par jour',eur:4,conf:1});
   if(lunch) L.push({id:'jar',n:1,name:'Petit bocal à vinaigrette',why:'si tu emportes ton déjeuner : la sauce voyage à part',eur:3,conf:1});
   return L;

@@ -5,7 +5,7 @@
 (function(){
 "use strict";
 const K=KS, pm=K.pm, fm=K.fm, F=K.FOODS;
-const KEY='keystone_u_v1', VERSION='1.8';
+const KEY='keystone_u_v1', VERSION='1.8.1';
 /* ---------- réglages de mise sur le marché (vides = app ouverte à tous) ----------
    payUrl      : lien de paiement (ex. lien Stripe). Vide = aucun accès payant.
    price       : libellé du prix affiché, ex. « 9 € par mois ».
@@ -554,6 +554,7 @@ function gearList(B){
   /* confort */
   L.push({id:'label',n:1,name:'Étiquettes ou marqueur effaçable',why:'DEJ-LUN, DIN-MAR… pour ne jamais réfléchir',eur:4,conf:1});
   L.push({id:'cup',n:1,name:'Verre doseur',why:'l\'eau de cuisson, sans calcul',eur:5,conf:1});
+  if(lunch) L.push({id:'egrater',n:1,name:'Râpe et éminceur électrique',why:'carottes râpées et concombre en rondelles en 30 secondes au lieu de 3 minutes · se rince sous l\'eau',eur:45,conf:1});
   L.push({id:'zip',n:1,name:'Sacs de congélation à zip',why:'les protéines crues, portionnées par jour',eur:4,conf:1});
   if(lunch) L.push({id:'jar',n:1,name:'Petit bocal à vinaigrette',why:'si tu emportes ton déjeuner : la sauce voyage à part',eur:3,conf:1});
   return L;
