@@ -177,3 +177,7 @@ td b{font-weight:600}
 
 .check span small{display:block;line-height:1.4;margin-top:1px}
 .check.on span small{text-decoration:none}
+
+.ver{display:block;font-size:9.5px;letter-spacing:.16em;color:var(--muted);opacity:.75;margin-top:4px}
+#updbar{position:fixed;left:12px;right:12px;top:calc(10px + env(safe-area-inset-top));z-index:60;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 12px 10px 16px;border-radius:14px;background:var(--ink);color:var(--bg);font-size:13px;box-shadow:0 8px 28px rgba(0,0,0,.22)}
+#updbar button{border:0;border-radius:999px;padding:8px 14px;background:var(--primary);color:#fff;font-size:11px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;cursor:pointer}

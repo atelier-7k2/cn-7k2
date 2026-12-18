@@ -195,12 +195,16 @@ td b{font-weight:600}
 .check span small{display:block;line-height:1.4;margin-top:1px}
 .check.on span small{text-decoration:none}
 
+.ver{display:block;font-size:9.5px;letter-spacing:.16em;color:var(--muted);opacity:.75;margin-top:4px}
+#updbar{position:fixed;left:12px;right:12px;top:calc(10px + env(safe-area-inset-top));z-index:60;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 12px 10px 16px;border-radius:14px;background:var(--ink);color:var(--bg);font-size:13px;box-shadow:0 8px 28px rgba(0,0,0,.22)}
+#updbar button{border:0;border-radius:999px;padding:8px 14px;background:var(--primary);color:#fff;font-size:11px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;cursor:pointer}
+
 </style>
 </head>
 <body>
 <div class="wrap">
   <header class="top" id="top">
-    <div class="brand"><span class="logo" id="logoTop"></span><span class="wordmark">Keystone</span><span class="tagline">A nutrition and sleep-timing system for deep work</span></div>
+    <div class="brand"><span class="logo" id="logoTop"></span><span class="wordmark">Keystone</span><span class="tagline">A nutrition and sleep-timing system for deep work</span><span class="ver" id="verTop"></span></div>
   </header>
   <main id="app"></main>
 </div>
@@ -779,7 +783,7 @@ if(typeof module!=='undefined') module.exports=KS;
 (function(){
 "use strict";
 const K=KS, pm=K.pm, fm=K.fm, F=K.FOODS;
-const KEY='keystone_u_v1', VERSION='1.6.2';
+const KEY='keystone_u_v1', VERSION='1.7';
 /* ---------- réglages de mise sur le marché (vides = app ouverte à tous) ----------
    payUrl      : lien de paiement (ex. lien Stripe). Vide = aucun accès payant.
    price       : libellé du prix affiché, ex. « 9 € par mois ».
@@ -1543,6 +1547,30 @@ document.addEventListener('visibilitychange',()=>{ if(!document.hidden) render()
 $('#logoTop').innerHTML=ARCH(66,2.4);
 render();
 if('serviceWorker' in navigator && location.protocol==='https:') navigator.serviceWorker.register('sw.js').catch(()=>{});
+/* mise à jour : version.json lu sans cache. À l'ouverture, la nouvelle version se charge seule ; en cours d'usage, un bandeau la propose. */
+const _t0=Date.now();
+function newer(a,b){ const x=String(a).split('.').map(Number), y=String(b).split('.').map(Number); for(let i=0;i<Math.max(x.length,y.length);i++){ const d=(x[i]||0)-(y[i]||0); if(d) return d>0; } return false; }
+function applyUpdate(v){
+  try{ sessionStorage.setItem('ks_upd',v); }catch(e){}
+  const go=()=>location.replace(location.pathname+'?v='+encodeURIComponent(v));
+  if(window.caches&&caches.keys) caches.keys().then(ks=>Promise.all(ks.map(k=>caches.delete(k)))).then(go,go); else go();
+}
+function checkUpdate(){
+  if(location.protocol!=='https:') return;
+  fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.json():null).then(j=>{
+    const v=j&&String(j.version||''); if(!v||!/^[0-9.]+$/.test(v)||!newer(v,VERSION)) return;
+    let tried=null; try{ tried=sessionStorage.getItem('ks_upd'); }catch(e){}
+    const typing=document.activeElement&&/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName);
+    if(tried!==v && Date.now()-_t0<4000 && !typing){ applyUpdate(v); return; }
+    if(!document.getElementById('updbar')){
+      const b=document.createElement('div'); b.id='updbar';
+      b.innerHTML='<span>Nouvelle version disponible · v'+v+'</span><button type="button">Mettre à jour</button>';
+      b.querySelector('button').onclick=()=>applyUpdate(v); document.body.appendChild(b);
+    }
+  }).catch(()=>{});
+}
+checkUpdate(); document.addEventListener('visibilitychange',()=>{ if(!document.hidden) checkUpdate(); });
+$('#verTop').textContent='v'+VERSION;
 window.__KSU={get S(){return S;},render,compute};
 })();
 

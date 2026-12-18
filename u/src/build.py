@@ -9,3 +9,6 @@ fonts=face('bodoni-moda-latin-400-normal.woff2',400,'normal')+face('bodoni-moda-
 h=r('shell.html').replace('/*CSS*/',r('style.css')).replace('/*ENGINE*/',r('engine.js')).replace('/*UI*/',r('ui.js')).replace('/*FONTS*/',fonts)
 out=sys.argv[1]; os.makedirs(os.path.dirname(out),exist_ok=True)
 open(out,'w',encoding='utf-8').write(h); print(len(h),'octets')
+import re,json
+v=re.search(r"VERSION='([0-9.]+)'",r('ui.js')).group(1)
+open(os.path.join(os.path.dirname(out),'version.json'),'w').write(json.dumps({'version':v})+'\n'); print('version',v)

@@ -5,7 +5,7 @@
 (function(){
 "use strict";
 const K=KS, pm=K.pm, fm=K.fm, F=K.FOODS;
-const KEY='keystone_u_v1', VERSION='1.6.2';
+const KEY='keystone_u_v1', VERSION='1.7';
 /* ---------- réglages de mise sur le marché (vides = app ouverte à tous) ----------
    payUrl      : lien de paiement (ex. lien Stripe). Vide = aucun accès payant.
    price       : libellé du prix affiché, ex. « 9 € par mois ».
@@ -769,5 +769,29 @@ document.addEventListener('visibilitychange',()=>{ if(!document.hidden) render()
 $('#logoTop').innerHTML=ARCH(66,2.4);
 render();
 if('serviceWorker' in navigator && location.protocol==='https:') navigator.serviceWorker.register('sw.js').catch(()=>{});
+/* mise à jour : version.json lu sans cache. À l'ouverture, la nouvelle version se charge seule ; en cours d'usage, un bandeau la propose. */
+const _t0=Date.now();
+function newer(a,b){ const x=String(a).split('.').map(Number), y=String(b).split('.').map(Number); for(let i=0;i<Math.max(x.length,y.length);i++){ const d=(x[i]||0)-(y[i]||0); if(d) return d>0; } return false; }
+function applyUpdate(v){
+  try{ sessionStorage.setItem('ks_upd',v); }catch(e){}
+  const go=()=>location.replace(location.pathname+'?v='+encodeURIComponent(v));
+  if(window.caches&&caches.keys) caches.keys().then(ks=>Promise.all(ks.map(k=>caches.delete(k)))).then(go,go); else go();
+}
+function checkUpdate(){
+  if(location.protocol!=='https:') return;
+  fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.json():null).then(j=>{
+    const v=j&&String(j.version||''); if(!v||!/^[0-9.]+$/.test(v)||!newer(v,VERSION)) return;
+    let tried=null; try{ tried=sessionStorage.getItem('ks_upd'); }catch(e){}
+    const typing=document.activeElement&&/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName);
+    if(tried!==v && Date.now()-_t0<4000 && !typing){ applyUpdate(v); return; }
+    if(!document.getElementById('updbar')){
+      const b=document.createElement('div'); b.id='updbar';
+      b.innerHTML='<span>Nouvelle version disponible · v'+v+'</span><button type="button">Mettre à jour</button>';
+      b.querySelector('button').onclick=()=>applyUpdate(v); document.body.appendChild(b);
+    }
+  }).catch(()=>{});
+}
+checkUpdate(); document.addEventListener('visibilitychange',()=>{ if(!document.hidden) checkUpdate(); });
+$('#verTop').textContent='v'+VERSION;
 window.__KSU={get S(){return S;},render,compute};
 })();
