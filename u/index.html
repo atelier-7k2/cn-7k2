@@ -783,7 +783,7 @@ if(typeof module!=='undefined') module.exports=KS;
 (function(){
 "use strict";
 const K=KS, pm=K.pm, fm=K.fm, F=K.FOODS;
-const KEY='keystone_u_v1', VERSION='1.7';
+const KEY='keystone_u_v1', VERSION='1.7.1';
 /* ---------- réglages de mise sur le marché (vides = app ouverte à tous) ----------
    payUrl      : lien de paiement (ex. lien Stripe). Vide = aucun accès payant.
    price       : libellé du prix affiché, ex. « 9 € par mois ».
@@ -969,9 +969,9 @@ function renderOB(){
       '<div class="toggle"><div><b style="font-size:14px">Je consomme de la caféine</b><div class="muted sm">Café, thé, cola, boissons énergisantes. L\'app affichera une heure limite.</div></div><label class="switch"><input type="checkbox" data-d="caffeine" '+(d.caffeine?'checked':'')+'><i></i></label></div>';
   } else if(st==='formula'){
     h='<h2>Ta formule</h2><p class="lead">Quels repas veux-tu confier à Keystone ?</p>'+
-      opt('coverage','both','Midi + soir','Le système complet : les deux repas sortent du batch.',d.coverage,'Complet')+
-      opt('coverage','soir','Soir seulement','Tu déjeunes à la cantine ou au restaurant avec les autres. L\'app te donne un repère pour le midi et gère ton dîner.',d.coverage,'Étudiants')+
-      opt('coverage','midi','Midi seulement','Tes dîners sont en famille ou à l\'extérieur. L\'app gère ton déjeuner.',d.coverage)+
+      opt('coverage','both','Midi + soir','Le système complet : les deux repas sortent du batch.',d.coverage,'Les deux repas')+
+      opt('coverage','soir','Soir seulement','Tu déjeunes à la cantine, au restaurant ou avec tes collègues. L\'app te donne un repère pour le midi et gère ton dîner.',d.coverage,'Déjeuner à l\'extérieur')+
+      opt('coverage','midi','Midi seulement','Tes dîners sont en famille ou à l\'extérieur. L\'app gère ton déjeuner.',d.coverage,'Dîner à l\'extérieur')+
       '<div class="field"><label>Petit-déjeuner</label>'+
       opt('breakfast','ks','Petit-déj Keystone','Protéines + bons lipides + fibres : pas de pic de sucre, pas de fringale à 11 h.',d.breakfast)+
       opt('breakfast','own','Le mien','Tu gardes ton petit-déj. L\'app t\'indique un budget à respecter.',d.breakfast)+
