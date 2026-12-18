@@ -560,7 +560,7 @@
       <details class="block" open><summary>🎯 Apports de référence et zone optimale <span class="meta">par jour</span></summary>
         <div class="body"><div style="overflow-x:auto"><table class="tbl">
           <tr><th>Macro</th><th>Référence (ANSES)</th><th>Zone optimale pour toi</th><th>Protocole</th></tr>
-          <tr><td>Protéines</td><td>0,83 g/kg, soit 72 g</td><td>1,6–2,2 g/kg du poids visé (80 kg) : 128–176 g</td><td>✅ 155–175 g</td></tr>
+          <tr><td>Protéines</td><td>0,83 g/kg, soit 72 g</td><td>1,6–2,2 g/kg du poids visé (80 kg) : 128–176 g</td><td>✅ 165–180 g</td></tr>
           <tr><td>Glucides</td><td>40–55 % de l'énergie</td><td>IG bas, calés sur le sport</td><td>➖ 200–222 g ≈ 37 %</td></tr>
           <tr><td>Lipides</td><td>35–40 % de l'énergie</td><td>majorité insaturés</td><td>✅ 80–98 g ≈ 35 %</td></tr>
           <tr><td>Fibres</td><td>30 g et plus</td><td>30–50 g</td><td>✅ 46–52 g</td></tr>
@@ -908,7 +908,7 @@
       <div class="kv"><span class="k">Journée normale</span><span class="v">2 250–2 350 kcal</span></div>
       <div class="kv"><span class="k">Active / grosse charge</span><span class="v">2 300–2 450 kcal</span></div>
       <div class="kv"><span class="k">Sport / grosse marche</span><span class="v">2 600 kcal +</span></div>
-      <div class="kv"><span class="k">Protéines</span><span class="v">155–175 g/j</span></div>
+      <div class="kv"><span class="k">Protéines</span><span class="v">165–180 g/j</span></div>
       <div class="kv"><span class="k">Glucides (IG bas)</span><span class="v">200–222 g/j</span></div>
       <div class="kv"><span class="k">Fibres</span><span class="v">46–52 g/j</span></div>
       <p class="muted" style="font-size:12.5px;margin-top:8px">Cibles calées sur le soir du saumon. Les soirs colin / bœuf / dinde, le total réel est 20 à 40 kcal plus bas : écart assumé, à ne pas compenser.</p>
@@ -1007,6 +1007,8 @@
    2026-12-18 : alignement app ↔ fiches. Sauce du dîner au skyr nature (choix du 10 déc.) ;
                 saumon affiché à 160 g standard / 180 g portion sport, comme le calculateur ;
                 écart des soirs sans saumon corrigé à 20–40 kcal (2 290 vs 2 250–2 270). Aucun calcul modifié.
+   2026-12-18 : protéines du dîner corrigées. diner_base p 8 → 17 g (boîte DIN 6 + sauce skyr 11 :
+                la sauce n'était pas comptée). Cible du jour 155–175 → 165–180 g. Aucune quantité modifiée.
 ============================================================ */
 
 const KEY = 'jc_nutri_v1';
@@ -1034,7 +1036,7 @@ const MAC = {
   dej_base:{kcal:550,p:30,g:65,l:11,f:23},   // lentilles+quinoa+crudités sans poulet
   poulet120:{kcal:140,p:30,g:0,l:3,f:0},
   poulet150:{kcal:175,p:38,g:0,l:4,f:0},
-  diner_base:{kcal:430,p:8,g:55,l:14,f:11},   // patate douce 250 + courgettes 200 + sauce + huile 1 c.s., sans protéine
+  diner_base:{kcal:430,p:17,g:55,l:14,f:11},   // patate douce 250 + courgettes 200 + sauce + huile 1 c.s., sans protéine
   saumon140:{kcal:250,p:30,g:0,l:15,f:0},
   saumon160:{kcal:290,p:35,g:0,l:17,f:0},
   saumon180:{kcal:325,p:39,g:0,l:19,f:0},
@@ -1831,7 +1833,7 @@ function sportCard(t){
     else lines.push('🪟 Fenêtre récup (≤2 h) : '+(dinnerBoost()?'<b>protéine + glucides</b> — repas du protocole':'<b>repas Gold A normal</b>')+(isSwim?', ou skyr + fruit en attendant.':'.'));
     if(isSwim) lines.push('💧 Hydratation : <b>500–750 ml dans les 2 h</b> (la sueur est invisible dans l\'eau).');
   } else {
-    lines.push('Récup : assure ta protéine du jour (≈155–175 g)'+(dinnerBoost()?' + le dîner du protocole.':'.'));
+    lines.push('Récup : assure ta protéine du jour (≈165–180 g)'+(dinnerBoost()?' + le dîner du protocole.':'.'));
   }
   if(sess && !(sf&&sf.downgraded)) lines.push('Séance <b>'+S.ctx.swimSession+'</b> · '+sess.name+' — intensité '+SWIM_TIER_FR[sess.tier]+' → '+sess.fuel+'.');
   if(isSwim) lines.push('Natation : appétit souvent décalé — ne saute pas la recharge même sans faim immédiate.');
@@ -2203,7 +2205,7 @@ function renderMealBreak(){
     }
   });
   h+=`<tr><td><b>Total</b></td><td class="r"><b>${kc(tot.kcal)}</b></td><td class="r"><b>${Math.round(tot.p)} g</b></td><td class="r"><b>${pct(tot.kcal)}</b></td></tr>`;
-  h+=`<tr><td class="muted">Cible</td><td class="r">${kc(tgt.lo)}–${kc(tgt.hi)}</td><td class="r">155–175 g</td><td class="r">100 %</td></tr></table>`;
+  h+=`<tr><td class="muted">Cible</td><td class="r">${kc(tgt.lo)}–${kc(tgt.hi)}</td><td class="r">165–180 g</td><td class="r">100 %</td></tr></table>`;
   h+=`<p class="muted" style="font-size:12px;margin:6px 0 0">Cible du jour : ${tgt.label}. % cible = part du milieu de la fourchette.</p>`;
   const gap=tgt.lo-tot.kcal;
   if(lost.length){
@@ -2228,7 +2230,7 @@ function renderCalc(){
   $('#cMq').checked=c.q; $('#cMsnack').checked=c.snack;
   const m=calcMacros();
   $('#macroStats').innerHTML=[
-    ['Protéines',Math.round(m.p)+' g','155–175'],
+    ['Protéines',Math.round(m.p)+' g','165–180'],
     ['Glucides',Math.round(m.g)+' g','200–222'],
     ['Lipides',Math.round(m.l)+' g','80–98'],
     ['Fibres',Math.round(m.f)+' g','46–52']
