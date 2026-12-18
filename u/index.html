@@ -762,7 +762,7 @@ if(typeof module!=='undefined') module.exports=KS;
 (function(){
 "use strict";
 const K=KS, pm=K.pm, fm=K.fm, F=K.FOODS;
-const KEY='keystone_u_v1', VERSION='1.3.1';
+const KEY='keystone_u_v1', VERSION='1.4';
 /* ---------- réglages de mise sur le marché (vides = app ouverte à tous) ----------
    payUrl      : lien de paiement (ex. lien Stripe). Vide = aucun accès payant.
    price       : libellé du prix affiché, ex. « 9 € par mois ».
@@ -1124,6 +1124,101 @@ function mealBlock(title,m,extra){
   if(m.type!=='ks') return '<div class="card tight"><h2>'+title+'</h2><p class="sm">'+(m.type==='free'?'Repas libre cadré : ≈ '+nf(m.target.kcal*1.3)+' kcal, une vraie source de protéines.':'Hors système. Repère : ≈ '+nf(m.target.kcal)+' kcal et '+nf(m.target.p)+' g de protéines. '+OWN_GUIDE)+'</p></div>';
   return '<div class="card tight"><h2>'+title+'</h2>'+itemsHTML(m.items,m.boost)+macroHTML(m.mac)+(extra||'')+'</div>';
 }
+/* ---------- micronutriments : apports dominants par aliment (ordres de grandeur, tables de composition, ± 20 %) ---------- */
+const MICRO={
+  egg:['3 œufs','Choline ≈ 440 mg · sélénium ≈ 45 µg · B12 ≈ 1,7 µg · vitamine D ≈ 3 µg · vitamine A ≈ 240 µg'],
+  avocado:['½ avocat','Potassium ≈ 340 mg · folates ≈ 55 µg · vitamine K ≈ 15 µg · vitamine E ≈ 1,5 mg'],
+  almonds:['20 g','Vitamine E ≈ 5 mg · magnésium ≈ 55 mg · manganèse ≈ 0,4 mg'],
+  pumpkin:['20 g','Magnésium ≈ 110 mg · zinc ≈ 1,5 mg · fer ≈ 1,7 mg · phosphore ≈ 240 mg'],
+  bread:['50 g','Manganèse ≈ 1 mg · magnésium ≈ 35 mg · sélénium ≈ 10 µg · vitamine B1'],
+  breadgf:['50 g','Variable selon la recette : lis l\'étiquette (fibres, enrichissement éventuel)'],
+  whey:['30 g','Calcium ≈ 100 à 150 mg selon la marque · leucine ≈ 3 g'],
+  pea:['30 g','Fer ≈ 5 mg (non héminique) · leucine ≈ 2 g · sodium variable selon la marque'],
+  pmilk:['200 ml','Calcium ≈ 240 mg, B12 et vitamine D seulement s\'il est enrichi : vérifie l\'étiquette'],
+  banana:['½ banane','Potassium ≈ 215 mg · vitamine B6 ≈ 0,2 mg'],
+  berries:['100 g','Anthocyanes (polyphénols) · manganèse ≈ 0,3 mg · vitamine K ≈ 19 µg · vitamine C ≈ 10 mg'],
+  flax:['1 c.s.','Oméga-3 végétal (ALA) ≈ 2,3 g · magnésium ≈ 40 mg · vitamine B1 ≈ 0,15 mg'],
+  skyr:['100 g','Calcium ≈ 150 mg · phosphore ≈ 180 mg · B12 ≈ 0,4 µg · B2 ≈ 0,2 mg · iode (variable)'],
+  soyyog:['100 g','Calcium ≈ 120 mg s\'il est enrichi (étiquette) · isoflavones'],
+  tahini:['10 g','Calcium ≈ 40 mg · cuivre ≈ 0,15 mg · fer ≈ 0,9 mg'],
+  oats:['60 g','Manganèse ≈ 2 mg · magnésium ≈ 80 mg · bêta-glucanes (fibres solubles) · fer ≈ 2,5 mg · zinc ≈ 2 mg'],
+  apple:['½ pomme','Pectine (fibres solubles) · polyphénols dans la peau · vitamine C ≈ 4 mg'],
+  lentils:['80 g sec','Folates ≈ 360 µg · fer ≈ 6,5 mg (non héminique) · potassium ≈ 740 mg · magnésium ≈ 70 mg · zinc ≈ 2,5 mg'],
+  quinoa:['40 g sec','Magnésium ≈ 80 mg · manganèse ≈ 0,8 mg · phosphore ≈ 180 mg · fer ≈ 1,8 mg · folates ≈ 50 µg'],
+  brownrice:['40 g sec','Manganèse ≈ 1,5 mg · magnésium ≈ 55 mg · sélénium ≈ 9 µg · vitamine B3 ≈ 2 mg'],
+  basmati:['40 g sec','Peu de micronutriments : c\'est une source d\'énergie digeste. Manganèse ≈ 0,4 mg'],
+  wwpasta:['40 g sec','Manganèse ≈ 1,2 mg · magnésium ≈ 55 mg · sélénium ≈ 25 µg · vitamine B1'],
+  bulgur:['40 g sec','Manganèse ≈ 1,2 mg · magnésium ≈ 65 mg · fer ≈ 1 mg · vitamine B3 ≈ 2 mg'],
+  sweetpotato:['250 g cuit','Vitamine A ≈ 1 950 µg (bêta-carotène) · potassium ≈ 575 mg · vitamine C ≈ 30 mg · B6 ≈ 0,4 mg'],
+  potato:['250 g cuit','Potassium ≈ 950 mg · vitamine C ≈ 20 mg · B6 ≈ 0,7 mg'],
+  zucchini:['200 g','Potassium ≈ 500 mg · vitamine C ≈ 25 mg · folates ≈ 55 µg'],
+  broccoli:['200 g','Vitamine C ≈ 120 mg · vitamine K ≈ 200 µg · folates ≈ 120 µg · potassium ≈ 600 mg'],
+  greenbeans:['200 g','Vitamine K ≈ 90 µg · folates ≈ 65 µg · vitamine C ≈ 20 mg · potassium ≈ 400 mg'],
+  greens:['50 g','Vitamine K ≈ 50 à 200 µg selon le mélange · folates ≈ 40 à 70 µg · bêta-carotène'],
+  cucumber:['100 g','Eau (≈ 95 %) · potassium ≈ 150 mg · vitamine K ≈ 16 µg'],
+  carrot:['100 g','Vitamine A ≈ 835 µg (bêta-carotène) · potassium ≈ 320 mg · vitamine K ≈ 13 µg'],
+  olives:['6 olives','Sodium ≈ 300 mg (moins une fois rincées) · vitamine E ≈ 0,8 mg · polyphénols'],
+  oil:['1 c.s.','Vitamine E ≈ 1,4 mg · polyphénols · acide oléique ≈ 7 g'],
+  chicken:['150 g','Vitamine B3 ≈ 15 mg · B6 ≈ 1,2 mg · sélénium ≈ 30 µg · phosphore ≈ 320 mg · potassium ≈ 500 mg'],
+  turkey:['170 g','Vitamine B3 ≈ 17 mg · B6 ≈ 1,4 mg · sélénium ≈ 38 µg · phosphore ≈ 340 mg · B12 ≈ 1 µg'],
+  cod:['200 g','Iode ≈ 150 à 250 µg (très variable) · sélénium ≈ 60 µg · B12 ≈ 2 à 6 µg · phosphore ≈ 400 mg · potassium ≈ 750 mg'],
+  salmon:['160 à 180 g','Oméga-3 EPA + DHA ≈ 2,5 à 3 g · vitamine D ≈ 15 µg · B12 ≈ 5,5 µg · sélénium ≈ 40 µg · B3 ≈ 15 mg'],
+  beef:['200 g','Zinc ≈ 10 mg · fer héminique ≈ 4,5 mg · B12 ≈ 4,5 µg · B3 ≈ 11 mg · sélénium ≈ 35 µg'],
+  mackerel:['120 g égoutté','Oméga-3 EPA + DHA ≈ 2 à 3 g · vitamine D ≈ 8 à 12 µg · B12 ≈ 10 µg · sélénium ≈ 50 µg'],
+  sardine:['120 g égoutté','Oméga-3 EPA + DHA ≈ 1,5 à 2 g · calcium ≈ 400 mg (avec les arêtes) · vitamine D ≈ 6 à 10 µg · B12 ≈ 10 µg'],
+  tuna:['120 g égoutté','Sélénium ≈ 90 µg · B3 ≈ 14 mg · B12 ≈ 3 µg · vitamine D ≈ 2 à 4 µg'],
+  shrimp:['150 g','Iode ≈ 100 à 200 µg (variable) · sélénium ≈ 50 µg · B12 ≈ 2 µg · zinc ≈ 2,5 mg'],
+  pork:['150 g','Vitamine B1 ≈ 1,3 mg · B6 ≈ 0,8 mg · sélénium ≈ 45 µg · zinc ≈ 3 mg'],
+  tofu:['200 g','Calcium ≈ 250 à 600 mg s\'il est coagulé au calcium (étiquette) · fer ≈ 5 mg · magnésium ≈ 70 mg'],
+  tempeh:['200 g','Magnésium ≈ 160 mg · fer ≈ 5 mg · manganèse ≈ 2,5 mg · B2 ≈ 0,7 mg'],
+  seitan:['150 g','Sélénium ≈ 40 µg · fer ≈ 2 à 5 mg selon la marque · peu de lysine : complète avec les lentilles']
+};
+function microCard(p,pl,W){
+  const groups=[['Petit-déjeuner',pl.pd],['Déjeuner',pl.dej],['Dîner',pl.din]];
+  let h='<details class="card tight"><summary>Micronutriments par aliment</summary><div class="sm" style="margin-top:10px"><p class="muted">Ce que chaque aliment de ta journée apporte de plus notable, pour la portion indiquée. Ordres de grandeur des tables de composition (± 20 % selon le produit et la cuisson).</p>';
+  groups.forEach(g=>{ const m=g[1]; if(!m||m.type!=='ks') return;
+    h+='<div class="over" style="margin-top:14px">'+g[0]+'</div><table><tbody>'+m.items.filter(i=>MICRO[i.food]).map(i=>'<tr><td style="width:38%;vertical-align:top"><b>'+K.FOODS[i.food].n+'</b><br><span class="muted">'+MICRO[i.food][0]+'</span></td><td>'+MICRO[i.food][1]+'</td></tr>').join('')+'</tbody></table>'; });
+  /* repères du jour : situation qualitative du plan, sans conseil de complément */
+  const D=K.allowed(p,'dinner'), L=K.allowed(p,'lunch'), all=D.concat(L);
+  const tag=id=>all.some(x=>K.PROT[x].t.indexOf(id)>=0);
+  const dairy=!K.has(p,'milk'), fatty=W.some(s=>s&&s.dinProt&&K.PROT[s.dinProt].t.indexOf('fatty')>=0), animal=tag('meat')||tag('fish')||tag('shell');
+  const f=p.sex==='f', ok='<b>Couvert</b>', mid='<b>Tout juste</b>', warn='<b style="color:var(--accent)">À surveiller</b>';
+  const rows=[
+    ['Folates (B9)','330 µg',ok+' · lentilles, légumes verts'],
+    ['Fer',f?'11 à 16 mg':'11 mg',(animal?ok:mid)+' · lentilles'+(animal?', viande ou poisson':'')+'. Fer végétal moins bien absorbé : le citron aide'+(f?'. Besoin plus élevé en cas de règles abondantes':'')],
+    ['Magnésium',f?'300 mg':'380 mg',ok+' · légumineuses, céréales complètes, oléagineux'],
+    ['Potassium','3 500 mg',ok+' · légumes, féculents, fruits'],
+    ['Zinc',f?'≈ 9 mg':'≈ 11 mg',(animal?ok:mid)+(animal?' · viandes, œufs, légumineuses':' · légumineuses, céréales complètes, graines')],
+    ['Vitamine A',f?'650 µg':'750 µg',ok+' · carotte, patate douce (bêta-carotène)'],
+    ['Vitamine C','110 mg',mid+' · crudités, légumes, citron. Un fruit en plus suffit à passer au-dessus'],
+    ['Vitamine B12','4 µg',(animal?ok+' · viande, poisson, œufs':warn+' · presque absente d\'une alimentation végétarienne')],
+    ['Oméga-3 EPA + DHA','500 mg',(fatty?ok+' en moyenne sur la semaine · un poisson gras':warn+' · aucun poisson gras dans ta rotation')],
+    ['Calcium','950 mg',((pl.pd&&pl.pd.kind==='skyr')?mid:warn)+' · '+(dairy?'skyr, ':'')+'lait végétal seulement s\'il est enrichi (≈ 120 mg pour 100 ml sur l\'étiquette)'],
+    ['Iode','150 µg',warn+' · apport irrégulier (poisson blanc, laitages). Le sel iodé est le repère simple'],
+    ['Vitamine D','15 µg',warn+' · l\'alimentation ne suffit presque jamais, le soleil fait le reste']
+  ];
+  h+='<div class="over" style="margin-top:18px">Repères du jour</div><table><thead><tr><th>Nutriment</th><th>Référence</th><th>Avec ce plan</th></tr></thead><tbody>'+rows.map(r=>'<tr><td style="vertical-align:top">'+r[0]+'</td><td style="vertical-align:top;white-space:nowrap">'+r[1]+'</td><td>'+r[2]+'</td></tr>').join('')+'</tbody></table>'+
+    '<p class="muted" style="margin-top:10px">Références : apports conseillés pour un adulte (ANSES). Ce sont des repères, pas un bilan : au-dessus de la référence, aucun bénéfice démontré. « À surveiller » ne veut pas dire « à complémenter ». Un doute se tranche avec ton médecin, par une prise de sang (ferritine, B12, vitamine D).</p></div></details>';
+  return h;
+}
+/* ---------- repas d'urgence : 5 minutes, sans boîte du batch ---------- */
+function urgentCard(p){
+  const ok=id=>K.dietOK(id,p), gl=!K.has(p,'gluten'), o=[];
+  const can=['tuna','sardine','mackerel'].filter(ok), canTxt=can.map(x=>({tuna:'thon au naturel',sardine:'sardines',mackerel:'maquereau'})[x]);
+  const veg=['egg','tofu'].filter(ok).map(x=>x==='egg'?'2 œufs durs':'150 g de tofu');
+  const prot1=can.length?'1 boîte de '+canTxt[0]:(veg[0]||'1 petit bocal de pois chiches égouttés');
+  o.push('<p><b>Wrap, 3 min.</b> '+(gl?'1 tortilla complète':'1 galette sans gluten ou 2 galettes de riz')+' + '+prot1+' + 2 c.s. de houmous + roquette + concombre.</p>');
+  const prot2=(can.length>1?'1 boîte de '+canTxt.slice(1).join(' ou de ')+', sinon ':'')+(can.length===1?'1 boîte de '+canTxt[0]+', sinon ':'')+(ok('egg')?'3 œufs':(ok('chicken')?'un reste de poulet':'150 g de tofu'));
+  o.push('<p><b>Bol express, 3 min.</b> '+(gl?'1 sachet micro-ondes de céréales et légumineuses':'1 sachet micro-ondes de quinoa ou de riz aux lentilles, étiqueté sans gluten,')+' (≈ 250 g, sans sauce) + '+prot2+' + citron, persil, 1 c.c. d\'huile d\'olive.</p>');
+  if(ok('egg')) o.push('<p><b>Dîner express, 5 min.</b> 3 œufs (omelette ou brouillés) + 150 g de riz basmati cuit (sachet micro-ondes) + épinards surgelés + 1 c.c. d\'huile d\'olive.</p>');
+  else o.push('<p><b>Dîner express, 5 min.</b> '+(ok('tofu')?'200 g de tofu en dés à la poêle':(ok('cod')?'1 filet de poisson blanc surgelé à la poêle':'1 filet de poulet aplati à la poêle'))+' + 150 g de riz basmati cuit (sachet micro-ondes) + épinards surgelés + 1 c.c. d\'huile d\'olive.</p>');
+  return '<details class="card tight"><summary>Repas d\'urgence, 5 minutes</summary><div class="sm" style="margin-top:10px">'+
+    '<p class="muted">Pas de boîte prête, pas le temps, pas chez toi : un de ces repas remplace celui du plan. Ils tiennent à peu près la même énergie et les mêmes protéines.</p>'+o.join('')+
+    '<p><b>La règle.</b> L\'urgence remplace un repas, elle ne le décale pas : le repas suivant reste à l\'heure prévue, en version normale. On ne saute pas, on ne compense pas.</p>'+
+    '<div class="over" style="margin-top:14px">Le placard d\'urgence</div><p>'+[can.length?'2 ou 3 boîtes de '+canTxt.join(', '):'',gl?'tortillas complètes':'galettes de riz',gl?'2 sachets micro-ondes de céréales et légumineuses':'2 sachets micro-ondes de quinoa ou de riz aux lentilles (sans gluten)','2 sachets de riz basmati','houmous','épinards surgelés',ok('egg')?'œufs':''].filter(Boolean).join(' · ')+'. À racheter dès qu\'un élément est utilisé.</p>'+
+    (can.length?'<p class="muted">Conserves de poisson : au naturel ou à l\'huile d\'olive, sel inférieur à 1,2 g pour 100 g. Maquereau : 95 à 120 g égoutté. Sardines : grand format si possible. Petits poissons gras : en dépannage, à la place du poisson gras de la semaine, pas en plus.</p>':'')+
+    '</div></details>';
+}
 function renderMeals(){
   const C=compute(), p=C.p, T=C.base.T, W=K.week(p);
   const sel=S.mealDay==null?C.d:S.mealDay, isToday=sel===C.d;
@@ -1145,6 +1240,7 @@ function renderMeals(){
     (p.coverage!=='soir'?'<p><b>Crudités du midi, 3 min.</b> Carotte râpée, concombre en rondelles, jeunes pousses. À faire à la minute : préparées à l\'avance, elles rendent de l\'eau.</p><p><b>Vinaigrette, 30 s.</b> Directement sur les crudités : 1 c.s. de jus de citron, l\'huile d\'olive de ta portion, une petite pincée de sel, herbes. Moutarde douce si tu veux.</p>':'')+
     (p.coverage!=='midi'?'<p><b>Sauce du soir, 1 min.</b> '+(dairy?'100 g de skyr nature détendu avec 1 c.s. d\'eau':(K.has(p,'soy')?'1 c.s. de tahini détendu avec 2 c.s. d\'eau':'100 g de yaourt de soja nature'))+', un quart de citron, herbes ou épices du jour, sel léger. Servie froide sur la protéine chaude.</p><p><b>Réchauffer la boîte.</b> Micro-ondes 2 min à 2 min 30 sans le couvercle, remue à mi-temps. Ajoute l\'huile d\'olive après, jamais avant.</p>':'')+
     '<p class="muted">Sel : léger par défaut, un peu plus les jours où tu transpires beaucoup. Sel iodé de préférence.</p></div></details>';
+  h+=urgentCard(p)+microCard(p,pl,W);
   h+='<details class="card tight"><summary>Pourquoi ces quantités</summary><div class="sm" style="margin-top:8px"><p><b>Énergie.</b> Dépense au repos (formule de Mifflin-St Jeor) × ton niveau d\'activité hors sport = '+nf(T.tdeeNow)+' kcal. Ta cible : '+T.why+', soit <b>'+nf(T.kcal)+' kcal</b>. Le sport s\'ajoute le jour même.</p><p><b>Protéines.</b> '+T.gkg.toLocaleString('fr-FR')+' g par kg de ton poids de référence ('+T.ref+' kg) = '+T.p+' g. Bien étayé : cette fourchette protège le muscle, surtout en déficit.</p><p><b>Dans l\'assiette.</b> Chaque repas part d\'une assiette de référence éprouvée. Tes bases (lentilles, féculent, pain, oléagineux, huile) sont mises à l\'échelle ensemble selon ton énergie, les protéines selon ta cible. Tes boîtes restent identiques toute la semaine : seule la protéine tourne, et le total du jour bouge de quelques pour cent avec elle.</p><p><b>Glucides.</b> À index glycémique bas, placés autour de l\'activité. Ce sont eux qui varient avec le sport.</p><p><b>Lipides.</b> Le reste, surtout insaturés (huile d\'olive, avocat, poisson gras, oléagineux).</p><p class="muted">Ces chiffres sont des estimations (± 10 %). L\'arbitre, c\'est ta tendance de poids sur 2 à 3 semaines, dans l\'onglet Suivi. Jamais un repas isolé.</p></div></details>';
   $('#app').innerHTML=h+'<p class="foot">Viandes et poissons : poids cru. Féculents : dose pesée à sec, équivalent cuit indiqué.</p>';
 }
