@@ -149,7 +149,7 @@ function shares(p){
    Chaque repas part d'un gabarit fixe (les quantités de la journée de référence).
    Deux facteurs par profil : ep (protéines) et f (énergie : légumineuses, féculents, pain, oléagineux, huile).
    Le profil de référence donne ep = f = 1, donc exactement le gabarit. Aucun aliment ne sert de variable résiduelle. */
-const GA_LUNCH={chicken:120}, GA_DIN={salmon:170,cod:200,beef:200,turkey:170};
+const GA_LUNCH={chicken:120}, GA_DIN={salmon:160,cod:200,beef:200,turkey:170};
 function protRef(id,meal){
   const ga=meal==='dej'?GA_LUNCH:GA_DIN; if(ga[id]) return ga[id];
   const need=meal==='dej'?30:38, st=id==='egg'?55:10;
