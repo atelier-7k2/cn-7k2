@@ -174,3 +174,6 @@ td b{font-weight:600}
 .daysel button.on{color:var(--ink);border-bottom-color:var(--primary)}
 .daysel button.today:after{content:"";display:block;width:3px;height:3px;border-radius:50%;background:var(--primary);margin:4px auto 0}
 @media (max-width:380px){.hero .clock{font-size:54px}.big{font-size:52px}.wrap{padding-left:16px;padding-right:16px}}
+
+.check span small{display:block;line-height:1.4;margin-top:1px}
+.check.on span small{text-decoration:none}
