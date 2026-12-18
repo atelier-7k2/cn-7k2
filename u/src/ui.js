@@ -5,7 +5,7 @@
 (function(){
 "use strict";
 const K=KS, pm=K.pm, fm=K.fm, F=K.FOODS;
-const KEY='keystone_u_v1', VERSION='1.7.4';
+const KEY='keystone_u_v1', VERSION='1.8';
 /* ---------- réglages de mise sur le marché (vides = app ouverte à tous) ----------
    payUrl      : lien de paiement (ex. lien Stripe). Vide = aucun accès payant.
    price       : libellé du prix affiché, ex. « 9 € par mois ».
@@ -33,7 +33,7 @@ const newDay=p=>({date:today(),ctx:{wake:p?p.wake:'07:30',bed:p?p.bed:'23:30',fa
 const DEF=()=>({v:1,first:null,unlocked:false,start:{},gear:{},profile:null,ob:{step:0,d:obDefaults(),stop:false},day:newDay(null),batch:{days:5,start:1,sessions:0,checked:{}},log:{},sim:null,tab:'now',interest:{},mealDay:null});
 function obDefaults(){ return {name:'',sex:'h',age:'',height:'',weight:'',goal:'',ref:'',pace:'cible',activity:'assis',
   sport:{type:'',dur:60,int:'mod',n:0},wake:'07:30',bed:'23:30',lunch:'12:30',dinner:'',caffeine:true,
-  coverage:'both',breakfast:'ks',system:'equi',diet:'omni',allergies:[],dislikes:[],budget:'std',starchL:'quinoa',starchD:'sweetpotato',pdFat:'avocat',batchDays:5,batchDay:0}; }
+  coverage:'both',breakfast:'ks',system:'focus',diet:'omni',allergies:[],dislikes:[],budget:'std',starchL:'quinoa',starchD:'sweetpotato',pdFat:'avocat',batchDays:5,batchDay:0}; }
 let S=load();
 function load(){
   let s;
@@ -122,6 +122,18 @@ function seg(key,opts,val,act){ return '<div class="seg">'+opts.map(o=>'<button 
 function opt(key,v,title,desc,val,tag){ return '<button class="opt'+(val===v?' on':'')+'" data-a="ob|'+key+'|'+v+'">'+(tag?'<span class="tag">'+tag+'</span>':'')+'<b>'+title+'</b><span>'+desc+'</span></button>'; }
 function inp(key,type,val,extra){ return '<input type="'+type+'" data-d="'+key+'" value="'+esc(val)+'" '+(extra||'')+'>'; }
 
+function protRank(p){
+  const nm=id=>K.FOODS[id].n.split(' (')[0], L=p.coverage!=='soir'?K.allowed(p,'lunch'):[], D=p.coverage!=='midi'?K.allowed(p,'dinner'):[];
+  const W=K.week(p), rot=[]; [0,1,2,3,4,5,6].forEach(d=>{ const x=W[d]&&W[d].dinProt; if(x&&rot.indexOf(x)<0&&D.indexOf(x)>=0) rot.push(x); });
+  const li=(list,recs)=>list.map((id,i)=>'<p style="margin:0 0 6px'+(recs.indexOf(id)>=0?'':';color:var(--muted)')+'"><b>'+(i+1)+'. '+nm(id)+(recs.indexOf(id)>=0?' · conseillé':'')+'</b> · '+K.PROT_NOTE[id]+'</p>').join('');
+  const Lrec=W.map(s=>s&&s.lunchProt).filter((x,i,a)=>x&&a.indexOf(x)===i);
+  return '<div class="sm" style="margin-top:12px">'+
+    (L.length?'<p style="margin:0 0 4px"><b>Conseillé le midi</b> : '+Lrec.map(nm).join(', ').toLowerCase()+'.</p>':'')+
+    (D.length?'<p style="margin:0 0 4px"><b>Conseillé le soir</b> : une rotation, '+rot.map(nm).join(', ').toLowerCase()+'.</p>':'')+
+    '<details style="margin-top:6px"><summary style="cursor:pointer">Voir le classement complet et les raisons</summary><div style="margin-top:10px">'+
+    (L.length?'<div class="over" style="margin-bottom:8px">Midi</div>'+li(L,Lrec):'')+(D.length?'<div class="over" style="margin:12px 0 8px">Soir</div>'+li(D,rot):'')+
+    '<p class="muted" style="margin:8px 0 0">Classés du plus au moins adapté à une énergie stable, selon ton régime, tes allergies et ton système. Retire celles que tu ne veux pas : l\'app prend la suivante.</p></div></details></div>';
+}
 const STARCH_NOTE_L={quinoa:'Le choix de référence. Protéines complètes, fibres, magnésium, sans gluten, énergie régulière.',
   bulgur:'Plus de fibres que le quinoa, énergie régulière. Moins de magnésium. Contient du gluten.',
   wwpasta:'Autant de protéines, énergie régulière si elles restent al dente. Contient du gluten.',
@@ -205,11 +217,11 @@ function renderOB(){
       '<div class="toggle"><div><b style="font-size:14px">Je consomme de la caféine</b><div class="muted sm">Café, thé, cola, boissons énergisantes. L\'app affichera une heure limite.</div></div><label class="switch"><input type="checkbox" data-d="caffeine" '+(d.caffeine?'checked':'')+'><i></i></label></div>';
   } else if(st==='formula'){
     h='<h2>Ta formule</h2><p class="lead">Quels repas veux-tu confier à Keystone ?</p>'+
-      opt('coverage','both','Midi + soir','Le système complet : les deux repas sortent du batch.',d.coverage,'Les deux repas')+
+      opt('coverage','both','Midi + soir','Le système complet : les deux repas sortent du batch. Aucune décision à prendre de la journée.',d.coverage,'Conseillé · les deux repas')+
       opt('coverage','soir','Soir seulement','Tu déjeunes à la cantine, au restaurant ou avec tes collègues. L\'app te donne un repère pour le midi et gère ton dîner.',d.coverage,'Déjeuner à l\'extérieur')+
       opt('coverage','midi','Midi seulement','Tes dîners sont en famille ou à l\'extérieur. L\'app gère ton déjeuner.',d.coverage,'Dîner à l\'extérieur')+
       '<div class="field"><label>Petit-déjeuner</label>'+
-      opt('breakfast','ks','Petit-déj Keystone','Protéines + bons lipides + fibres : pas de pic de sucre, pas de fringale à 11 h.',d.breakfast)+
+      opt('breakfast','ks','Petit-déj Keystone','Protéines + bons lipides + fibres : pas de pic de sucre, pas de fringale à 11 h.',d.breakfast,'Conseillé')+
       opt('breakfast','own','Le mien','Tu gardes ton petit-déj. L\'app t\'indique un budget à respecter.',d.breakfast)+
       opt('breakfast','none','Je n\'en prends pas','Deux repas plus copieux et un snack.',d.breakfast)+'</div>';
   } else if(st==='system'){
@@ -225,15 +237,15 @@ function renderOB(){
       '<div class="field"><label>Régime</label>'+seg('diet',[['omni','Tout'],['noporc','Sans porc'],['pesc','Sans viande'],['vege','Végétarien']],d.diet)+(d.diet==='noporc'?'<span class="hint">Halal : choisis des viandes certifiées, le reste du plan ne change pas.</span>':'')+'</div>'+
       '<div class="field"><label>Allergies ou intolérances</label><div class="tags">'+AL.map(a=>'<button data-a="obtog|allergies|'+a[0]+'" class="'+(d.allergies.indexOf(a[0])>=0?'on':'')+'">'+a[1]+'</button>').join('')+'</div></div>'+
       '<div class="field"><label>Budget</label>'+seg('budget',[['eco','Serré'],['std','Standard']],d.budget)+'<span class="hint">Serré : pas de saumon frais ni de crevettes. Les poissons gras viennent en boîte (maquereau, sardines).</span></div>'+
-      '<div class="field"><label>Protéines <span class="muted" style="font-weight:400">touche pour retirer</span></label><div class="tags">'+list.map(id=>'<button data-a="obtog|dislikes|'+id+'" class="'+(d.dislikes.indexOf(id)>=0?'off':'on')+'">'+K.PROT[id].em+' '+esc(F[id].n.split(' (')[0].replace('Filet de ','').replace('Pavé de ','').replace('Steak haché ',''))+'</button>').join('')+'</div></div>'+
+      '<div class="field"><label>Protéines <span class="muted" style="font-weight:400">touche pour retirer</span></label><div class="tags">'+list.map(id=>'<button data-a="obtog|dislikes|'+id+'" class="'+(d.dislikes.indexOf(id)>=0?'off':'on')+'">'+K.PROT[id].em+' '+esc(F[id].n.split(' (')[0].replace('Filet de ','').replace('Pavé de ','').replace('Steak haché ','')).replace(/^./,c=>c.toUpperCase())+'</button>').join('')+'</div>'+protRank(p)+'</div>'+
       (p.coverage!=='soir'?'<div class="field"><label>Féculent du midi</label><select data-d="starchL" data-r="1">'+K.STARCH_L.filter(s=>K.starchOK(s,p)).map(s=>'<option value="'+s+'"'+(d.starchL===s?' selected':'')+'>'+F[s].n+(s==='quinoa'?' · conseillé':'')+'</option>').join('')+'</select>'+starchNotes(K.STARCH_L.filter(s=>K.starchOK(s,p)),STARCH_NOTE_L,d.starchL)+'</div>':'')+
       (p.coverage!=='midi'?'<div class="field"><label>Féculent du soir</label><select data-d="starchD" data-r="1">'+K.STARCH_D.filter(s=>s!==d.starchL).map(s=>'<option value="'+s+'"'+(d.starchD===s?' selected':'')+'>'+F[s].n+(s==='sweetpotato'?' · conseillé':'')+'</option>').join('')+'</select>'+starchNotes(K.STARCH_D.filter(s=>s!==d.starchL),STARCH_NOTE_D,d.starchD)+(d.starchL==='basmati'?'<span class="hint">Le riz basmati est déjà ton féculent du midi : il n\'est pas proposé le soir.</span>':'')+'</div>':'');
     const w=K.warnings(p); canNext=!w.some(x=>x.indexOf('Aucune protéine')===0);
     h+=w.map(x=>'<div class="banner warn"><span></span><div>'+x+'</div></div>').join('');
   } else if(st==='batch'){
     h='<h2>Ton batch</h2><p class="lead">Une session de cuisine, plusieurs jours tranquilles. Les bases (légumineuses, féculents, légumes) sont cuites à l\'avance. La protéine se cuit à la minute, en 5 à 10 min : c\'est meilleur, et c\'est ce qui évite l\'effet « plat réchauffé ».</p>'+
-      '<div class="field"><label>Jours couverts par batch</label>'+seg('batchDays',[[3,'3'],[4,'4'],[5,'5'],[6,'6'],[7,'7']],d.batchDays)+'<span class="hint">3 jours au frigo maximum, le reste au congélateur. Compte environ '+gap(40+16*d.batchDays)+' de cuisine pour '+d.batchDays+' jours.</span></div>'+
-      '<div class="field"><label>Jour de cuisine</label><select data-d="batchDay">'+K.DOW_FR.map((n,i)=>'<option value="'+i+'"'+(+d.batchDay===i?' selected':'')+'>'+n[0].toUpperCase()+n.slice(1)+'</option>').join('')+'</select></div>';
+      '<div class="field"><label>Jours couverts par batch</label>'+seg('batchDays',[[3,'3'],[4,'4'],[5,'5'],[6,'6'],[7,'7']],d.batchDays)+'<span class="hint"><b>Conseillé : 5 jours pour démarrer</b>, 7 quand ta routine est rodée. 3 jours au frigo maximum, le reste au congélateur. Compte environ '+gap(40+16*d.batchDays)+' de cuisine pour '+d.batchDays+' jours.</span></div>'+
+      '<div class="field"><label>Jour de cuisine</label><select data-d="batchDay">'+K.DOW_FR.map((n,i)=>'<option value="'+i+'"'+(+d.batchDay===i?' selected':'')+'>'+n[0].toUpperCase()+n.slice(1)+'</option>').join('')+'</select><span class="hint"><b>Conseillé : le dimanche</b>, pour couvrir toute la semaine de travail.</span></div>';
   } else if(st==='result'){
     const p=draftProfile(), T=K.targets(p), W=K.week(p), pl=K.basePlan(p,1), t=K.total(pl);
     h='<h2>'+(p.name?esc(p.name)+', voici ton Keystone':'Voici ton Keystone')+'</h2><p class="lead">Calculé pour toi. Rien à retenir : l\'app s\'en charge.</p>'+
@@ -379,10 +391,15 @@ function renderNow(){
    REPAS
 ============================================================ */
 function swapSel(C,k){
-  const p=C.p, list=K.allowed(p,k==='dej'?'lunch':'dinner'), cur=(k==='dej'?C.dej:C.din).prot;
-  if(list.length<2) return '';
-  return '<div class="field" style="margin:10px 0 0"><label>Remplacer la protéine <span class="muted" style="font-weight:400">grammes recalculés</span></label><select data-b="swap.'+k+'">'+list.map(id=>'<option value="'+id+'"'+(id===cur?' selected':'')+'>'+K.PROT[id].em+' '+F[id].n+'</option>').join('')+'</select></div>';
+  const p=C.p, slot=k==='dej'?'lunch':'dinner', cur=(k==='dej'?C.dej:C.din).prot;
+  let list=K.allowed(p,slot); if(list.length<2) return '';
+  const rec=(K.week(p)[C.d]||{})[k==='dej'?'lunchProt':'dinProt'];
+  if(list.indexOf(rec)>=0) list=[rec].concat(list.filter(x=>x!==rec));
+  const nm=id=>F[id].n.split(' (')[0];
+  return '<div class="field" style="margin:10px 0 0"><label>Remplacer la protéine <span class="muted" style="font-weight:400">grammes recalculés</span></label><select data-b="swap.'+k+'">'+list.map(id=>'<option value="'+id+'"'+(id===cur?' selected':'')+'>'+nm(id)+(id===rec?' · conseillé':'')+'</option>').join('')+'</select>'+
+    '<span class="hint">'+(cur===rec?'<b>Conseillé '+(k==='dej'?'ce midi':'ce soir')+'.</b> ':'')+K.PROT_NOTE[cur]+(cur!==rec&&rec?' Conseillé '+(k==='dej'?'ce midi':'ce soir')+' : <b>'+nm(rec).toLowerCase()+'</b>. Les autres sont classés du plus au moins adapté.':' Les autres sont classés du plus au moins adapté.')+'</span></div>';
 }
+
 function mealBlock(title,m,extra){
   if(!m) return '';
   if(m.type!=='ks') return '<div class="card tight"><h2>'+title+'</h2><p class="sm">'+(m.type==='free'?'Repas libre cadré : ≈ '+nf(m.target.kcal*1.3)+' kcal, une vraie source de protéines.':'Hors système. Repère : ≈ '+nf(m.target.kcal)+' kcal et '+nf(m.target.p)+' g de protéines. '+OWN_GUIDE)+'</p></div>';
@@ -491,7 +508,7 @@ function renderMeals(){
   let h='<div class="card tight"><div class="daysel">'+[1,2,3,4,5,6,0].map(d=>'<button data-a="mealday|'+d+'" class="'+(d===sel?'on':'')+(d===C.d?' today':'')+'">'+K.DOW[d]+'</button>').join('')+'</div>'+
     '<div><div class="row between" style="align-items:baseline"><b style="font-family:var(--serif);font-weight:500;font-size:21px">'+(isToday?'Aujourd\'hui':K.DOW_FR[sel][0].toUpperCase()+K.DOW_FR[sel].slice(1))+'</b><span class="sm muted">'+nf(tot.kcal)+' / '+nf(kT)+' kcal</span></div><div class="bar"><i style="width:'+Math.min(100,tot.kcal/kT*100)+'%"></i></div>'+macroHTML(tot)+
     '<p class="sm muted" style="margin-bottom:0">Lipides '+nf(tot.l*9/tot.kcal*100)+' % de l\'énergie · protéines '+(tot.p/T.ref).toFixed(1).replace('.',',')+' g/kg de poids visé.'+(isToday&&C.boosted?' Booster du jour inclus.':' Hors booster.')+'</p></div></div>';
-  h+=mealBlock('Petit-déjeuner',pl.pd, pl.pd&&pl.pd.kind==='oeufs'?'<div class="field" style="margin:10px 0 0"><label>Graisse du matin</label>'+seg('profile.pdFat',[['avocat','½ avocat'],['huile','Huile d\'olive']],p.pdFat||'avocat','set')+'</div>':'');
+  h+=mealBlock('Petit-déjeuner',pl.pd, pl.pd&&pl.pd.kind==='oeufs'?'<div class="field" style="margin:10px 0 0"><label>Graisse du matin</label>'+seg('profile.pdFat',[['avocat','½ avocat · conseillé'],['huile','Huile d\'olive']],p.pdFat||'avocat','set')+'<span class="hint">L\'avocat apporte en plus des fibres et du potassium. L\'huile d\'olive est plus simple à stocker, pour la même énergie.</span></div>':'');
   h+=mealBlock('Déjeuner',pl.dej,isToday?swapSel(C,'dej'):'');
   h+=mealBlock('Dîner',pl.din,(isToday?swapSel(C,'din'):'')+(pl.din.type==='ks'?'<details style="margin-top:10px"><summary class="sm">Versions allégée et minimale</summary><p class="sm muted">Allégé (dîner tardif, peu de faim, écart le midi) :</p>'+itemsHTML(K.lighten(pl.din,'light').items)+'<p class="sm muted">Minimal (très tard) :</p>'+itemsHTML(K.lighten(pl.din,'minimal').items)+'</details>':''));
   const sn=K.SNACK_STD(p);
@@ -513,15 +530,32 @@ function renderMeals(){
    BATCH
 ============================================================ */
 function boxSize(g){ const ml=g*1.3; return ml<=400?'0,4 L':(ml<=600?'0,6 L':(ml<=800?'0,8 L':(ml<=1000?'1 L':'1,2 L'))); }
+const BOX_EUR={'0,4 L':4,'0,6 L':4.5,'0,8 L':5.5,'1 L':6.5,'1,2 L':7.5};
 function gearList(B){
+  const p=S.profile||{}, lunch=p.coverage!=='soir', din=p.coverage!=='midi';
   const mx=k=>Math.max.apply(null,[0].concat(B.boxes.filter(b=>b.meal===k).map(b=>b.content.reduce((s,c)=>s+c.cooked,0))));
   const nD=B.boxes.filter(b=>b.meal==='dej').length, nS=B.boxes.filter(b=>b.meal==='din').length, L=[];
-  if(nD) L.push({id:'bdej',n:nD,name:'Boîtes en verre '+boxSize(mx('dej')),why:'déjeuners · ≈ '+Math.round(mx('dej')/10)*10+' g par boîte',eur:nD*4.5});
-  if(nS) L.push({id:'bdin',n:nS,name:'Boîtes en verre '+boxSize(mx('din')),why:'dîners · ≈ '+Math.round(mx('din')/10)*10+' g par boîte',eur:nS*5.5});
-  if(B.boost.length) L.push({id:'bboost',n:B.boost.length,name:'Petites boîtes '+boxSize(Math.max.apply(null,B.boost.map(b=>b.cooked))),why:'boosters des jours de sport',eur:B.boost.length*3.5});
-  L.push({id:'scale',n:1,name:'Balance de cuisine au gramme',why:'indispensable : tout le système repose sur la pesée',eur:12});
-  L.push({id:'steam',n:1,name:'Cuit-vapeur ou panier vapeur',why:'légumes et féculents du soir',eur:20});
-  L.push({id:'label',n:1,name:'Étiquettes ou marqueur effaçable',why:'DEJ-LUN, DIN-MAR… pour ne jamais réfléchir',eur:4});
+  const sD=boxSize(mx('dej')), sS=boxSize(mx('din')), g10=x=>Math.round(x/10)*10;
+  /* indispensable */
+  if(nD&&nS&&sD===sS) L.push({id:'bdej',n:nD+nS,name:'Boîtes en verre '+sD,why:nD+' déjeuners (≈ '+g10(mx('dej'))+' g) et '+nS+' dîners (≈ '+g10(mx('din'))+' g) · même contenance',eur:(nD+nS)*BOX_EUR[sD]});
+  else {
+    if(nD) L.push({id:'bdej',n:nD,name:'Boîtes en verre '+sD,why:'déjeuners · ≈ '+g10(mx('dej'))+' g par boîte',eur:nD*BOX_EUR[sD]});
+    if(nS) L.push({id:'bdin',n:nS,name:'Boîtes en verre '+sS,why:'dîners · ≈ '+g10(mx('din'))+' g par boîte',eur:nS*BOX_EUR[sS]});
+  }
+  if(B.boost.length){ const sB=boxSize(Math.max.apply(null,B.boost.map(b=>b.cooked))); L.push({id:'bboost',n:B.boost.length,name:'Petites boîtes '+sB,why:'boosters des jours de sport',eur:B.boost.length*BOX_EUR[sB]}); }
+  L.push({id:'scale',n:1,name:'Balance de cuisine au gramme',why:'tout le système repose sur la pesée',eur:12});
+  if(lunch||B.cook.some(c=>c.basis==='sec')) L.push({id:'pot',n:1,name:'Casserole de 3 L avec couvercle',why:'lentilles et féculents secs · le couvercle sert à la cuisson par absorption',eur:20});
+  if(lunch) L.push({id:'sieve',n:1,name:'Passoire fine',why:'rincer le quinoa, égoutter les lentilles',eur:8});
+  if(din) L.push({id:'steam',n:1,name:'Cuit-vapeur ou panier vapeur',why:'légumes et féculents du soir',eur:20});
+  L.push({id:'pan',n:1,name:'Poêle antiadhésive de 24 à 28 cm',why:'la protéine, cuite à la minute',eur:20});
+  L.push({id:'knife',n:1,name:'Planche, couteau et économe',why:'éplucher et couper les légumes du batch',eur:15});
+  if(lunch) L.push({id:'grater',n:1,name:'Râpe à gros trous',why:'carottes râpées du midi, à la minute',eur:6});
+  if(p.breakfast==='ks'&&!K.has(p,'egg')) L.push({id:'blender',n:1,name:'Blender ou mixeur plongeant',why:'le smoothie du matin, avec les myrtilles encore surgelées',eur:30});
+  /* confort */
+  L.push({id:'label',n:1,name:'Étiquettes ou marqueur effaçable',why:'DEJ-LUN, DIN-MAR… pour ne jamais réfléchir',eur:4,conf:1});
+  L.push({id:'cup',n:1,name:'Verre doseur',why:'l\'eau de cuisson, sans calcul',eur:5,conf:1});
+  L.push({id:'zip',n:1,name:'Sacs de congélation à zip',why:'les protéines crues, portionnées par jour',eur:4,conf:1});
+  if(lunch) L.push({id:'jar',n:1,name:'Petit bocal à vinaigrette',why:'si tu emportes ton déjeuner : la sauce voyage à part',eur:3,conf:1});
   return L;
 }
 function startCard(C){
@@ -559,10 +593,12 @@ function renderBatch(){
     (o.sessions>0&&!p.sport?'<div class="banner warn"><span></span><div>Aucun sport principal dans ton profil : je ne peux pas calculer les boîtes BOOST. Ajoute-le dans Profil.</div></div>':'')+
     '<div class="grid3"><div class="kpi"><b>'+B.boxes.length+(B.boost.length?' + '+B.boost.length:'')+'</b><span>boîtes'+(B.boost.length?' + BOOST':'')+'</span></div><div class="kpi"><b>≈ '+gap(B.minutes)+'</b><span>de cuisine</span></div><div class="kpi"><b>≈ '+B.cost+' €</b><span>'+B.perDay.toLocaleString('fr-FR')+' € par jour</span></div></div>'+
     '<p class="sm muted" style="margin-bottom:0">Couvre '+B.n+' jours à partir de '+startName+', cuisine la veille. Quantités hors booster'+(B.boost.length?', plus '+B.boost.length+' boîte'+(B.boost.length>1?'s':'')+' BOOST pour tes séances':'')+'. Coût : ordre de grandeur en grande surface, petit-déj et snack compris.</p></div>';
-  const G=gearList(B), need=G.filter(g=>!S.gear[g.id]), gcost=need.reduce((s,g)=>s+g.eur,0);
+  const G=gearList(B), need=G.filter(g=>!S.gear[g.id]&&!g.conf), gcost=need.reduce((s,g)=>s+g.eur,0);
   h+='<details class="card tight" '+(S.start.gear?'':'open')+'><summary><span>Ton équipement</span><span class="sm muted" style="font-weight:400;margin-left:auto;margin-right:8px">'+(need.length?'≈ '+Math.round(gcost)+' € à prévoir':'complet')+'</span></summary>'+
     '<p class="sm muted">Coche ce que tu as déjà. Calculé pour '+B.n+' jours et tes portions.</p>'+
-    G.map(g=>'<label class="check'+(S.gear[g.id]?' on':'')+'"><input type="checkbox" data-a="gear|'+g.id+'" '+(S.gear[g.id]?'checked':'')+'><span>'+(g.n>1?g.n+' × ':'')+esc(g.name)+'<br><small>'+g.why+'</small></span><b>≈ '+Math.round(g.eur)+' €</b></label>').join('')+
+    (function(){ const row=g=>'<label class="check'+(S.gear[g.id]?' on':'')+'"><input type="checkbox" data-a="gear|'+g.id+'" '+(S.gear[g.id]?'checked':'')+'><span>'+(g.n>1?g.n+' × ':'')+esc(g.name)+'<br><small>'+g.why+'</small></span><b>≈ '+Math.round(g.eur)+' €</b></label>';
+      return '<div class="over" style="margin:12px 0 4px">Indispensable</div>'+G.filter(g=>!g.conf).map(row).join('')+'<div class="over" style="margin:16px 0 4px">Confort</div>'+G.filter(g=>g.conf).map(row).join('')+
+      '<p class="sm muted" style="margin-top:10px">Tu en as sans doute déjà une bonne partie : coche-la, le budget se recalcule. La liste suppose un réfrigérateur, un congélateur, une plaque de cuisson et un micro-ondes.</p>'; })()+
     '<div class="sm" style="margin-top:12px"><p><b>Quelles boîtes choisir.</b> En verre borosilicate, rectangulaires, couvercle à clips avec joint : elles passent du congélateur au micro-ondes (sans le couvercle), ne gardent ni odeur ni couleur, et s\'empilent. Vérifie la mention « congélation et micro-ondes » sur l\'emballage.</p><p><b>À éviter.</b> Le plastique souple (il se tache et se déforme), les boîtes rondes (place perdue au frigo), les couvercles sans joint (ça fuit dans un sac).</p><p class="muted">La contenance laisse environ 30 % de vide : il en faut pour remuer au réchauffage, et les aliments gonflent un peu à la congélation. Les lots de 5 à 10 boîtes reviennent moins cher qu\'à l\'unité. Prix : ordre de grandeur.</p></div></details>';
   /* courses */
   const all=[].concat.apply([],B.shop.map(s=>s.items)), done=all.filter(i=>o.checked[i.id]).length;
@@ -705,7 +741,7 @@ function render(){
 }
 let _lt=null;
 function later(){ clearTimeout(_lt); _lt=setTimeout(render,350); }   // laisse passer le clic qui suit une saisie
-function gearAll(){ try{ return gearList(K.batch(S.profile,S.batch)).every(g=>S.gear[g.id]); }catch(e){ return false; } }
+function gearAll(){ try{ return gearList(K.batch(S.profile,S.batch)).filter(g=>!g.conf).every(g=>S.gear[g.id]); }catch(e){ return false; } }
 function setPath(path,val){ const ks=path.split('.'); let o=S; for(let i=0;i<ks.length-1;i++){ if(o[ks[i]]==null) o[ks[i]]={}; o=o[ks[i]]; } o[ks[ks.length-1]]=val; }
 function tap(k){
   const T=S.day.T, E=S.day.E, now=nowMin();

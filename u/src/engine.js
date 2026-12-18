@@ -84,13 +84,32 @@ const PROT = {
   tempeh:{em:'',t:['veg','soy','premium'],lunch:1,dinner:1,cook:'tranches · poêle 3 min par face',keep:'frigo'},
   seitan:{em:'',t:['veg','gluten'],lunch:1,dinner:1,cook:'tranches · poêle 2–3 min par face',keep:'frigo'}
 };
-const PROT_ORDER=['chicken','turkey','salmon','mackerel','sardine','cod','beef','tuna','egg','shrimp','pork','tofu','tempeh','seitan'];
+/* classements : du plus au moins adapté à l'objectif (énergie stable, digestion légère le midi, récupération et sommeil le soir) */
+const ORDER_L=['chicken','turkey','tuna','shrimp','tofu','tempeh','egg','seitan'];
+const ORDER_D=['salmon','cod','turkey','beef','chicken','shrimp','mackerel','sardine','pork','egg','tofu','tempeh','seitan'];
+const PROT_ORDER=ORDER_L.concat(ORDER_D.filter(x=>ORDER_L.indexOf(x)<0));
+const PROT_NOTE={
+  chicken:'Maigre, digeste, goût neutre, facile à cuire en série.',
+  turkey:'Équivalente au poulet, un peu plus sèche. Bonne alternance.',
+  tuna:'Aucune cuisson. Pas tous les jours : c\'est un poisson prédateur (mercure).',
+  shrimp:'Maigres, riches en iode. Plus chères, se gardent moins longtemps.',
+  egg:'Pratiques et complets. Déjà présents le matin, plus gras.',
+  tofu:'La meilleure option végétale au quotidien : protéines complètes, calcium s\'il est coagulé au calcium.',
+  tempeh:'Fermenté, plus de protéines et de fibres que le tofu. Plus cher, goût marqué.',
+  seitan:'Très riche en protéines, maigre. Contient du gluten, pauvre en lysine : les lentilles complètent.',
+  salmon:'Le poisson gras de la semaine : oméga-3, vitamine D. Une fois par semaine suffit.',
+  cod:'Poisson blanc très maigre, iode. Demande un peu plus d\'huile au service.',
+  beef:'Fer et zinc très bien absorbés. Deux fois par semaine au plus.',
+  mackerel:'Poisson gras en boîte : oméga-3 à petit prix, aucune cuisson. Remplace le saumon, ne s\'y ajoute pas.',
+  sardine:'Poisson gras en boîte : oméga-3 et calcium, aucune cuisson. Remplace le saumon, ne s\'y ajoute pas.',
+  pork:'Maigre en filet mignon, riche en vitamine B1. Bonne alternance.'
+};
 const STARCH_L=['quinoa','bulgur','wwpasta','brownrice','basmati'];   // du plus au moins pertinent pour une énergie stable
 const STARCH_D=['sweetpotato','potato','basmati'];   // jamais le féculent du midi : pas deux fois le même dans la journée
 const VEGS=['zucchini','broccoli','greenbeans'];
 const SAUCES=['aneth + citron','curry doux + citron','paprika doux + persil'];
 const SYSTEMS={
-  focus:{n:'Focus',em:'',tag:'Zéro décision',d:'1 protéine le midi, rotation courte le soir, mêmes bases toute la semaine. Le plus simple à cuisiner et à suivre.',lunch:1,din:2,veg:1},
+  focus:{n:'Focus',em:'',tag:'Conseillé · zéro décision',d:'1 protéine le midi, rotation courte le soir, mêmes bases toute la semaine. Le plus simple à cuisiner et à suivre.',lunch:1,din:2,veg:1},
   equi:{n:'Équilibre',em:'',tag:'Le bon compromis',d:'2 protéines le midi, rotation plus large le soir, 2 légumes et 2 sauces en alternance.',lunch:2,din:3,veg:2},
   vari:{n:'Variété',em:'',tag:'Anti-monotonie',d:'3 protéines le midi, bases et légumes qui alternent, 1 repas libre cadré le samedi soir.',lunch:3,din:5,veg:3}
 };
@@ -283,7 +302,7 @@ function dietOK(id,p){
   if(p.budget==='eco' && t.indexOf('premium')>=0) return false;
   return true;
 }
-function allowed(p,slot){ return PROT_ORDER.filter(id=>PROT[id][slot] && dietOK(id,p)); }
+function allowed(p,slot){ return (slot==='lunch'?ORDER_L:ORDER_D).filter(id=>PROT[id][slot] && dietOK(id,p)); }
 function starchOK(id,p){ return !(has(p,'gluten') && FOODS[id].gluten); }
 function week(p){
   const sys=SYSTEMS[p.system]||SYSTEMS.focus;
@@ -557,7 +576,7 @@ function trend(log,p){
   return {ok:true,perWeek:Math.round(perWeek*100)/100,pct:Math.round(pct*100)/100,adj,msg,n:win.length};
 }
 
-return {pm,fm,clamp,rnd,DOW,DOW_FR,FOODS,PROT,PROT_ORDER,STARCH_L,STARCH_D,VEGS,SYSTEMS,PAF,PACE,MET,SPORT_FR,INT_FR,OFF_SIZE,
+return {pm,fm,clamp,rnd,DOW,DOW_FR,FOODS,PROT,PROT_ORDER,ORDER_L,ORDER_D,PROT_NOTE,STARCH_L,STARCH_D,VEGS,SYSTEMS,PAF,PACE,MET,SPORT_FR,INT_FR,OFF_SIZE,
   factors,mac,add,sum,has,bmi,suggestRef,targets,shares,breakfast,lunch,dinner,lighten,SNACK_STD,SNACK_SPORT,bridge,dietOK,allowed,starchOK,week,warnings,
   booster,applyBoost,offPlan,basePlan,total,bedAbs,schedule,dinnerMode,sleepRange,sleepPlanned,batch,trend};
 })();
