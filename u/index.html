@@ -779,7 +779,7 @@ if(typeof module!=='undefined') module.exports=KS;
 (function(){
 "use strict";
 const K=KS, pm=K.pm, fm=K.fm, F=K.FOODS;
-const KEY='keystone_u_v1', VERSION='1.6.1';
+const KEY='keystone_u_v1', VERSION='1.6.2';
 /* ---------- réglages de mise sur le marché (vides = app ouverte à tous) ----------
    payUrl      : lien de paiement (ex. lien Stripe). Vide = aucun accès payant.
    price       : libellé du prix affiché, ex. « 9 € par mois ».
@@ -805,7 +805,7 @@ function gap(m){ m=Math.max(0,Math.round(m)); const h=Math.floor(m/60), mn=m%60;
 /* ---------- état ---------- */
 const newDay=p=>({date:today(),ctx:{wake:p?p.wake:'07:30',bed:p?p.bed:'23:30',faim:'n',sport:null,soiree:false,off:null},T:{},E:{},swap:{}});
 const DEF=()=>({v:1,first:null,unlocked:false,start:{},gear:{},profile:null,ob:{step:0,d:obDefaults(),stop:false},day:newDay(null),batch:{days:5,start:1,sessions:0,checked:{}},log:{},sim:null,tab:'now',interest:{},mealDay:null});
-function obDefaults(){ return {name:'',sex:'h',age:'',height:'',weight:'',goal:'perte',ref:'',pace:'cible',activity:'assis',
+function obDefaults(){ return {name:'',sex:'h',age:'',height:'',weight:'',goal:'',ref:'',pace:'cible',activity:'assis',
   sport:{type:'',dur:60,int:'mod',n:0},wake:'07:30',bed:'23:30',lunch:'12:30',dinner:'',caffeine:true,
   coverage:'both',breakfast:'ks',system:'equi',diet:'omni',allergies:[],dislikes:[],budget:'std',starchL:'quinoa',starchD:'sweetpotato',pdFat:'avocat',batchDays:5,batchDay:0}; }
 let S=load();
@@ -923,12 +923,15 @@ function renderOB(){
     canNext=bodyOK(d);
   } else if(st==='goal'){
     const p=draftProfile(), b=K.bmi(p.weight,p.height), tooLean=b<20;
+    const rec=b>=25?'perte':'maintien', hm0=p.height/100, zone=Math.round(18.5*hm0*hm0)+' à '+Math.round(25*hm0*hm0)+' kg', tg=k=>rec===k?'Conseillé pour toi':'';
+    if(!d.goal) d.goal=rec;
     if(tooLean&&d.goal==='perte') d.goal='maintien';
+    const recWhy=rec==='perte'?'Ton poids actuel ('+p.weight+' kg) est au-dessus de la zone de poids santé pour ta taille ('+zone+') : l\'objectif conseillé est <b>Perdre du gras</b>.':(tooLean?'Ton poids actuel est dans le bas de la zone de poids santé pour ta taille ('+zone+') : l\'objectif conseillé est <b>Maintenir</b>.':'Ton poids actuel ('+p.weight+' kg) est dans la zone de poids santé pour ta taille ('+zone+') : l\'objectif conseillé est <b>Maintenir</b>.');
     const sug=K.suggestRef(Object.assign({},p,{goal:d.goal})), ref=d.goal==='maintien'?p.weight:(+d.ref||sug);
     const refB=K.bmi(ref,p.height), hm=p.height/100;
-    h='<h2>Ton objectif</h2><p class="lead">Un seul objectif à la fois. Tu pourras en changer.</p>'+
-      (tooLean?'':opt('goal','perte','Perdre du gras','Tu perds du gras en gardant le muscle. Tu choisis ton rythme juste en dessous.',d.goal))+
-      opt('goal','maintien','Maintenir','Énergie stable, poids stable. Le mode « performance ».',d.goal)+
+    h='<h2>Ton objectif</h2><p class="lead">Un seul objectif à la fois. Tu pourras en changer.</p><p class="sm" style="margin:-4px 0 14px">'+recWhy+' Le choix reste le tien.</p>'+
+      (tooLean?'':opt('goal','perte','Perdre du gras','Tu perds du gras en gardant le muscle. Tu choisis ton rythme juste en dessous.',d.goal,tg('perte')))+
+      opt('goal','maintien','Maintenir','Énergie stable, poids stable. Le mode « performance ».',d.goal,tg('maintien'))+
       opt('goal','prise','Prendre du muscle','Léger surplus (+8 %), à coupler avec de la musculation.',d.goal)+
       (tooLean?'<div class="banner"><span></span><div>Ton IMC est de '+b.toFixed(1)+' : la perte de poids n\'est pas proposée.</div></div>':'')+
       (d.goal!=='maintien'?'<div class="field"><label>Ton poids visé <span class="muted" style="font-weight:400">proposé : '+sug+' kg</span></label>'+inp('ref','number',d.ref||sug,'inputmode="decimal" step="0.5"')+
