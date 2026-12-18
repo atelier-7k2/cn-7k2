@@ -779,7 +779,7 @@ if(typeof module!=='undefined') module.exports=KS;
 (function(){
 "use strict";
 const K=KS, pm=K.pm, fm=K.fm, F=K.FOODS;
-const KEY='keystone_u_v1', VERSION='1.6';
+const KEY='keystone_u_v1', VERSION='1.6.1';
 /* ---------- réglages de mise sur le marché (vides = app ouverte à tous) ----------
    payUrl      : lien de paiement (ex. lien Stripe). Vide = aucun accès payant.
    price       : libellé du prix affiché, ex. « 9 € par mois ».
@@ -927,7 +927,7 @@ function renderOB(){
     const sug=K.suggestRef(Object.assign({},p,{goal:d.goal})), ref=d.goal==='maintien'?p.weight:(+d.ref||sug);
     const refB=K.bmi(ref,p.height), hm=p.height/100;
     h='<h2>Ton objectif</h2><p class="lead">Un seul objectif à la fois. Tu pourras en changer.</p>'+
-      (tooLean?'':opt('goal','perte','Perdre du gras','Déficit modéré, protéines hautes pour garder le muscle.',d.goal))+
+      (tooLean?'':opt('goal','perte','Perdre du gras','Tu perds du gras en gardant le muscle. Tu choisis ton rythme juste en dessous.',d.goal))+
       opt('goal','maintien','Maintenir','Énergie stable, poids stable. Le mode « performance ».',d.goal)+
       opt('goal','prise','Prendre du muscle','Léger surplus (+8 %), à coupler avec de la musculation.',d.goal)+
       (tooLean?'<div class="banner"><span></span><div>Ton IMC est de '+b.toFixed(1)+' : la perte de poids n\'est pas proposée.</div></div>':'')+
