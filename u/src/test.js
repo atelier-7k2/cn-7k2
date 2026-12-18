@@ -13,7 +13,7 @@ for(const sex of ['h','f'])for(const w of [50,65,87,120])for(const goal of ['per
  if(KS.bmi(w,p.height)<18.5||(goal==='perte'&&KS.bmi(w,p.height)<21)) continue;
  p.ref=KS.suggestRef(p);profs.push(p);
  for(let d=0;d<7;d++){const pl=KS.basePlan(p,d);
-  {const t=KS.total(pl);const ek=Math.abs(t.kcal-pl.T.kcal)/pl.T.kcal, rp=t.p/pl.T.p; if(!(ek<0.04)||!(rp>0.9&&rp<1.3)||isNaN(t.kcal)){fails++; if(fails<25)console.log('ECART',sex,w,p.height,goal,sys,diet,al.join('+'),KS.DOW[d],'kcal',Math.round(t.kcal),'/',pl.T.kcal,'P',Math.round(t.p),'/',pl.T.p,['pd','dej','din'].map(k=>pl[k]&&pl[k].items.map(i=>i.food+i.g).join(',')).join(' || '));}}
+  {const t=KS.total(pl);const ek=Math.abs(t.kcal-pl.T.kcal)/pl.T.kcal, rp=t.p/pl.T.p; if(!(ek<0.08)||!(rp>0.85&&rp<1.35)||isNaN(t.kcal)){fails++; if(fails<25)console.log('ECART',sex,w,p.height,goal,sys,diet,al.join('+'),KS.DOW[d],'kcal',Math.round(t.kcal),'/',pl.T.kcal,'P',Math.round(t.p),'/',pl.T.p,['pd','dej','din'].map(k=>pl[k]&&pl[k].items.map(i=>i.food+i.g).join(',')).join(' || '));}}
   const t=KS.total(pl);const fp=t.l*9/t.kcal; if(fp<0.2||fp>0.45){fails++;if(fails<25)console.log('FAT%',Math.round(fp*100),sex,w,goal,diet,al.join('+'));}
  }
  const b=KS.batch(p,{days:7,start:1,sessions:2}); if(!(b.cost>0)||b.boxes.length!==14-(sys==='vari'?1:0)){fails++;console.log('BATCH',b.cost,b.boxes.length);}
