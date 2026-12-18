@@ -5,7 +5,7 @@
 (function(){
 "use strict";
 const K=KS, pm=K.pm, fm=K.fm, F=K.FOODS;
-const KEY='keystone_u_v1', VERSION='1.7.3';
+const KEY='keystone_u_v1', VERSION='1.7.4';
 /* ---------- réglages de mise sur le marché (vides = app ouverte à tous) ----------
    payUrl      : lien de paiement (ex. lien Stripe). Vide = aucun accès payant.
    price       : libellé du prix affiché, ex. « 9 € par mois ».
@@ -39,6 +39,8 @@ function load(){
   let s;
   try{ s=Object.assign(DEF(),JSON.parse(localStorage.getItem(KEY)||'{}')); }catch(e){ s=DEF(); }
   s.ob=Object.assign({step:0,d:obDefaults(),stop:false},s.ob||{}); s.ob.d=Object.assign(obDefaults(),s.ob.d||{});
+  /* migration : le féculent du soir ne peut plus être celui du midi (ni le quinoa) */
+  [s.profile,s.ob.d].forEach((q,i)=>{ if(q&&q.starchD&&(K.STARCH_D.indexOf(q.starchD)<0||q.starchD===(q.starchL||'quinoa'))){ q.starchD='sweetpotato'; if(i===0) s.notice='Ton féculent du soir est passé à la patate douce : l\'app ne propose plus deux fois le même féculent dans la journée. Tu peux en choisir un autre dans Profil, Aliments.'; } });
   rollover(s); return s;
 }
 function rollover(s){
@@ -126,7 +128,6 @@ const STARCH_NOTE_L={quinoa:'Le choix de référence. Protéines complètes, fib
   brownrice:'Sans gluten, facile à trouver. Environ moitié moins de protéines et de fibres.',
   basmati:'Le plus digeste, sans gluten. Peu de fibres et de protéines : énergie moins durable. En dépannage.'};
 const STARCH_NOTE_D={sweetpotato:'Le choix de référence. Fibres, potassium, bêta-carotène, digeste le soir.',
-  quinoa:'Plus de protéines et de fibres. La même base midi et soir : plus simple à cuisiner, plus monotone.',
   potato:'Potassium, rassasiante, économique. Pas de bêta-carotène, énergie un peu moins régulière.',
   basmati:'Très digeste. Peu de fibres et de micronutriments. En dépannage.'};
 function starchNotes(list,notes,sel){
@@ -219,13 +220,14 @@ function renderOB(){
     const AL=[['egg','Œufs'],['milk','Lait'],['nuts','Fruits à coque'],['gluten','Gluten'],['fish','Poisson'],['shell','Crustacés'],['soy','Soja']];
     const pd=Object.assign({},p,{dislikes:[]});
     const list=K.PROT_ORDER.filter(id=>K.dietOK(id,pd)&&((p.coverage!=='soir'&&K.PROT[id].lunch)||(p.coverage!=='midi'&&K.PROT[id].dinner)));
+    if(K.STARCH_D.indexOf(d.starchD)<0||d.starchD===d.starchL) d.starchD=K.STARCH_D.find(s=>s!==d.starchL);
     h='<h2>Ce que tu manges</h2><p class="lead">Le moteur ne pioche que dans ce que tu acceptes, et recalcule les grammes à chaque substitution.</p>'+
       '<div class="field"><label>Régime</label>'+seg('diet',[['omni','Tout'],['noporc','Sans porc'],['pesc','Sans viande'],['vege','Végétarien']],d.diet)+(d.diet==='noporc'?'<span class="hint">Halal : choisis des viandes certifiées, le reste du plan ne change pas.</span>':'')+'</div>'+
       '<div class="field"><label>Allergies ou intolérances</label><div class="tags">'+AL.map(a=>'<button data-a="obtog|allergies|'+a[0]+'" class="'+(d.allergies.indexOf(a[0])>=0?'on':'')+'">'+a[1]+'</button>').join('')+'</div></div>'+
       '<div class="field"><label>Budget</label>'+seg('budget',[['eco','Serré'],['std','Standard']],d.budget)+'<span class="hint">Serré : pas de saumon frais ni de crevettes. Les poissons gras viennent en boîte (maquereau, sardines).</span></div>'+
       '<div class="field"><label>Protéines <span class="muted" style="font-weight:400">touche pour retirer</span></label><div class="tags">'+list.map(id=>'<button data-a="obtog|dislikes|'+id+'" class="'+(d.dislikes.indexOf(id)>=0?'off':'on')+'">'+K.PROT[id].em+' '+esc(F[id].n.split(' (')[0].replace('Filet de ','').replace('Pavé de ','').replace('Steak haché ',''))+'</button>').join('')+'</div></div>'+
       (p.coverage!=='soir'?'<div class="field"><label>Féculent du midi</label><select data-d="starchL" data-r="1">'+K.STARCH_L.filter(s=>K.starchOK(s,p)).map(s=>'<option value="'+s+'"'+(d.starchL===s?' selected':'')+'>'+F[s].n+(s==='quinoa'?' · conseillé':'')+'</option>').join('')+'</select>'+starchNotes(K.STARCH_L.filter(s=>K.starchOK(s,p)),STARCH_NOTE_L,d.starchL)+'</div>':'')+
-      (p.coverage!=='midi'?'<div class="field"><label>Féculent du soir</label><select data-d="starchD" data-r="1">'+K.STARCH_D.map(s=>'<option value="'+s+'"'+(d.starchD===s?' selected':'')+'>'+F[s].n+(s==='sweetpotato'?' · conseillé':'')+'</option>').join('')+'</select>'+starchNotes(K.STARCH_D,STARCH_NOTE_D,d.starchD)+'</div>':'');
+      (p.coverage!=='midi'?'<div class="field"><label>Féculent du soir</label><select data-d="starchD" data-r="1">'+K.STARCH_D.filter(s=>s!==d.starchL).map(s=>'<option value="'+s+'"'+(d.starchD===s?' selected':'')+'>'+F[s].n+(s==='sweetpotato'?' · conseillé':'')+'</option>').join('')+'</select>'+starchNotes(K.STARCH_D.filter(s=>s!==d.starchL),STARCH_NOTE_D,d.starchD)+(d.starchL==='basmati'?'<span class="hint">Le riz basmati est déjà ton féculent du midi : il n\'est pas proposé le soir.</span>':'')+'</div>':'');
     const w=K.warnings(p); canNext=!w.some(x=>x.indexOf('Aucune protéine')===0);
     h+=w.map(x=>'<div class="banner warn"><span></span><div>'+x+'</div></div>').join('');
   } else if(st==='batch'){
@@ -354,7 +356,7 @@ function renderNow(){
   const C=compute(), p=C.p, sc=C.sc, d=logicalDate(), ctx=C.ctx, sp=ctx.sport;
   const hello=C.now<720?'Bonjour':(C.now<1080?'Bon après-midi':'Bonsoir');
   const slp=K.sleepPlanned(ctx,p);
-  let h='<div class="card hero"><div class="row between" style="align-items:flex-start"><div class="sub">'+hello+(p.name?' '+esc(p.name):'')+', '+K.DOW_FR[d.getDay()]+' '+d.getDate()+' '+FR_MON[d.getMonth()]+'</div><button class="simbtn" data-a="sim">'+(S.sim?'Heure réelle':'Simuler')+'</button></div><div class="clock">'+fm(C.now)+'</div>'+
+  let h=(S.notice?'<div class="banner"><span></span><div>'+S.notice+' <a href="#" data-a="notice">Compris</a></div></div>':'')+'<div class="card hero"><div class="row between" style="align-items:flex-start"><div class="sub">'+hello+(p.name?' '+esc(p.name):'')+', '+K.DOW_FR[d.getDay()]+' '+d.getDate()+' '+FR_MON[d.getMonth()]+'</div><button class="simbtn" data-a="sim">'+(S.sim?'Heure réelle':'Simuler')+'</button></div><div class="clock">'+fm(C.now)+'</div>'+
     (S.sim?'<div style="margin-top:8px"><input type="time" data-b="sim" value="'+S.sim+'"></div>':'')+
     '<div class="meta"><span class="chip"><i>Énergie'+(C.boosted?' + sport':'')+'</i>'+nf(C.kcal)+' kcal</span><span class="chip"><i>Protéines</i>'+C.base.T.p+' g</span><span class="chip"><i>Coucher</i>'+fm(sc.bed)+'</span><span class="chip"><i>Sommeil</i>'+gap(slp)+'</span></div></div>';
   h+=startCard(C)+decide(C).map(vcard).join('');
@@ -725,6 +727,7 @@ document.addEventListener('click',ev=>{
   switch(a[0]){
     case 'tab': S.tab=a[1]; window.scrollTo(0,0); break;
     case 'start': S.start[a[1]]=1; break;
+    case 'notice': S.notice=null; break;
     case 'code': checkCode(($('#codeIn')||{}).value).then(ok=>{ if(ok){ S.unlocked=true; save(); render(); } else { const m=$('#codeMsg'); if(m) m.textContent='Code non reconnu. Vérifie la saisie, majuscules et tirets compris.'; } }); return;
     case 'ob': { const v=isNaN(+a[2])||a[2]===''?a[2]:+a[2]; if(a[1].indexOf('.')>0){ const k=a[1].split('.'); d[k[0]][k[1]]=v; } else d[a[1]]=v; if(a[1]==='goal') d.ref=''; break; }
     case 'obtog': { const arr=d[a[1]], i=arr.indexOf(a[2]); if(i>=0) arr.splice(i,1); else arr.push(a[2]); break; }

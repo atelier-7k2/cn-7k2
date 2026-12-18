@@ -86,7 +86,7 @@ const PROT = {
 };
 const PROT_ORDER=['chicken','turkey','salmon','mackerel','sardine','cod','beef','tuna','egg','shrimp','pork','tofu','tempeh','seitan'];
 const STARCH_L=['quinoa','bulgur','wwpasta','brownrice','basmati'];   // du plus au moins pertinent pour une énergie stable
-const STARCH_D=['sweetpotato','quinoa','potato','basmati'];
+const STARCH_D=['sweetpotato','potato','basmati'];   // jamais le féculent du midi : pas deux fois le même dans la journée
 const VEGS=['zucchini','broccoli','greenbeans'];
 const SAUCES=['aneth + citron','curry doux + citron','paprika doux + persil'];
 const SYSTEMS={
@@ -301,8 +301,8 @@ function week(p){
   if(others.length>=3){ const r=others.findIndex(id=>PROT[id].t.indexOf('red')>=0); if(r>1){ const x=others.splice(r,1)[0]; others.splice(1,0,x); } }
   if(!others.length) others=D.slice();
   const sL=[p.starchL||'quinoa'].filter(s=>starchOK(s,p)); if(!sL.length) sL.push('quinoa');
-  const sD=[p.starchD||'sweetpotato'];
-  if(p.system==='vari'){ const a=STARCH_L.find(s=>s!==sL[0]&&starchOK(s,p)); if(a) sL.push(a); const b=STARCH_D.find(s=>s!==sD[0]&&s!==sL[0]); if(b) sD.push(b); }
+  const sD=[(STARCH_D.indexOf(p.starchD)>=0&&p.starchD!==sL[0])?p.starchD:'sweetpotato'];
+  if(p.system==='vari'){ const a=STARCH_L.find(s=>s!==sL[0]&&starchOK(s,p)); if(a) sL.push(a); const b=STARCH_D.find(s=>s!==sD[0]&&sL.indexOf(s)<0); if(b) sD.push(b); }
   const vegs=VEGS.slice(0,sys.veg);
   const out=[]; let oi=0;
   for(let pos=0;pos<7;pos++){            // pos 0 = lundi … 6 = dimanche
