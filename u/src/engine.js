@@ -96,8 +96,8 @@ const SYSTEMS={
 };
 const PAF={assis:1.3,actif:1.45,physique:1.6};
 const PACE={cible:{n:'Progressif',d:'Tu manges comme la personne que tu vises. Aucune sensation de régime.'},mod:{n:'Modéré',d:'Environ −10 %. Bon compromis énergie / résultat.',k:0.10},sout:{n:'Soutenu',d:'Environ −18 %. Plus rapide, plus exigeant.',k:0.18}};
-const MET={endurance:{low:4.5,mod:7,high:9.5},raquette:{low:4.5,mod:6.5,high:8.5},collectif:{low:5,mod:7,high:9},muscu:{low:3,mod:4.5,high:6},marche:{low:3,mod:4,high:5}};
-const SPORT_FR={endurance:'Endurance (natation, course, vélo)',raquette:'Raquette (tennis, padel)',collectif:'Sport collectif',muscu:'Musculation',marche:'Marche / rando'};
+const MET={natation:{low:4.5,mod:6,high:9},endurance:{low:4.5,mod:7,high:9.5},raquette:{low:4.5,mod:6.5,high:8.5},collectif:{low:5,mod:7,high:9},muscu:{low:3,mod:4.5,high:6},marche:{low:3,mod:4,high:5}};
+const SPORT_FR={natation:'Natation',endurance:'Endurance (course, vélo, rameur)',raquette:'Raquette (tennis, padel)',collectif:'Sport collectif',muscu:'Musculation',marche:'Marche / rando'};
 const INT_FR={low:'faible',mod:'modérée',high:'forte'};
 
 /* ---------- utilitaires macros ---------- */
@@ -166,15 +166,15 @@ function tplPd(p){
     return {kind:'oeufs',fix:[{food:'pmilk',g:200,role:'fix'},fat].concat(common),
       prot:[E('egg',165,'prot',55,110,275),E(powder,30,'prot',5,15,45)], en:[E(bread,50,'starch',25,25,150),E(nut,20,'fat',5,10,45)]};
   }
-  if(!has(p,'milk')) return {kind:'skyr',fix:common.concat([{food:nut,g:40,role:'fat'}]),prot:[E('skyr',300,'prot',50,200,500)],en:[E('oats',70,'starch',10,30,160)]};
-  return {kind:'porridge',fix:[{food:'pmilk',g:250,role:'fix'},{food:nut,g:40,role:'fat'}].concat(common),prot:[E('pea',40,'prot',5,25,60)],en:[E('oats',70,'starch',10,30,160)]};
+  if(!has(p,'milk')) return {kind:'skyr',fix:common.concat([{food:'avocado',g:70,role:'fat'},{food:nut,g:30,role:'fat'}]),prot:[E('skyr',300,'prot',50,200,500)],en:[E('oats',70,'starch',10,30,160)]};
+  return {kind:'porridge',fix:[{food:'pmilk',g:250,role:'fix'},{food:'avocado',g:70,role:'fat'},{food:nut,g:30,role:'fat'}].concat(common),prot:[E('pea',40,'prot',5,25,60)],en:[E('oats',70,'starch',10,30,160)]};
 }
 function tplDej(p,slot){
   if(p.coverage==='soir'||!slot.lunchProt) return null;
   const pr=slot.lunchProt, st=slot.lunchStarch, eg=pr==='egg';
   return {fix:[{food:'greens',g:50,role:'veg'},{food:'cucumber',g:100,role:'veg'},{food:'carrot',g:100,role:'veg'},{food:'olives',g:20,role:'fix'}],
     prot:[E(pr,protRef(pr,'dej'),'prot',eg?55:10,eg?110:60,eg?330:260)],
-    en:[E('lentils',80,'legume',10,40,100),E(st,starchRef(st,'dej'),'starch',5,15,130),E('oil',has(p,'egg')?10:5,'fat',5,5,20)]};
+    en:[E('lentils',80,'legume',10,40,90),E(st,starchRef(st,'dej'),'starch',5,15,130),E('oil',has(p,'egg')?10:5,'fat',5,5,20)]};
 }
 function sauceItem(p){
   if(!has(p,'milk')) return {food:'skyr',g:100,role:'sauce'};
@@ -319,36 +319,53 @@ function warnings(p){
   if(p.coverage!=='soir' && !L.length) w.push('Aucune protéine du midi compatible avec tes choix : réactive au moins une protéine.');
   if(p.coverage!=='midi' && !D.length) w.push('Aucune protéine du soir compatible avec tes choix : réactive au moins une protéine.');
   if(!D.some(id=>PROT[id].t.indexOf('fatty')>=0)) w.push('Aucun poisson gras dans ta rotation : les oméga-3 (EPA, DHA) ne sont pas couverts par l\'alimentation. Parles-en à ton médecin ou à ton pharmacien.');
+  try{ let fb=0; for(let d=0;d<7;d++) fb+=total(basePlan(p,d)).f; fb=Math.round(fb/7); if(fb>60) w.push('Ton plan apporte environ '+fb+' g de fibres par jour : c\'est beaucoup. Monte progressivement sur deux semaines (demi-portion de lentilles au début) et bois de l\'eau. En cas d\'intestin sensible, parles-en à ton médecin.'); }catch(e){}
   if(p.diet==='vege') w.push('Végétarien : la vitamine B12 est à surveiller avec ton médecin. Le régime végétalien n\'est pas encore pris en charge.');
   return w;
 }
 
 /* ---------- boosters : jamais par défaut, toujours liés à la séance du jour ---------- */
+/* Compensation de référence (kcal ajoutées, phase de perte, 80 kg) : points validés de la matrice tennis et des séances de natation.
+   Entre deux points : interpolation ; au-delà : proportionnel à la durée. Les autres sports passent par les METs. */
+const COMP80={
+  raquette:{low:[[60,135],[90,330],[120,465]],mod:[[60,385],[90,560],[120,720]],high:[[60,505],[90,720],[120,910]]},
+  natation:{low:[[40,0],[60,95]],mod:[[50,165]],high:[[50,415],[60,475]]}
+};
+function compRef(type,int,dur){
+  const a=(COMP80[type]||{})[int]; if(!a) return null;
+  if(dur<=a[0][0]) return a[0][1]*dur/a[0][0];
+  for(let i=1;i<a.length;i++) if(dur<=a[i][0]){ const x=a[i-1], y=a[i]; return x[1]+(y[1]-x[1])*(dur-x[0])/(y[0]-x[0]); }
+  const l=a[a.length-1]; return l[1]*dur/l[0];
+}
 function booster(p,T,s,dejTime,lunchDone){
   if(!s||!s.type) return null;
-  const met=(MET[s.type]||MET.endurance)[s.int||'mod'];
-  const net=(met-1)*p.weight*(s.dur||60)/60;
+  const int=s.int||'mod', dur=s.dur||60;
+  const met=(MET[s.type]||MET.endurance)[int];
+  const net=(met-1)*p.weight*dur/60;
   const rep=p.goal==='perte'?0.7:(p.goal==='prise'?1:0.9);
-  const extra=rnd(net*rep,10);
+  const cr=compRef(s.type,int,dur), wref=(p.goal==='perte'&&T&&T.ref)?T.ref:p.weight;
+  const extra=cr!=null?rnd(cr*(wref/80)*(rep/0.7),5):rnd(net*rep,10);
   const o={net:Math.round(net),extra,pre:null,snack:false,prot:null,recov:false,add:{dej:0,din:0},note:''};
-  if(extra<150){ o.extra=0; o.note='Séance légère : rien à ajouter, repas de base.'; return o; }
+  if(extra<(cr!=null?120:150)){ o.extra=0; o.note='Séance légère : rien à ajouter, repas de base.'; return o; }
   let R=extra;
-  const hard=s.int!=='low';
-  if(hard && s.dur>=60){ o.pre=(s.dur>=90)?120:60; R-=mac('banana',o.pre).kcal; }
-  if(extra>=300){ o.snack=true; R-=80; }
-  const end=pm(s.time||'18:00')+(s.dur||60);
+  const hard=int!=='low';
+  if((hard && dur>=60)||(int==='high'&&dur>=45)||dur>=90){ o.pre=(hard&&dur>=90)?120:60; R-=mac('banana',o.pre).kcal; }
+  if(extra>=300){ o.snack=true; R-=sum(SNACK_SPORT(p)).kcal; }       // snack de sport compté en entier : le snack standard est hors total
+  const end=pm(s.time||'18:00')+dur;
   const lunchOpen=p.coverage!=='soir' && !lunchDone, dinOpen=p.coverage!=='midi';
   let first=(end<=pm(dejTime||'13:00')+30)?'dej':'din';
   if(first==='dej'&&!lunchOpen) first='din';
   if(first==='din'&&!dinOpen) first='dej';
-  if(extra>=450){ o.prot=first; R-=40; }
+  if(extra>=350){ o.prot=first; R-=40; }
   R=Math.max(0,R);
   const CAP={dej:180,din:225};                       // plafonds : ≈ +150 g cuit de quinoa, +250 g cuit de patate douce
   if(first==='dej'){ o.add.dej=Math.min(R,CAP.dej); if(dinOpen) o.add.din=Math.min(R-o.add.dej,CAP.din); }
-  else {                                             // séance après le déjeuner : 40 % avant (déjeuner), 60 % après (dîner)
-    if(lunchOpen) o.add.dej=Math.min(R*0.4,CAP.dej);
+  else if(R<200 || !lunchOpen){ o.add.din=Math.min(R,CAP.din); }   // petit ajout : tout au repas qui suit la séance
+  else {                                             // séance après le déjeuner : 47 % avant (déjeuner), 53 % après (dîner)
+    o.add.dej=Math.min(R*0.47,CAP.dej);
     o.add.din=Math.min(R-o.add.dej,CAP.din);
   }
+  if(o.add.dej<40){ o.add.dej=0; } if(o.add.din<40){ o.add.din=0; }
   if(R-o.add.dej-o.add.din>=70) o.recov=true;        // le reste : collation de récupération après la séance
   o.first=first;
   return o;
@@ -493,7 +510,7 @@ function batch(p,opt){
         cook[st].raw+=g*ns; cook[st].bn=(cook[st].bn||0)+ns;
       });
       if(b.pre) push('banana',b.pre*ns);
-      if(b.snack){ push('apple',75*ns); push(has(p,'nuts')?'pumpkin':'almonds',6*ns); }
+      if(b.snack){ push('apple',150*ns); push(has(p,'nuts')?'pumpkin':'almonds',12*ns); }
       if(b.recov) push(has(p,'milk')?'soyyog':'skyr',150*ns);
     }
   }

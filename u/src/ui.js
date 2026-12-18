@@ -5,7 +5,7 @@
 (function(){
 "use strict";
 const K=KS, pm=K.pm, fm=K.fm, F=K.FOODS;
-const KEY='keystone_u_v1', VERSION='1.4';
+const KEY='keystone_u_v1', VERSION='1.5';
 /* ---------- réglages de mise sur le marché (vides = app ouverte à tous) ----------
    payUrl      : lien de paiement (ex. lien Stripe). Vide = aucun accès payant.
    price       : libellé du prix affiché, ex. « 9 € par mois ».
@@ -511,6 +511,7 @@ function startCard(C){
   if(done===steps.length) return '';
   return '<div class="card tight"><div class="row between" style="align-items:baseline"><h2 style="margin:0">Ta première semaine</h2><span class="sm muted">'+done+' / '+steps.length+'</span></div><div class="bar" style="margin:12px 0 4px"><i style="width:'+(done/steps.length*100)+'%"></i></div>'+
     steps.map(s=>'<label class="check'+(st[s[0]]?' on':'')+'"><input type="checkbox" data-a="start|'+s[0]+'" '+(st[s[0]]?'checked':'')+(s[0]==='meal'?' disabled':'')+'><span><b style="font-weight:600">'+s[1]+'</b><br><small>'+s[2]+'</small></span>'+(s[3]&&!st[s[0]]?'<a href="#" class="sm" style="margin-left:auto;white-space:nowrap" data-a="tab|'+s[3]+'">Ouvrir</a>':'')+'</label>').join('')+
+    (function(){ const fb=Math.round(K.total(C.base).f); return fb>=35?'<p class="sm" style="margin:10px 0 6px"><b>Fibres.</b> Ce plan en apporte environ '+fb+' g par jour, souvent le double de l\'habitude. Si ton ventre proteste, prends une demi-portion de lentilles la première semaine, puis la portion entière. Bois de l\'eau.</p>':''; })()+
     '<p class="sm muted" style="margin-bottom:0">Coche au fur et à mesure. <a href="#" data-a="start|hide">Masquer ce guide</a></p></div>';
 }
 const COOK={
