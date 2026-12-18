@@ -152,7 +152,8 @@ function shares(p){
 const GA_LUNCH={chicken:120}, GA_DIN={salmon:160,cod:200,beef:200,turkey:170};
 function protRef(id,meal){
   const ga=meal==='dej'?GA_LUNCH:GA_DIN; if(ga[id]) return ga[id];
-  const need=meal==='dej'?30:38, st=id==='egg'?55:10;
+  if(id==='egg') return meal==='dej'?165:220;      // 3 œufs le midi, 4 le soir : même énergie que la protéine de référence, huile comprise
+  const need=meal==='dej'?30:38, st=10;
   return Math.max(st,rnd(need/FOODS[id].m.p*100,st));
 }
 function starchRef(id,meal){ const f=FOODS[id], k=meal==='dej'?143:225; return rnd(k/f.m.kcal*100,f.b==='cru'?12:5); }
@@ -401,16 +402,17 @@ function basePlan(p,dow,ov){
   if(_cache[key]) return _cache[key];
   const T=targets(p), W=week(p), slot=ov?Object.assign({},W[dow],ov):W[dow];
   let F=factors(p), pd, dej, din;
-  const mk=()=>{ pd=breakfast(p,T,F); dej=lunch(p,T,slot,F); din=dinner(p,T,slot,F); };
+  pd=breakfast(p,T,F); dej=lunch(p,T,slot,F);          // petit-déjeuner et boîte du midi : identiques toute la semaine
+  const mk=()=>{ din=dinner(p,T,slot,F); };
   mk();
-  /* un jour qui s'écarte de plus de 5 % de la cible (protéine très maigre ou très riche) est ramené à 5 % par l'énergie */
+  /* filet de sécurité : un jour à plus de 7 % de la cible (protéine très maigre ou très riche) est ramené à 6 % par le féculent et l'huile du dîner seulement */
   for(let it=0;it<3;it++){
     const ks=[pd,dej,din].filter(m=>m&&m.type==='ks'); if(!ks.length) break;
     const got=ks.reduce((s,m)=>s+m.mac.kcal,0), sh=shares(p);
     const want=calib().k*T.kcal*((pd&&pd.type==='ks'?sh.pd[0]:0)+(dej.type==='ks'?sh.dej[0]:0)+(din.type==='ks'?sh.din[0]:0));
-    const dev=(got-want)/want; if(Math.abs(dev)<=0.05) break;
-    const en=ks.reduce((s,m)=>s+sum(m.items.filter(i=>i.role==='starch'||i.role==='legume'||(i.role==='fat'&&i.food==='oil'))).kcal,0); if(en<1) break;
-    const goal=want*(1+(dev>0?0.04:-0.04));
+    const dev=(got-want)/want; if(Math.abs(dev)<=0.07||din.type!=='ks') break;
+    const en=sum(din.items.filter(i=>i.role==='starch'||(i.role==='fat'&&i.food==='oil'))).kcal; if(en<1) break;
+    const goal=want*(1+(dev>0?0.06:-0.06));
     F={ep:F.ep,f:clamp(F.f*(1+(goal-got)/en),0.4,2.8)}; mk();
   }
   const o={T,slot,pd,dej,din};
