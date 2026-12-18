@@ -95,7 +95,7 @@ const SYSTEMS={
   vari:{n:'Variété',em:'',tag:'Anti-monotonie',d:'3 protéines le midi, bases et légumes qui alternent, 1 repas libre cadré le samedi soir.',lunch:3,din:5,veg:3}
 };
 const PAF={assis:1.3,actif:1.45,physique:1.6};
-const PACE={cible:{n:'Progressif',d:'Tu manges comme la personne que tu vises. Aucune sensation de régime.'},mod:{n:'Modéré',d:'Environ −10 %. Bon compromis énergie / résultat.',k:0.10},sout:{n:'Soutenu',d:'Environ −18 %. Plus rapide, plus exigeant.',k:0.18}};
+const PACE={cible:{n:'Progressif',d:'Tu manges comme la personne que tu vises. Portions pleines, énergie stable, aucune sensation de régime.'},mod:{n:'Modéré',d:'Environ −10 % sous ta dépense actuelle. Résultat plus rapide, féculents réduits d\'environ un cinquième.',k:0.10},sout:{n:'Soutenu',d:'Environ −18 %. Plus rapide, plus exigeant.',k:0.18}};
 const MET={natation:{low:4.5,mod:6,high:9},endurance:{low:4.5,mod:7,high:9.5},raquette:{low:4.5,mod:6.5,high:8.5},collectif:{low:5,mod:7,high:9},muscu:{low:3,mod:4.5,high:6},marche:{low:3,mod:4,high:5}};
 const SPORT_FR={natation:'Natation',endurance:'Endurance (course, vélo, rameur)',raquette:'Raquette (tennis, padel)',collectif:'Sport collectif',muscu:'Musculation',marche:'Marche / rando'};
 const INT_FR={low:'faible',mod:'modérée',high:'forte'};

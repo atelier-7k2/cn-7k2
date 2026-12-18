@@ -5,7 +5,7 @@
 (function(){
 "use strict";
 const K=KS, pm=K.pm, fm=K.fm, F=K.FOODS;
-const KEY='keystone_u_v1', VERSION='1.5';
+const KEY='keystone_u_v1', VERSION='1.5.1';
 /* ---------- réglages de mise sur le marché (vides = app ouverte à tous) ----------
    payUrl      : lien de paiement (ex. lien Stripe). Vide = aucun accès payant.
    price       : libellé du prix affiché, ex. « 9 € par mois ».
@@ -31,7 +31,7 @@ function gap(m){ m=Math.max(0,Math.round(m)); const h=Math.floor(m/60), mn=m%60;
 /* ---------- état ---------- */
 const newDay=p=>({date:today(),ctx:{wake:p?p.wake:'07:30',bed:p?p.bed:'23:30',faim:'n',sport:null,soiree:false,off:null},T:{},E:{},swap:{}});
 const DEF=()=>({v:1,first:null,unlocked:false,start:{},gear:{},profile:null,ob:{step:0,d:obDefaults(),stop:false},day:newDay(null),batch:{days:5,start:1,sessions:0,checked:{}},log:{},sim:null,tab:'now',interest:{},mealDay:null});
-function obDefaults(){ return {name:'',sex:'h',age:'',height:'',weight:'',goal:'perte',ref:'',pace:'mod',activity:'assis',
+function obDefaults(){ return {name:'',sex:'h',age:'',height:'',weight:'',goal:'perte',ref:'',pace:'cible',activity:'assis',
   sport:{type:'',dur:60,int:'mod',n:0},wake:'07:30',bed:'23:30',lunch:'12:30',dinner:'',caffeine:true,
   coverage:'both',breakfast:'ks',system:'equi',diet:'omni',allergies:[],dislikes:[],budget:'std',starchL:'quinoa',starchD:'sweetpotato',pdFat:'avocat',batchDays:5,batchDay:0}; }
 let S=load();
@@ -159,7 +159,7 @@ function renderOB(){
       (tooLean?'<div class="banner"><span></span><div>Ton IMC est de '+b.toFixed(1)+' : la perte de poids n\'est pas proposée.</div></div>':'')+
       (d.goal!=='maintien'?'<div class="field"><label>Poids de référence <span class="muted" style="font-weight:400">proposé : '+sug+' kg</span></label>'+inp('ref','number',d.ref||sug,'inputmode="decimal" step="0.5"')+
         '<span class="hint">Tes protéines sont calculées sur ce poids, pas sur ton poids actuel. C\'est le poids que tu vises comme prochaine étape, pas forcément ton poids final.</span></div>':'')+
-      (d.goal==='perte'?'<div class="field"><label>Rythme</label>'+['cible','mod','sout'].map(k=>opt('pace',k,K.PACE[k].n,K.PACE[k].d,d.pace,k==='mod'?'Conseillé':'')).join('')+'</div>':'');
+      (d.goal==='perte'?'<div class="field"><label>Rythme</label>'+['cible','mod','sout'].map(k=>opt('pace',k,K.PACE[k].n,K.PACE[k].d,d.pace,k==='cible'?'Conseillé':'')).join('')+'</div>':'');
     if(d.goal!=='maintien'){
       if(refB<18.5){ canNext=false; h+='<div class="banner stop"><span></span><div>Ce poids de référence correspond à un IMC de '+refB.toFixed(1)+', sous le seuil de 18,5. Choisis un poids plus élevé.</div></div>'; }
       else if(d.goal==='perte'&&ref>=p.weight){ canNext=false; h+='<div class="banner warn"><span></span><div>Pour perdre du gras, le poids de référence doit être inférieur à ton poids actuel ('+p.weight+' kg).</div></div>'; }
