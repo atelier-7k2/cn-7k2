@@ -298,8 +298,8 @@ const PROT = {
   seitan:{em:'',t:['veg','gluten'],lunch:1,dinner:1,cook:'tranches · poêle 2–3 min par face',keep:'frigo'}
 };
 const PROT_ORDER=['chicken','turkey','salmon','mackerel','sardine','cod','beef','tuna','egg','shrimp','pork','tofu','tempeh','seitan'];
-const STARCH_L=['quinoa','brownrice','bulgur','wwpasta','basmati'];
-const STARCH_D=['sweetpotato','potato','basmati','quinoa'];
+const STARCH_L=['quinoa','bulgur','wwpasta','brownrice','basmati'];   // du plus au moins pertinent pour une énergie stable
+const STARCH_D=['sweetpotato','quinoa','potato','basmati'];
 const VEGS=['zucchini','broccoli','greenbeans'];
 const SAUCES=['aneth + citron','curry doux + citron','paprika doux + persil'];
 const SYSTEMS={
@@ -514,7 +514,7 @@ function week(p){
   if(!others.length) others=D.slice();
   const sL=[p.starchL||'quinoa'].filter(s=>starchOK(s,p)); if(!sL.length) sL.push('quinoa');
   const sD=[p.starchD||'sweetpotato'];
-  if(p.system==='vari'){ const a=STARCH_L.find(s=>s!==sL[0]&&starchOK(s,p)); if(a) sL.push(a); const b=STARCH_D.find(s=>s!==sD[0]); if(b) sD.push(b); }
+  if(p.system==='vari'){ const a=STARCH_L.find(s=>s!==sL[0]&&starchOK(s,p)); if(a) sL.push(a); const b=STARCH_D.find(s=>s!==sD[0]&&s!==sL[0]); if(b) sD.push(b); }
   const vegs=VEGS.slice(0,sys.veg);
   const out=[]; let oi=0;
   for(let pos=0;pos<7;pos++){            // pos 0 = lundi … 6 = dimanche
@@ -783,7 +783,7 @@ if(typeof module!=='undefined') module.exports=KS;
 (function(){
 "use strict";
 const K=KS, pm=K.pm, fm=K.fm, F=K.FOODS;
-const KEY='keystone_u_v1', VERSION='1.7.1';
+const KEY='keystone_u_v1', VERSION='1.7.2';
 /* ---------- réglages de mise sur le marché (vides = app ouverte à tous) ----------
    payUrl      : lien de paiement (ex. lien Stripe). Vide = aucun accès payant.
    price       : libellé du prix affiché, ex. « 9 € par mois ».
@@ -898,6 +898,19 @@ function seg(key,opts,val,act){ return '<div class="seg">'+opts.map(o=>'<button 
 function opt(key,v,title,desc,val,tag){ return '<button class="opt'+(val===v?' on':'')+'" data-a="ob|'+key+'|'+v+'">'+(tag?'<span class="tag">'+tag+'</span>':'')+'<b>'+title+'</b><span>'+desc+'</span></button>'; }
 function inp(key,type,val,extra){ return '<input type="'+type+'" data-d="'+key+'" value="'+esc(val)+'" '+(extra||'')+'>'; }
 
+const STARCH_NOTE_L={quinoa:'Le choix de référence. Protéines complètes, fibres, magnésium, sans gluten, énergie régulière.',
+  bulgur:'Plus de fibres que le quinoa, énergie régulière. Moins de magnésium. Contient du gluten.',
+  wwpasta:'Autant de protéines, énergie régulière si elles restent al dente. Contient du gluten.',
+  brownrice:'Sans gluten, facile à trouver. Environ moitié moins de protéines et de fibres.',
+  basmati:'Le plus digeste, sans gluten. Peu de fibres et de protéines : énergie moins durable. En dépannage.'};
+const STARCH_NOTE_D={sweetpotato:'Le choix de référence. Fibres, potassium, bêta-carotène, digeste le soir.',
+  quinoa:'Plus de protéines et de fibres. La même base midi et soir : plus simple à cuisiner, plus monotone.',
+  potato:'Potassium, rassasiante, économique. Pas de bêta-carotène, énergie un peu moins régulière.',
+  basmati:'Très digeste. Peu de fibres et de micronutriments. En dépannage.'};
+function starchNotes(list,notes,sel){
+  return '<div class="sm" style="margin-top:10px">'+list.map((s,i)=>'<p style="margin:0 0 6px'+(s===sel?'':';color:var(--muted)')+'"><b>'+(i+1)+'. '+K.FOODS[s].n+(i===0?' · conseillé':'')+'</b> · '+notes[s]+'</p>').join('')+
+    '<p class="muted" style="margin:8px 0 0">Classés du plus au moins adapté à une énergie stable. Les quantités sont recalculées pour apporter la même énergie.</p></div>';
+}
 function renderOB(){
   const st=OB_STEPS[S.ob.step], d=S.ob.d, edit=!!S.profile;
   let h='', next='Continuer', canNext=true, showNav=true;
@@ -989,8 +1002,8 @@ function renderOB(){
       '<div class="field"><label>Allergies ou intolérances</label><div class="tags">'+AL.map(a=>'<button data-a="obtog|allergies|'+a[0]+'" class="'+(d.allergies.indexOf(a[0])>=0?'on':'')+'">'+a[1]+'</button>').join('')+'</div></div>'+
       '<div class="field"><label>Budget</label>'+seg('budget',[['eco','Serré'],['std','Standard']],d.budget)+'<span class="hint">Serré : pas de saumon frais ni de crevettes. Les poissons gras viennent en boîte (maquereau, sardines).</span></div>'+
       '<div class="field"><label>Protéines <span class="muted" style="font-weight:400">touche pour retirer</span></label><div class="tags">'+list.map(id=>'<button data-a="obtog|dislikes|'+id+'" class="'+(d.dislikes.indexOf(id)>=0?'off':'on')+'">'+K.PROT[id].em+' '+esc(F[id].n.split(' (')[0].replace('Filet de ','').replace('Pavé de ','').replace('Steak haché ',''))+'</button>').join('')+'</div></div>'+
-      (p.coverage!=='soir'?'<div class="field"><label>Féculent du midi</label><select data-d="starchL">'+K.STARCH_L.filter(s=>K.starchOK(s,p)).map(s=>'<option value="'+s+'"'+(d.starchL===s?' selected':'')+'>'+F[s].n+'</option>').join('')+'</select></div>':'')+
-      (p.coverage!=='midi'?'<div class="field"><label>Féculent du soir</label><select data-d="starchD">'+K.STARCH_D.map(s=>'<option value="'+s+'"'+(d.starchD===s?' selected':'')+'>'+F[s].n+'</option>').join('')+'</select></div>':'');
+      (p.coverage!=='soir'?'<div class="field"><label>Féculent du midi</label><select data-d="starchL" data-r="1">'+K.STARCH_L.filter(s=>K.starchOK(s,p)).map(s=>'<option value="'+s+'"'+(d.starchL===s?' selected':'')+'>'+F[s].n+(s==='quinoa'?' · conseillé':'')+'</option>').join('')+'</select>'+starchNotes(K.STARCH_L.filter(s=>K.starchOK(s,p)),STARCH_NOTE_L,d.starchL)+'</div>':'')+
+      (p.coverage!=='midi'?'<div class="field"><label>Féculent du soir</label><select data-d="starchD" data-r="1">'+K.STARCH_D.map(s=>'<option value="'+s+'"'+(d.starchD===s?' selected':'')+'>'+F[s].n+(s==='sweetpotato'?' · conseillé':'')+'</option>').join('')+'</select>'+starchNotes(K.STARCH_D,STARCH_NOTE_D,d.starchD)+'</div>':'');
     const w=K.warnings(p); canNext=!w.some(x=>x.indexOf('Aucune protéine')===0);
     h+=w.map(x=>'<div class="banner warn"><span></span><div>'+x+'</div></div>').join('');
   } else if(st==='batch'){

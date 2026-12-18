@@ -85,8 +85,8 @@ const PROT = {
   seitan:{em:'',t:['veg','gluten'],lunch:1,dinner:1,cook:'tranches · poêle 2–3 min par face',keep:'frigo'}
 };
 const PROT_ORDER=['chicken','turkey','salmon','mackerel','sardine','cod','beef','tuna','egg','shrimp','pork','tofu','tempeh','seitan'];
-const STARCH_L=['quinoa','brownrice','bulgur','wwpasta','basmati'];
-const STARCH_D=['sweetpotato','potato','basmati','quinoa'];
+const STARCH_L=['quinoa','bulgur','wwpasta','brownrice','basmati'];   // du plus au moins pertinent pour une énergie stable
+const STARCH_D=['sweetpotato','quinoa','potato','basmati'];
 const VEGS=['zucchini','broccoli','greenbeans'];
 const SAUCES=['aneth + citron','curry doux + citron','paprika doux + persil'];
 const SYSTEMS={
@@ -301,7 +301,7 @@ function week(p){
   if(!others.length) others=D.slice();
   const sL=[p.starchL||'quinoa'].filter(s=>starchOK(s,p)); if(!sL.length) sL.push('quinoa');
   const sD=[p.starchD||'sweetpotato'];
-  if(p.system==='vari'){ const a=STARCH_L.find(s=>s!==sL[0]&&starchOK(s,p)); if(a) sL.push(a); const b=STARCH_D.find(s=>s!==sD[0]); if(b) sD.push(b); }
+  if(p.system==='vari'){ const a=STARCH_L.find(s=>s!==sL[0]&&starchOK(s,p)); if(a) sL.push(a); const b=STARCH_D.find(s=>s!==sD[0]&&s!==sL[0]); if(b) sD.push(b); }
   const vegs=VEGS.slice(0,sys.veg);
   const out=[]; let oi=0;
   for(let pos=0;pos<7;pos++){            // pos 0 = lundi … 6 = dimanche
