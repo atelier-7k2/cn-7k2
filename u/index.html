@@ -857,7 +857,7 @@ if(typeof module!=='undefined') module.exports=KS;
 (function(){
 "use strict";
 const K=KS, pm=K.pm, fm=K.fm, F=K.FOODS;
-const KEY='keystone_u_v1', VERSION='1.11';
+const KEY='keystone_u_v1', VERSION='1.12';
 /* ---------- réglages de mise sur le marché (vides = app ouverte à tous) ----------
    payUrl      : lien de paiement (ex. lien Stripe). Vide = aucun accès payant.
    price       : libellé du prix affiché, ex. « 9 € par mois ».
@@ -972,7 +972,7 @@ function compute(){
 /* ============================================================
    ACCUEIL (questionnaire)
 ============================================================ */
-const OB_STEPS=['intro','safety','body','goal','activity','rhythm','formula','system','food','batch','result'];
+const OB_STEPS=['intro','adult','safety','body','goal','activity','rhythm','formula','system','food','batch','result'];
 function draftProfile(){
   const d=S.ob.d, p=JSON.parse(JSON.stringify(d));
   p.age=+d.age; p.height=+d.height; p.weight=+d.weight; p.name=(d.name||'').trim().slice(0,24);
@@ -990,6 +990,7 @@ function goalOK(d){
   if(d.goal==='prise'&&ref<=p.weight) return false;
   return true;
 }
+function bodyHint(d){ return bodyOK(d)?'':(d.age!==''&&+d.age>0&&+d.age<18?'Keystone est réservé aux adultes : 18 ans minimum.':'Âge 18–85 ans, taille 140–215 cm, poids 40–220 kg.'); }
 function bodyOK(d){ return +d.age>=18&&+d.age<=85&&+d.height>=140&&+d.height<=215&&+d.weight>=40&&+d.weight<=220; }
 function seg(key,opts,val,act){ return '<div class="seg">'+opts.map(o=>'<button data-a="'+(act||'ob')+'|'+key+'|'+o[0]+'" class="'+(String(val)===String(o[0])?'on':'')+'">'+o[1]+'</button>').join('')+'</div>'; }
 function opt(key,v,title,desc,val,tag){ return '<button class="opt'+(val===v?' on':'')+'" data-a="ob|'+key+'|'+v+'">'+(tag?'<span class="tag">'+tag+'</span>':'')+'<b>'+title+'</b><span>'+desc+'</span></button>'; }
@@ -1022,7 +1023,12 @@ function starchNotes(list,notes,sel){
 function renderOB(){
   const st=OB_STEPS[S.ob.step], d=S.ob.d, edit=!!S.profile;
   let h='', next='Continuer', canNext=true, showNav=true;
-  if(S.ob.stop){
+  if(S.ob.stop==='minor'){
+    h='<h2>Keystone est réservé aux adultes</h2><p class="lead">Les portions sont calculées avec des repères d\'adulte. Un corps en croissance a d\'autres besoins : lui appliquer un plan pensé pour un adulte, peser ses repas ou viser un poids peut faire plus de mal que de bien.</p>'+
+      '<div class="banner stop"><span></span><div><b>Avant 18 ans, pas de plan calculé par une application.</b><br>Si l\'alimentation ou le poids te préoccupent, parles-en à tes parents et à ton médecin ou à un diététicien : ce sont eux qui peuvent t\'accompagner.</div></div>'+
+      '<button class="btn block" data-a="obstop|0">Revenir en arrière</button>';
+    showNav=false;
+  } else if(S.ob.stop){
     h='<h2>Keystone n\'est pas fait pour cette situation</h2><p class="lead">Ce n\'est pas un refus de principe : dans ces situations, un plan alimentaire doit être construit et suivi par un professionnel de santé. Une application qui calcule des portions à partir de ton poids ne peut pas le remplacer.</p>'+
       '<div class="banner stop"><span></span><div><b>Parles-en à ton médecin ou à un diététicien.</b><br>Tu peux lui montrer le principe de Keystone : repas préparés à l\'avance, portions fixes, horaires réguliers. Il l\'adaptera à ta situation.</div></div>'+
       '<button class="btn block" data-a="obstop|0">Revenir en arrière</button>';
@@ -1034,9 +1040,13 @@ function renderOB(){
       '<div><i>III</i><p style="margin:0"><b>Énergie stable, nuits protégées</b><span>Glycémie lissée, repas espacés, dîner et caféine calés sur ton coucher. Moins de coups de barre, un sommeil qui récupère.</span></p></div></div>'+
       '<p class="sm muted center">Trois minutes. Tes données restent sur cet appareil.</p>';
     next='Construire mon système';
+  } else if(st==='adult'){
+    h='<h2>Ton âge</h2><p class="lead">Keystone est réservé aux adultes : les portions, les protéines et les repères de sommeil sont calculés pour un corps qui a fini sa croissance.</p>'+
+      '<button class="btn pri block" data-a="obnext" style="margin-top:6px">J\'ai 18 ans ou plus</button><button class="btn block" data-a="obstop|2" style="margin-top:10px">J\'ai moins de 18 ans</button>';
+    showNav=false;
   } else if(st==='safety'){
     h='<h2>Avant de commencer</h2><p class="lead">Keystone calcule des portions pour des adultes en bonne santé. Est-ce qu\'une de ces situations te concerne ?</p><div class="card tight" style="box-shadow:none">'+
-      ['Tu as moins de 18 ans','Grossesse ou allaitement','Diabète traité (insuline ou médicaments)','Maladie des reins ou du foie','Trouble du comportement alimentaire, actuel ou passé','Autre maladie chronique avec un traitement qui dépend de l\'alimentation'].map(x=>'<div class="it" style="border:none;padding:6px 0"><span>• '+x+'</span></div>').join('')+'</div>'+
+      ['Grossesse ou allaitement','Diabète traité (insuline ou médicaments)','Maladie des reins ou du foie','Trouble du comportement alimentaire, actuel ou passé','Autre maladie chronique avec un traitement qui dépend de l\'alimentation'].map(x=>'<div class="it" style="border:none;padding:6px 0"><span>• '+x+'</span></div>').join('')+'</div>'+
       '<button class="btn pri block" data-a="obnext" style="margin-top:6px">Aucune de ces situations</button><button class="btn block" data-a="obstop|1" style="margin-top:10px">Au moins une me concerne</button>';
     showNav=false;
   } else if(st==='body'){
@@ -1044,7 +1054,7 @@ function renderOB(){
       '<div class="field"><label>Prénom <span class="muted" style="font-weight:400">facultatif</span></label>'+inp('name','text',d.name,'maxlength="24" autocomplete="given-name"')+'</div>'+
       '<div class="field"><label>Sexe</label>'+seg('sex',[['h','Homme'],['f','Femme']],d.sex)+'</div>'+
       '<div class="grid3 plain"><div class="field"><label>Âge</label>'+inp('age','number',d.age,'inputmode="numeric" placeholder="ans"')+'</div><div class="field"><label>Taille</label>'+inp('height','number',d.height,'inputmode="numeric" placeholder="cm"')+'</div><div class="field"><label>Poids actuel</label>'+inp('weight','number',d.weight,'inputmode="decimal" step="0.1" placeholder="kg"')+'</div></div>'+
-      '<span class="hint">Poids actuel : ton poids réel, mesuré le matin. Pas celui que tu vises, on te le demande juste après.</span><span class="hint sm muted" id="bodyHint">'+(bodyOK(d)?'':'Âge 18–85 ans, taille 140–215 cm, poids 40–220 kg.')+'</span>';
+      '<span class="hint">Poids actuel : ton poids réel, mesuré le matin. Pas celui que tu vises, on te le demande juste après.</span><span class="hint sm muted" id="bodyHint">'+bodyHint(d)+'</span>';
     canNext=bodyOK(d);
   } else if(st==='goal'){
     const p=draftProfile(), b=K.bmi(p.weight,p.height), tooLean=b<20;
@@ -1135,7 +1145,7 @@ function renderOB(){
   $('#app').innerHTML='<div class="ob"><div class="prog">'+OB_STEPS.map((x,i)=>'<i class="'+(i<=S.ob.step?'on':'')+'"></i>').join('')+'</div>'+h+
     (showNav?'<div class="obnav">'+(S.ob.step>0||edit?'<button class="btn" data-a="obprev">'+(S.ob.step===0?'Annuler':'Retour')+'</button>':'')+'<button class="btn pri" id="obNext" data-a="obnext" '+(canNext?'':'disabled')+'>'+next+'</button></div>':
       (S.ob.step>0&&!S.ob.stop?'<div class="obnav"><button class="btn ghost" data-a="obprev">Retour</button></div>':''))+
-    '<p class="foot">Keystone ne remplace pas un avis médical.</p></div>';
+    '<p class="foot">Keystone est réservé aux adultes (18 ans et plus) et ne remplace pas un avis médical.</p></div>';
   $('#tabbar').style.display='none'; $('#top').style.display='none';
 }
 function mealLine(m,label){
@@ -1315,7 +1325,7 @@ function renderNow(){
     '<div class="toggle"><div><b style="font-size:14px">Soirée ou repas social ce soir</b><div class="muted sm">Sortie, restaurant, apéro.</div></div><label class="switch"><input type="checkbox" data-b="day.ctx.soiree" '+(ctx.soiree?'checked':'')+'><i></i></label></div>'+
     '<div class="field"><label>J\'ai mangé hors plan</label>'+seg('offmeal',[['','Non'],['dej','Ce midi'],['din','Ce soir']],ctx.off?ctx.off.meal:'','off')+
     (ctx.off?'<div style="margin-top:8px">'+seg('offsize',Object.keys(K.OFF_SIZE).map(k=>[k,K.OFF_SIZE[k].n]),ctx.off.size,'off')+'</div><span class="hint">Léger : salade, soupe, sandwich simple. Normal : plat du jour. Copieux : plat + dessert, burger-frites, plat en sauce avec riz. Très copieux : menu complet, pizza entière + dessert, alcool.</span>':'')+'</div></details>';
-  h+='<p class="foot">Keystone ne remplace pas un avis médical.</p>';
+  h+='<p class="foot">Keystone est réservé aux adultes (18 ans et plus) et ne remplace pas un avis médical.</p>';
   $('#app').innerHTML=h;
 }
 
@@ -1733,8 +1743,8 @@ document.addEventListener('click',ev=>{
     case 'ob': { const v=isNaN(+a[2])||a[2]===''?a[2]:+a[2]; if(a[1].indexOf('.')>0){ const k=a[1].split('.'); d[k[0]][k[1]]=v; } else d[a[1]]=v; if(a[1]==='goal') d.ref=''; break; }
     case 'obtog': { const arr=d[a[1]], i=arr.indexOf(a[2]); if(i>=0) arr.splice(i,1); else arr.push(a[2]); break; }
     case 'obnext': if(el.disabled) return; if((OB_STEPS[S.ob.step]==='body'&&!bodyOK(d))||(OB_STEPS[S.ob.step]==='goal'&&!goalOK(d))) break; if(S.ob.step>=OB_STEPS.length-1) finishOB(); else S.ob.step++; window.scrollTo(0,0); break;
-    case 'obprev': if(S.ob.step===0||(S.ob.editing&&S.ob.step<=2)){ if(S.profile){ S.ob.editing=false; S.ob.step=0; } } else S.ob.step--; window.scrollTo(0,0); break;
-    case 'obstop': S.ob.stop=a[1]==='1'; break;
+    case 'obprev': if(S.ob.step===0||(S.ob.editing&&S.ob.step<=OB_STEPS.indexOf('body'))){ if(S.profile){ S.ob.editing=false; S.ob.step=0; } } else S.ob.step--; window.scrollTo(0,0); break;
+    case 'obstop': S.ob.stop=a[1]==='2'?'minor':a[1]==='1'; break;
     case 'edit': S.ob.d=Object.assign(obDefaults(),JSON.parse(JSON.stringify(S.profile)),{batchDays:S.batch.days,batchDay:(S.batch.start+6)%7}); if(!S.ob.d.sport) S.ob.d.sport={type:'',dur:60,int:'mod',n:0}; S.ob.editing=true; S.ob.stop=false; S.ob.step=OB_STEPS.indexOf(a[1]); window.scrollTo(0,0); break;
     case 'coach': coachSend(); return;
     case 'tap': tap(a[1]); break;
@@ -1779,7 +1789,7 @@ document.addEventListener('change',ev=>{
 document.addEventListener('input',ev=>{
   const el=ev.target; if(el.id==='coachIn'){ _coachDraft=el.value; return; } if(!el.dataset.d||el.dataset.r||el.type==='checkbox'||el.tagName==='SELECT') return;
   S.ob.d[el.dataset.d]=el.value; save();
-  if(OB_STEPS[S.ob.step]==='body'){ const ok=bodyOK(S.ob.d), b=$('#obNext'); if(b) b.disabled=!ok; const hnt=$('#bodyHint'); if(hnt) hnt.textContent=ok?'':'Âge 18–85 ans, taille 140–215 cm, poids 40–220 kg.'; }
+  if(OB_STEPS[S.ob.step]==='body'){ const ok=bodyOK(S.ob.d), b=$('#obNext'); if(b) b.disabled=!ok; const hnt=$('#bodyHint'); if(hnt) hnt.textContent=bodyHint(S.ob.d); }
 });
 document.addEventListener('toggle',ev=>{ const el=ev.target; if(el.dataset&&el.dataset.keep){ S[el.dataset.keep]=el.open; save(); } },true);
 setInterval(()=>{ if(S.profile&&!S.ob.editing&&S.tab==='now'&&!document.querySelector('input:focus,select:focus,textarea:focus')&&!_coachBusy) render(); },30000);
