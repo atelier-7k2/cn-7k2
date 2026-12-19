@@ -114,7 +114,7 @@ const SYSTEMS={
   vari:{n:'Variété',em:'',tag:'Anti-monotonie',d:'3 protéines le midi, bases et légumes qui alternent, 1 repas libre cadré le samedi soir.',lunch:3,din:5,veg:3}
 };
 const PAF={assis:1.3,actif:1.45,physique:1.6};
-const PACE={cible:{n:'Progressif',d:'Tu manges comme la personne que tu vises. Portions pleines, énergie stable, aucune sensation de régime.'},mod:{n:'Modéré',d:'Environ −10 % sous ta dépense actuelle. Résultat plus rapide, féculents réduits d\'environ un cinquième.',k:0.10},sout:{n:'Soutenu',d:'Environ −18 %. Plus rapide, plus exigeant.',k:0.18}};
+const PACE={cible:{n:'Progressif',d:'Tu manges comme la personne que tu vises. Portions pleines, énergie stable, aucune sensation de régime.'},mod:{n:'Modéré',d:'Un déficit modéré sous ta dépense actuelle. Résultat plus rapide, féculents un peu réduits.',k:0.10},sout:{n:'Soutenu',d:'Un déficit marqué. Plus rapide, plus exigeant.',k:0.18}};
 const MET={natation:{low:4.5,mod:6,high:9},endurance:{low:4.5,mod:7,high:9.5},raquette:{low:4.5,mod:6.5,high:8.5},collectif:{low:5,mod:7,high:9},muscu:{low:3,mod:4.5,high:6},marche:{low:3,mod:4,high:5}};
 const SPORT_FR={natation:'Natation',endurance:'Endurance (course, vélo, rameur)',raquette:'Raquette (tennis, padel)',collectif:'Sport collectif',muscu:'Musculation',marche:'Marche / rando'};
 const INT_FR={low:'faible',mod:'modérée',high:'forte'};
@@ -143,9 +143,9 @@ function targets(p){
   if(p.goal==='perte'){
     const pace=p.pace||'mod';
     if(pace==='cible'){ T=tdeeRef; why='dépense de ton poids visé ('+ref+' kg)'; }
-    else { T=tdeeNow*(1-PACE[pace].k); why='dépense actuelle − '+Math.round(PACE[pace].k*100)+' %'; }
+    else { T=tdeeNow*(1-PACE[pace].k); why='dépense actuelle, déficit '+PACE[pace].n.toLowerCase(); }
     T=Math.min(T,tdeeNow);
-  } else if(p.goal==='prise'){ T=tdeeNow*1.08; why='dépense actuelle + 8 %'; }
+  } else if(p.goal==='prise'){ T=tdeeNow*1.08; why='dépense actuelle, léger surplus'; }
   else { T=tdeeNow; why='dépense actuelle (maintien)'; }
   const floor=Math.max(p.sex==='f'?1300:1600, tdeeNow*0.75);
   let floored=false;
