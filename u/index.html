@@ -860,14 +860,14 @@ if(typeof module!=='undefined') module.exports=KS;
 (function(){
 "use strict";
 const K=KS, pm=K.pm, fm=K.fm, F=K.FOODS;
-const KEY='keystone_u_v1', VERSION='1.38';
+const KEY='keystone_u_v1', VERSION='1.39';
 /* ---------- réglages de mise sur le marché (vides = app ouverte à tous) ----------
    payUrl      : lien de paiement (ex. lien Stripe). Vide = aucun accès payant.
    price       : libellé du prix affiché, ex. « 9 € par mois ».
    trialDays   : jours d'essai gratuit avant l'écran de paiement.
    codes       : empreintes SHA-256 des codes d'accès valides (jamais les codes en clair).
    feedbackUrl : lien du formulaire d'avis (Tally, Google Forms…). Vide = bouton masqué. */
-const CFG={payUrl:'',price:'',trialDays:7,codes:[],feedbackUrl:'',coachUrl:''};
+const CFG={payUrl:'',price:'',trialDays:7,codes:[],feedbackUrl:'',coachUrl:'https://keystone-coach.keystone-app.workers.dev'};
 const $=s=>document.querySelector(s);
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const nf=x=>Math.round(x).toLocaleString('fr-FR').replace('-','−');
@@ -1366,11 +1366,12 @@ function schedRow(C,k,label,sub){
 }
 /* ---------- coach en langage naturel : le message et le plan du jour partent vers le service intermédiaire, jamais de clé ici ---------- */
 let _coachDraft='', _coachBusy=false, _coachErr='';
-function coachUrl(){ return (CFG.coachUrl||S.coachUrl||'').replace(/\/+$/,''); }
+function coachUrl(){ return S.coachOff?'':(CFG.coachUrl||S.coachUrl||'').replace(/\/+$/,''); }
 function coachSetup(){
   try{ const q=new URLSearchParams(location.search).get('coach'); if(q==null) return;
-    if(q==='off'){ S.coachUrl=''; save(); return; }
-    const u=new URL(q); if(u.protocol==='https:'&&/(^|\.)workers\.dev$/.test(u.hostname)){ S.coachUrl=u.origin; save(); }
+    if(q==='off'){ S.coachUrl=''; S.coachOff=true; save(); return; }
+    if(q==='on'){ S.coachOff=false; save(); return; }
+    const u=new URL(q); if(u.protocol==='https:'&&/(^|\.)workers\.dev$/.test(u.hostname)){ S.coachUrl=u.origin; S.coachOff=false; save(); }
   }catch(e){}
 }
 function coachContext(C){
