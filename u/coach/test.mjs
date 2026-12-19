@@ -2,8 +2,10 @@ import assert from "node:assert";
 import Anthropic from "@anthropic-ai/sdk";
 import { makeHandler, validate, SYSTEM, LIMITS } from "./src/core.js";
 const kv = () => { const m = new Map(); return { get: async (k) => m.get(k) ?? null, put: async (k, v) => { m.set(k, v); }, m }; };
-let last = null, mode = "ok";
+let last = null, mode = "ok"; const calls = [];
 const fake = () => ({ beta: { messages: { create: async (p) => { last = p;
+  calls.push(p.model);
+  if (mode === "nomodel" && p.model !== "claude-sonnet-5-5") throw new Anthropic.NotFoundError(404, {}, "nf", new Headers());
   if (mode === "429") throw new Anthropic.RateLimitError(429, {}, "rl", new Headers());
   if (mode === "401") throw new Anthropic.AuthenticationError(401, {}, "auth", new Headers());
   if (mode === "net") throw new Anthropic.APIConnectionError({ message: "x" });
@@ -19,7 +21,7 @@ let env = { ANTHROPIC_API_KEY: "k", KV: kv() }, r, j;
 r = await h(req(null, { method: "OPTIONS" }), env); assert.equal(r.status, 204); assert.equal(r.headers.get("access-control-allow-origin"), O);
 r = await h(req(null, { method: "GET", path: "/health" }), env); j = await r.json(); assert.deepEqual([j.ok, j.key, j.limits], [true, true, true]);
 r = await h(req(ok), env); j = await r.json(); assert.equal(r.status, 200); assert.equal(j.reply, "Dîner allégé ce soir."); assert.equal(j.left, 9);
-assert.equal(last.model, "claude-sonnet-5-5"); assert.equal(last.system[0].text, SYSTEM); assert.ok(last.messages.at(-1).content.includes("<plan>\nCible 2310 kcal\n</plan>")); assert.ok(!JSON.stringify(last).includes("abcd1234"));
+assert.equal(last.model, "claude-opus-5-5"); assert.equal(last.output_config.effort, "medium"); assert.equal(last.system[0].text, SYSTEM); assert.ok(last.messages.at(-1).content.includes("<plan>\nCible 2310 kcal\n</plan>")); assert.ok(!JSON.stringify(last).includes("abcd1234"));
 r = await h(req(ok, { origin: "https://evil.example" }), env); assert.equal(r.status, 403);
 r = await h(req("{oops"), env); assert.equal(r.status, 400);
 for (const bad of [{ ...ok, uid: "x" }, { ...ok, message: " " }, { ...ok, message: "a".repeat(601) }, { ...ok, context: "a".repeat(7001) }, { ...ok, history: [{ role: "assistant", content: "a" }] }, { ...ok, history: [{ role: "user", content: "a" }] }, { ...ok, history: [{ role: "system", content: "a" }, { role: "assistant", content: "b" }] }]) { r = await h(req(bad), env); assert.equal(r.status, 400, JSON.stringify(bad).slice(0, 60)); }
@@ -53,3 +55,13 @@ env = { ANTHROPIC_API_KEY: "k" };
 for (const [m, st, er] of [["429", 503, "busy"], ["401", 503, "config"], ["net", 502, "network"], ["empty", 502, "empty"]]) { mode = m; r = await h(req(ok), env); j = await r.json(); assert.equal(r.status, st, m); assert.equal(j.error, er, m); }
 mode = "refusal"; r = await h(req(ok), env); j = await r.json(); assert.equal(r.status, 200); assert.ok(j.reply.includes("médecin"));
 console.log("coach service : tous les tests passent");
+
+/* modèle et effort réglables, repli sur le modèle de secours si le modèle n'est pas disponible */
+{ const e2 = { ANTHROPIC_API_KEY: "k", KV: kv(), MODEL: "claude-fable-5-2", EFFORT: "high" }; mode = "ok";
+  let r2 = await h(req({ ...ok, uid: "model-test-01" }, { ip: "9.9.9.1" }), e2); assert.equal(r2.status, 200); assert.equal(last.model, "claude-fable-5-2"); assert.equal(last.output_config.effort, "high");
+  r2 = await h(req(null, { method: "GET", path: "/health" }), e2); let j2 = await r2.json(); assert.deepEqual([j2.model, j2.effort], ["claude-fable-5-2", "high"]);
+  const e3 = { ANTHROPIC_API_KEY: "k", KV: kv(), MODEL: "n-importe-quoi", EFFORT: "max" };
+  r2 = await h(req({ ...ok, uid: "model-test-02" }, { ip: "9.9.9.2" }), e3); assert.equal(last.model, "claude-opus-5-5"); assert.equal(last.output_config.effort, "medium");
+  mode = "nomodel"; calls.length = 0;
+  r2 = await h(req({ ...ok, uid: "model-test-03" }, { ip: "9.9.9.3" }), { ANTHROPIC_API_KEY: "k", KV: kv() }); j2 = await r2.json(); assert.equal(r2.status, 200); assert.equal(j2.reply, "Dîner allégé ce soir."); assert.deepEqual(calls, ["claude-opus-5-5", "claude-sonnet-5-5"]);
+  mode = "ok"; console.log("modèle, effort et repli : ok"); }

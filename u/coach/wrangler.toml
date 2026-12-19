@@ -6,6 +6,8 @@ compatibility_date = "2026-11-01"
 ALLOWED_ORIGIN = "https://atelier-7k2.github.io"
 DAILY_LIMIT = "10"
 MONTHLY_LIMIT = "100"
+MODEL = "claude-opus-5-5"
+EFFORT = "medium"
 
 [[durable_objects.bindings]]
 name = "COUNTER"

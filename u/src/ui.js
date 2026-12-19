@@ -5,7 +5,7 @@
 (function(){
 "use strict";
 const K=KS, pm=K.pm, fm=K.fm, F=K.FOODS;
-const KEY='keystone_u_v1', VERSION='1.40';
+const KEY='keystone_u_v1', VERSION='1.41';
 /* ---------- réglages de mise sur le marché (vides = app ouverte à tous) ----------
    payUrl      : lien de paiement (ex. lien Stripe). Vide = aucun accès payant.
    price       : libellé du prix affiché, ex. « 9 € par mois ».
@@ -512,7 +512,7 @@ function schedRow(C,k,label,sub){
 /* ---------- coach en langage naturel : le message et le plan du jour partent vers le service intermédiaire, jamais de clé ici ---------- */
 let _coachDraft='', _coachBusy=false, _coachErr='';
 /* ---------- voix : dictée par le navigateur quand il la propose, lecture de la réponse par la synthèse de l'appareil. Aucun son ne passe par le service du coach. ---------- */
-const SR=window.SpeechRecognition||window.webkitSpeechRecognition||null, TTS=('speechSynthesis' in window)&&('SpeechSynthesisUtterance' in window);
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition||null, READ_ALOUD=false, TTS=READ_ALOUD&&('speechSynthesis' in window)&&('SpeechSynthesisUtterance' in window);   // lecture à voix haute désactivée (voix du téléphone jugée trop robotique) : le code reste prêt pour une voix naturelle
 let _rec=null, _listening=false, _micHint='', _saying=-1;
 function coachMic(){
   if(_listening){ try{ _rec.stop(); }catch(e){} return; }
@@ -526,14 +526,35 @@ function coachMic(){
     _micHint=''; _listening=true; _rec.start(); render();
   }catch(e){ _listening=false; _micHint='La dictée n\'est pas disponible ici. Touche le champ, puis le micro en bas de ton clavier.'; render(); }
 }
-function coachSay(i){
-  if(!TTS) return; const th=S.day.coach||[], m=th[i];
-  speechSynthesis.cancel(); if(_saying===i||!m){ _saying=-1; render(); return; }
-  const u=new SpeechSynthesisUtterance(m.content.replace(/[*_#`]/g,'')); u.lang='fr-FR'; u.rate=1;
-  const v=(speechSynthesis.getVoices()||[]).filter(x=>/^fr/i.test(x.lang)); if(v.length) u.voice=v.find(x=>x.lang==='fr-FR')||v[0];
-  u.onend=u.onerror=()=>{ if(_saying===i){ _saying=-1; render(); } };
-  _saying=i; speechSynthesis.speak(u); render();
+/* meilleure voix française de l'appareil : les voix « premium » ou « améliorées » d'abord, puis les voix connues, jamais les voix fantaisie */
+let _voices=[];
+function loadVoices(){ try{ _voices=(speechSynthesis.getVoices()||[]).filter(v=>/^fr/i.test(v.lang)); }catch(e){} }
+if(TTS){ loadVoices(); try{ speechSynthesis.addEventListener('voiceschanged',loadVoices); }catch(e){} }
+function bestVoice(){
+  if(!_voices.length) loadVoices();
+  const sc=v=>{ const n=(v.name||'').toLowerCase(); let x=0;
+    if(/premium|enhanced|amélior|neural|natural|siri/.test(n)) x+=50;
+    if(/aud?rey|aurélie|aurelie|amélie|amelie|thomas|marie|google français/.test(n)) x+=20;
+    if(/compact|eloquence|eddy|flo|grandma|grandpa|reed|rocko|sandy|shelley|jacques/.test(n)) x-=40;
+    if(v.lang==='fr-FR') x+=10; if(v.localService) x+=2; return x; };
+  return _voices.slice().sort((a,b)=>sc(b)-sc(a))[0]||null;
 }
+let _utt=null, _sayT=null;
+function sayStop(){ clearInterval(_sayT); _sayT=null; _utt=null; _saying=-1; try{ speechSynthesis.cancel(); }catch(e){} }
+function coachSay(i){
+  if(!TTS) return; const th=S.day.coach||[], m=th[i], was=_saying;
+  if(was>=0||speechSynthesis.speaking||speechSynthesis.pending) sayStop();
+  if(was===i||!m){ render(); return; }
+  const u=new SpeechSynthesisUtterance(m.content.replace(/\*\*|__|[#`]/g,'').replace(/\s*\n+\s*/g,'. ').replace(/\.\s*\./g,'.')); u.lang='fr-FR'; u.rate=1; u.pitch=1;
+  const v=bestVoice(); if(v){ u.voice=v; u.lang=v.lang; }
+  const done=()=>{ if(_utt===u){ clearInterval(_sayT); _sayT=null; _utt=null; _saying=-1; render(); } };
+  u.onend=done; u.onerror=done;
+  _utt=u; _saying=i;                                             // la référence gardée évite que le navigateur oublie la lecture en cours
+  try{ speechSynthesis.speak(u); }catch(e){ done(); return; }      // tout de suite, dans le geste de l'utilisateur : iOS refuse une lecture lancée plus tard
+  let idle=0; _sayT=setInterval(()=>{ if(_utt!==u){ return; } if(!speechSynthesis.speaking&&!speechSynthesis.pending){ if(++idle>=3) done(); } else idle=0; },500);
+  render();
+}
+if(TTS){ try{ window.addEventListener('pagehide',()=>{ try{ speechSynthesis.cancel(); }catch(e){} }); }catch(e){} }
 function coachUrl(){ return S.coachOff?'':(CFG.coachUrl||S.coachUrl||'').replace(/\/+$/,''); }
 function coachSetup(){
   try{ const q=new URLSearchParams(location.search).get('coach'); if(q==null) return;
@@ -555,6 +576,8 @@ function coachContext(C){
   const sp=C.ctx.sport; L.push(sp?'Sport déclaré aujourd\'hui : '+K.SPORT_FR[sp.type]+', '+sp.dur+' min, intensité '+K.INT_FR[sp.int]+', à '+sp.time+(C.boosted?'. Booster : +'+nf(C.b.extra)+' kcal.':'. Séance légère, pas de booster.'):'Aucun sport déclaré aujourd\'hui.');
   if(C.ctx.off) L.push('Repas hors plan déjà déclaré : '+(C.ctx.off.meal==='dej'?'ce midi':'ce soir')+', taille '+K.OFF_SIZE[C.ctx.off.size].n.toLowerCase()+'.');
   if(C.ctx.soiree) L.push('Soirée ou repas social prévu ce soir.');
+  L.push('Système : '+K.SYSTEMS[p.system].n+'. Batch de '+S.batch.days+' jours.');
+  try{ const ds=Object.keys(S.log||{}).filter(d=>d<S.day.date).sort().slice(-7); if(ds.length) L.push('Jours précédents (date : repas du plan pris, repas hors plan, repas remplacés) : '+ds.map(d=>{ const x=S.log[d]||{}; return d.slice(5)+' : '+(x.meals||0)+', '+(x.off||0)+', '+(x.sw||0); }).join(' ; ')+'.'); }catch(e){}
   return L.join('\n').slice(0,6500);
 }
 function coachCard(C){
@@ -562,7 +585,11 @@ function coachCard(C){
   const th=S.day.coach||[], left=S.day.coachLeft, cm=S.coachMonth&&S.coachMonth.m===new Date().toISOString().slice(0,7)?S.coachMonth.left:null;
   return '<div class="card tight" id="coach"><div class="row between" style="align-items:baseline"><h2 style="margin:0">Coach</h2>'+(cm===0?'<span class="sm muted">Plafond du mois atteint</span>':left!=null?'<span class="sm muted" style="text-align:right">'+left+' restant'+(left>1?'s':'')+' aujourd\'hui'+(cm!=null?' · '+cm+' ce mois':'')+'</span>':'')+'</div>'+
     '<p class="sm muted" style="margin:6px 0 10px">Un imprévu ? Dis-le ou écris-le, comme tu le dirais à un coach : « J\'ai mangé un bo bun ce midi, ça change mon dîner ? »</p>'+
-    th.map((m,i)=>'<div class="'+(m.role==='user'?'banner':'why')+'" style="margin:8px 0;white-space:pre-wrap">'+(m.role==='user'?'<span></span><div>':'')+esc(m.role==='user'?m.content:m.content.replace(/\*\*|__|^#+\s*/gm,''))+(m.role==='user'?'</div>':'')+'</div>'+(m.role!=='user'&&TTS?'<p style="margin:-2px 0 8px"><a href="#" class="sm" data-a="coachsay|'+i+'">'+(_saying===i?'Arrêter la lecture':'Écouter la réponse')+'</a></p>':'')).join('')+
+    (()=>{ if(!th.length) return ''; const v=S.day.coachView||'last', n=Math.ceil(th.length/2), from=v==='all'?0:Math.max(0,th.length-2);
+      const msg=(m,i)=>'<div class="'+(m.role==='user'?'banner':'why')+'" style="margin:8px 0;white-space:pre-wrap">'+(m.role==='user'?'<span></span><div>':'')+esc(m.role==='user'?m.content:m.content.replace(/\*\*|__|^#+\s*/gm,''))+(m.role==='user'?'</div>':'')+'</div>'+(m.role!=='user'&&TTS?'<p style="margin:-2px 0 8px"><a href="#" class="sm" data-a="coachsay|'+i+'">'+(_saying===i?'Arrêter la lecture':'Écouter la réponse')+'</a></p>':'');
+      if(v==='min') return '<p class="sm" style="margin:0 0 10px"><a href="#" data-a="coachview|last">Afficher la conversation du jour</a> <span class="muted">· '+n+' échange'+(n>1?'s':'')+'</span></p>';
+      return (from>0?'<p class="sm" style="margin:0 0 4px"><a href="#" data-a="coachview|all">Voir les '+(n-1)+' échange'+(n-1>1?'s':'')+' précédent'+(n-1>1?'s':'')+'</a></p>':'')+th.map((m,i)=>i<from?'':msg(m,i)).join('')+
+        '<p class="sm" style="margin:0 0 6px">'+(v==='all'&&n>1?'<a href="#" data-a="coachview|last">Ne garder que le dernier échange</a> · ':'')+'<a href="#" data-a="coachview|min">Réduire la conversation</a></p>'; })()+
     (_coachErr?'<div class="banner warn"><span></span><div>'+esc(_coachErr)+'</div></div>':'')+
     '<div class="field" style="margin:10px 0 8px"><textarea id="coachIn" rows="3" maxlength="600" placeholder="'+(_listening?'Je t\'écoute…':'Ton message')+'" style="width:100%;font:inherit;padding:12px;border:1px solid var(--line);border-radius:10px;background:transparent;color:inherit;resize:vertical"'+(_coachBusy?' disabled':'')+'>'+esc(_coachDraft)+'</textarea></div>'+
     '<div class="row" style="gap:8px"><button class="btn" style="flex:1" data-a="coachmic"'+(_coachBusy?' disabled':'')+'>'+(_listening?'Terminer':'Parler')+'</button><button class="btn pri" style="flex:1" data-a="coach"'+(_coachBusy?' disabled':'')+'>'+(_coachBusy?'Le coach réfléchit…':'Envoyer')+'</button></div>'+
@@ -577,7 +604,7 @@ async function coachSend(){
   try{
     const r=await fetch(coachUrl()+'/coach',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({uid:S.uid,message:msg,context:coachContext(compute()),history:th.slice(-6).map(m=>({role:m.role,content:m.content.slice(0,1900)}))})});
     const j=await r.json().catch(()=>({}));
-    if(r.ok&&j.reply){ th.push({role:'user',content:msg},{role:'assistant',content:j.reply}); if(th.length>20) th.splice(0,th.length-20); _coachDraft=''; if(j.left!=null) S.day.coachLeft=j.left; }
+    if(r.ok&&j.reply){ th.push({role:'user',content:msg},{role:'assistant',content:j.reply}); if(th.length>20) th.splice(0,th.length-20); _coachDraft=''; S.day.coachView='last'; if(j.left!=null) S.day.coachLeft=j.left; }
     if(j.monthLeft!=null) S.coachMonth={m:new Date().toISOString().slice(0,7),left:j.monthLeft};
     else { _coachErr=j.message||'Le coach n\'a pas pu répondre. Réessaie dans un instant.'; if(j.error==='limit'||j.error==='month') S.day.coachLeft=0; }
   }catch(e){ _coachErr='Pas de connexion au coach. Ton plan reste valable : vérifie ta connexion et réessaie.'; }
@@ -1105,7 +1132,7 @@ document.addEventListener('click',ev=>{
   const a=el.dataset.a.split('|'), d=S.ob.d;
   if(el.tagName==='A') ev.preventDefault();
   switch(a[0]){
-    case 'tab': S.tab=a[1]; _jump=a[2]||null; window.scrollTo(0,0); break;
+    case 'tab': if(_saying>=0) sayStop(); S.tab=a[1]; _jump=a[2]||null; window.scrollTo(0,0); break;
     case 'start': S.start[a[1]]=1; if(a[1]==='cook'&&!S.start.cookAt) S.start.cookAt=today(); break;
     case 'lennudge': S.lenNudge=today(); if(a[1]==='go'&&S.profile){ const mx=batchMax(S.profile,S.batch); S.batch.days=mx; S.batch.checked={}; S.notice='Ton batch couvre maintenant '+mx+' jours : quantités, boîtes et liste de courses sont à jour.'; } break;
     case 'notice': S.notice=null; break;
@@ -1120,6 +1147,7 @@ document.addEventListener('click',ev=>{
     case 'edit': S.ob.d=Object.assign(obDefaults(),JSON.parse(JSON.stringify(S.profile)),{batchDays:S.batch.days,batchDay:(S.batch.start+6)%7}); if(!S.ob.d.sport) S.ob.d.sport={type:'',dur:60,int:'mod',n:0}; { const r=S.profile.recal; S.ob.d.recalOn=!!r; S.ob.d.recalWake=r?r.wake:''; S.ob.d.recalEvery=r?recalEvery(r):1; delete S.ob.d.recal; } S.ob.editing=true; S.ob.stop=false; S.ob.step=OB_STEPS.indexOf(a[1]); window.scrollTo(0,0); break;
     case 'coach': if(_listening){ try{ _rec.stop(); }catch(e){} } coachSend(); return;
     case 'coachmic': coachMic(); return;
+    case 'coachview': S.day.coachView=a[1]; break;
     case 'coachsay': coachSay(+a[1]); return;
     case 'tap': tap(a[1]); break;
     case 'sim': S.sim=null; break;
