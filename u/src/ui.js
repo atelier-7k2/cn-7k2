@@ -5,7 +5,7 @@
 (function(){
 "use strict";
 const K=KS, pm=K.pm, fm=K.fm, F=K.FOODS;
-const KEY='keystone_u_v1', VERSION='1.14';
+const KEY='keystone_u_v1', VERSION='1.15';
 /* ---------- réglages de mise sur le marché (vides = app ouverte à tous) ----------
    payUrl      : lien de paiement (ex. lien Stripe). Vide = aucun accès payant.
    price       : libellé du prix affiché, ex. « 9 € par mois ».
@@ -32,7 +32,7 @@ function gap(m){ m=Math.max(0,Math.round(m)); const h=Math.floor(m/60), mn=m%60;
 const newDay=p=>({date:today(),ctx:{wake:p?p.wake:'07:30',bed:p?p.bed:'23:30',faim:'n',sport:null,soiree:false,off:null},T:{},E:{},swap:{}});
 const DEF=()=>({v:1,first:null,unlocked:false,start:{},gear:{},profile:null,ob:{step:0,d:obDefaults(),stop:false},day:newDay(null),batch:{days:5,start:1,sessions:0,checked:{}},log:{},sim:null,tab:'now',interest:{},mealDay:null});
 function obDefaults(){ return {name:'',sex:'h',age:'',height:'',weight:'',goal:'',ref:'',pace:'cible',activity:'assis',
-  sport:{type:'',dur:60,int:'mod',n:0},wake:'07:30',bed:'23:30',lunch:'12:30',dinner:'',caffeine:true,
+  sport:{type:'',dur:60,int:'mod',n:0},wake:'07:30',bed:'23:30',lunch:'',dinner:'',fixedMeals:false,caffeine:true,
   coverage:'both',breakfast:'ks',system:'focus',diet:'omni',allergies:[],dislikes:[],budget:'std',starchL:'quinoa',starchD:'sweetpotato',pdFat:'avocat',batchDays:5,batchDay:0}; }
 let S=load();
 function load(){
@@ -125,6 +125,8 @@ function draftProfile(){
   const d=S.ob.d, p=JSON.parse(JSON.stringify(d));
   p.age=+d.age; p.height=+d.height; p.weight=+d.weight; p.name=(d.name||'').trim().slice(0,24);
   p.ref=p.goal==='maintien'?p.weight:(+d.ref||K.suggestRef(p));
+  if(!p.fixedMeals){ p.lunch=fm(pm(p.wake)+235); p.dinner=fm(K.bedAbs(p.bed)-250); }
+  if(!p.lunch) p.lunch=fm(pm(p.wake)+235);
   if(!p.dinner) p.dinner=fm(K.bedAbs(p.bed)-250);
   if(!p.sport||!p.sport.type) p.sport=null;
   p.kcalAdj=(S.profile&&S.profile.kcalAdj)||0;
@@ -240,11 +242,18 @@ function renderOB(){
     const autoDin=fm(K.bedAbs(d.bed)-250);
     let sl=pm(d.wake)+1440-K.bedAbs(d.bed); while(sl>1440) sl-=1440;
     const r=K.sleepRange(+d.age||30);
-    h='<h2>Ton rythme</h2><p class="lead">Le matin se cale sur ton réveil, le soir sur ton coucher. Donne tes heures habituelles, tu les ajusteras chaque jour si besoin.</p>'+
+    const autoPd=fm(pm(d.wake)+25), autoLunch=fm(pm(d.wake)+235);
+    h='<h2>Ton rythme</h2><p class="lead">Deux heures suffisent : ton réveil et ton coucher habituels. Keystone en déduit tes heures de repas.</p>'+
       '<div class="grid2"><div class="field"><label>Réveil</label>'+inp('wake','time',d.wake,'data-r="1"')+'</div><div class="field"><label>Coucher (endormi)</label>'+inp('bed','time',d.bed,'data-r="1"')+'</div></div>'+
       '<div class="banner'+(sl<r[0]*60?' warn':'')+'"><span></span><div>Ça fait <b>'+gap(sl)+'</b> de sommeil. Repère pour ton âge : '+r[0]+' à '+r[1]+' h.'+(sl<r[0]*60?' Tu es en dessous : c\'est le premier levier d\'énergie et de concentration, avant l\'alimentation.':'')+'</div></div>'+
-      '<div class="grid2"><div class="field"><label>Déjeuner habituel</label>'+inp('lunch','time',d.lunch)+'</div><div class="field"><label>Dîner habituel</label>'+inp('dinner','time',d.dinner||autoDin)+'</div></div>'+
-      '<span class="hint sm muted">Dîner conseillé : '+autoDin+' (coucher − 4 h 10). L\'app ne le placera jamais à moins de 3 h 40 du coucher : c\'est ce qui protège le sommeil.</span>'+
+      '<div class="card tight" style="box-shadow:none"><h3 style="margin:0 0 6px">Tes heures de repas conseillées</h3><table>'+
+      '<tr><td>Petit-déjeuner</td><td class="n"><b>'+autoPd+'</b></td></tr><tr><td colspan="2" class="sm muted" style="border:none;padding-top:0">Dans la demi-heure qui suit le réveil.</td></tr>'+
+      '<tr><td>Déjeuner</td><td class="n"><b>'+(d.fixedMeals&&d.lunch?d.lunch:autoLunch)+'</b></td></tr><tr><td colspan="2" class="sm muted" style="border:none;padding-top:0">'+(d.fixedMeals?(d.lunch&&pm(d.lunch)<pm(d.wake)+175?'Trop près du petit-déjeuner : l\'app le placera à '+fm(pm(d.wake)+175)+' au plus tôt. Conseillé : '+autoLunch+'.':'Heure que tu imposes. Conseillé : '+autoLunch+'.'):'3 h 30 après le petit-déjeuner : l\'énergie reste stable jusqu\'au soir.')+'</td></tr>'+
+      '<tr><td>Dîner</td><td class="n"><b>'+(d.fixedMeals&&d.dinner?d.dinner:autoDin)+'</b></td></tr><tr><td colspan="2" class="sm muted" style="border:none;padding-top:0">'+(d.fixedMeals?'Heure que tu imposes. Conseillé : '+autoDin+'.':'4 h 10 avant le coucher : la digestion est finie quand tu t\'endors.')+'</td></tr></table>'+
+      '<p class="sm muted" style="margin:8px 0 0">Si ton réveil ou ton coucher bouge un jour, tu le dis à l\'app et les heures se recalent.</p></div>'+
+      '<div class="toggle"><div><b style="font-size:14px">J\'ai une heure de repas imposée</b><div class="muted sm">Pause déjeuner fixe, dîner en famille. Sinon, laisse décoché.</div></div><label class="switch"><input type="checkbox" data-d="fixedMeals" '+(d.fixedMeals?'checked':'')+'><i></i></label></div>'+
+      (d.fixedMeals?'<div class="grid2"><div class="field"><label>Déjeuner</label>'+inp('lunch','time',d.lunch||autoLunch,'data-r="1"')+'</div><div class="field"><label>Dîner</label>'+inp('dinner','time',d.dinner||autoDin,'data-r="1"')+'</div></div>'+
+      '<span class="hint sm muted">L\'app ne placera jamais le dîner à moins de 3 h 40 du coucher : c\'est ce qui protège le sommeil.</span>':'')+
       '<div class="toggle"><div><b style="font-size:14px">Je consomme de la caféine</b><div class="muted sm">Café, thé, cola, boissons énergisantes. L\'app affichera une heure limite.</div></div><label class="switch"><input type="checkbox" data-d="caffeine" '+(d.caffeine?'checked':'')+'><i></i></label></div>';
   } else if(st==='formula'){
     h='<h2>Ta formule</h2><p class="lead">Quels repas veux-tu confier à Keystone ?</p>'+
@@ -921,7 +930,8 @@ document.addEventListener('change',ev=>{
   if(el.dataset.d){
     const k=el.dataset.d, v=el.type==='checkbox'?el.checked:el.value, d=S.ob.d;
     if(k.indexOf('.')>0){ const ks=k.split('.'); d[ks[0]][ks[1]]=v; if(k==='sport.type'&&v&&!d.sport.n) d.sport.n=2; } else d[k]=(k==='batchDay')?+v:v;
-    if(k==='bed') d.dinner='';
+    if(k==='bed'&&!d.fixedMeals) d.dinner='';
+    if(k==='fixedMeals'&&v){ if(!d.lunch||!S.profile) d.lunch=fm(pm(d.wake)+235); if(!d.dinner) d.dinner=fm(K.bedAbs(d.bed)-250); }
     save(); if(el.tagName==='SELECT'||el.type==='checkbox') render(); else later(); return;
   }
   if(el.dataset.b){

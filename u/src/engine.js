@@ -504,7 +504,7 @@ function schedule(p,ctx,T,E,now){
   const pdEnd=(T.pd!=null&&E.pd!=null)?E.pd:pd+D;
   const pdSkip=noPd || (T.pd==null&&late);
   const lunchHab=pm(p.lunch||'13:00')+Math.max(0,shiftAM);
-  let dejPlan = pdSkip ? Math.max(wake+(noPd?150:40), noPd?lunchHab:Math.min(lunchHab,wake+40)) : Math.max(lunchHab, pd+210, pdEnd+195);
+  let dejPlan = pdSkip ? Math.max(wake+(noPd?150:40), noPd?lunchHab:Math.min(lunchHab,wake+40)) : Math.max(lunchHab, pd+(p.fixedMeals?150:210), pdEnd+(p.fixedMeals?135:195));   // heure imposée : écart minimal réduit à 2 h 30
   if(pdSkip&&!noPd) dejPlan=Math.max(wake+40, Math.min(lunchHab, bed-250-270));
   const pdStartMax=dejPlan-90;
   const pdGone=!pdSkip && T.pd==null && now>pdStartMax;
