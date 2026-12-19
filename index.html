@@ -497,6 +497,17 @@
             <li>Bœuf : 400 g/semaine, sous le plafond de 500 g. Dinde : 3 soirs (volaille, sans plafond).</li>
             <li>Samedi : dinde fraîche + boîte <b>DIN-SAM</b> (sortie du congélo le vendredi soir).</li>
           </ul>
+          <p style="margin:10px 0 4px"><b>🌿 Épices de la dinde — un profil par soir</b> <span class="muted" style="font-size:12px">test d'une semaine · goût uniquement, aucune quantité modifiée</span></p>
+          <table class="tbl">
+            <tr><th>Soir</th><th>Frotté avant cuisson (pour 170 g)</th><th>Sauce skyr</th></tr>
+            <tr><td>Mer</td><td>Curry doux 1 c.c. + curcuma ½ c.c.</td><td>Coriandre ou menthe à la place de l'aneth</td></tr>
+            <tr><td>Ven</td><td>Paprika fumé 1 c.c. + ail en poudre ½ c.c.</td><td>Paprika doux + persil à la place de l'aneth</td></tr>
+            <tr><td>Sam</td><td>Origan 1 c.c. + ail en poudre ½ c.c. + zeste d'½ citron</td><td>Skyr-aneth classique</td></tr>
+          </table>
+          <ul style="margin-top:8px">
+            <li>Même geste que le poulet : sécher, frotter avec la pincée de sel, cuisson habituelle sans pousser le feu (curry et paprika brûlent vite).</li>
+            <li>Chaque soir diffère du poulet du midi (mer : herbes de Provence · ven : citron-thym · sam : za'atar). <b>Pas de poivre le soir.</b> Épices pures, sans sel ajouté.</li>
+          </ul>
         </div>
       </details>
       <details class="block"><summary>🍏 Snack <span class="meta">réf. 16:30–17:00</span></summary>
@@ -1028,6 +1039,8 @@
                 la sauce n'était pas comptée). Cible du jour 155–175 → 165–180 g. Aucune quantité modifiée.
    2026-12-19 : épices du poulet du midi, rotation sur 7 jours (onglet Repas, carte du déjeuner, courses).
                 Test d'une semaine, goût uniquement : aucune quantité ni kcal modifiée.
+   2026-12-19 : épices de la dinde du soir, un profil par soir (mer, ven, sam), accordé à la sauce skyr.
+                Bloc Dîner de l'onglet Repas + ligne « Cuisson » des cartes du dîner. Aucun calcul modifié.
 ============================================================ */
 
 const KEY = 'jc_nutri_v1';
@@ -1085,7 +1098,17 @@ const PROT_DINDE  = {k:'dinde', em:'🦃',name:'Filet de dinde',g:'170 g',light:
 const PROT_LIBRE  = {k:'libre', em:'🍽️',name:'Protéine maigre au choix (hors batch)',g:'150–200 g',light:'120–150 g',oil:1,fish:false,mac:MAC.dinde170,
   cook:'au choix'};
 const PROT_DINDE_SAM = Object.assign({}, PROT_DINDE, {cook:'fraîche, achetée le matin · aplatie à ~1,5 cm, poêle + 1 c.c. huile, 3–4 min/face · cuite à cœur'});   // samedi : dinde fraîche + boîte DIN-SAM (batch 7 jours, 2026-12-03)
-const DINNER_PROT = {0:PROT_SAUMON,1:PROT_COLIN,2:PROT_BOEUF,3:PROT_DINDE,4:PROT_BOEUF,5:PROT_DINDE,6:PROT_DINDE_SAM};
+/* Épices de la dinde du soir (2026-12-19) : un profil par soir, différent du poulet du midi le même jour, sans poivre (soir).
+   Goût uniquement : aucune quantité ni kcal modifiée. Ajouté à la ligne « Cuisson » des cartes du dîner. */
+const DINDE_SPICE = {
+  3:' · 🌿 épices du soir : <b>curry doux 1 c.c. + curcuma ½ c.c.</b>, frottés avant cuisson avec la pincée de sel · sauce skyr à la <b>coriandre ou menthe</b> à la place de l\'aneth',
+  5:' · 🌿 épices du soir : <b>paprika fumé 1 c.c. + ail en poudre ½ c.c.</b>, frottés avant cuisson avec la pincée de sel · sauce skyr au <b>paprika doux + persil</b> à la place de l\'aneth',
+  6:' · 🌿 épices du soir : <b>origan 1 c.c. + ail en poudre ½ c.c. + zeste d\'½ citron</b>, frottés avant cuisson avec la pincée de sel · sauce <b>skyr-aneth</b> classique'
+};
+const PROT_DINDE_MER = Object.assign({}, PROT_DINDE, {cook:PROT_DINDE.cook+DINDE_SPICE[3]});
+const PROT_DINDE_VEN = Object.assign({}, PROT_DINDE, {cook:PROT_DINDE.cook+DINDE_SPICE[5]});
+const PROT_DINDE_SAM2 = Object.assign({}, PROT_DINDE_SAM, {cook:PROT_DINDE_SAM.cook+DINDE_SPICE[6]});
+const DINNER_PROT = {0:PROT_SAUMON,1:PROT_COLIN,2:PROT_BOEUF,3:PROT_DINDE_MER,4:PROT_BOEUF,5:PROT_DINDE_VEN,6:PROT_DINDE_SAM2};
 function dinnerProt(){ return DINNER_PROT[logicalDate().getDay()]; }
 /* Épices du poulet du midi — rotation par jour (2026-12-19, test d'une semaine). Goût uniquement : aucune quantité ni kcal modifiée.
    index = getDay() 0..6 (Dim..Sam). rub = frotté avant cuisson · fin = au service · pep = contient du poivre (retiré les jours tendus). */
@@ -2283,7 +2306,7 @@ const SHOP = {
   '🍗 Protéines à la minute':['Filets de poulet 7 × 150 g (~1 050 g) — DLC ≥ mardi','Saumon 1 pavé surgelé nature, le plus proche de 160 g (DIM) · 180 g si séance dure le dimanche','Colin d\'Alaska ou cabillaud surgelé nature 200 g (LUN)','Steaks hachés pur bœuf 5 % MG surgelés 4 × 100 g (MAR + JEU)','Filets de dinde 3 × 170 g — SAM : au frigo pour le soir même · MER + VEN : à congeler au retour'],
   '🍳 Petit-déj & snack — 7 j':['Œufs ×21','Avocats ×4 (2 mûrs + 2 fermes)','Pain levain complet ~350 g (farine complète en 1er)','Lait végétal non sucré 1,4 L','Whey isolate 210 g (vérifier le stock)','Bananes ×5','Myrtilles surgelées 700 g','Lin moulu 70 g','Amandes 180 g','Pommes ×6','Skyr nature 2 × 150 g — correctif faim (ne pas remplacer par un yaourt à la grecque)'],
   '🥗 Crudités & sauces':['Carottes 700 g (~6)','Concombres ×2','Pousses / salade 350 g — DLC ≥ dimanche suivant','Olives vertes faible sel (≥42)','Skyr nature : 5 pots de 150 g (750 g, 7 sauces) — sans sucre ajouté · ≈ 10–11 g protéines /100 g · dépannage : yaourt grec 0 % ou 2 %','Citrons ×5','Aneth 1 botte (ou surgelé)'],
-  '🧂 Placard & boîtes':['Huile d\'olive · sel · herbes de Provence · paprika doux','Épices du poulet (pures, sans sel ajouté) : paprika fumé · ail en poudre · curry doux · curcuma · cumin · coriandre moulue · thym · poivre noir · za\'atar · sumac','Sacs zip congélation ×7 (5 poulet + 2 dinde)','Masking tape + feutre','7 boîtes déjeuner 0,38 L','7 boîtes dîner 0,76 L','4 petites boîtes ~0,2 L (3 BOOST-Q + 1 BOOST-PD)']
+  '🧂 Placard & boîtes':['Huile d\'olive · sel · herbes de Provence · paprika doux','Épices du poulet (pures, sans sel ajouté) : paprika fumé · ail en poudre · curry doux · curcuma · cumin · coriandre moulue · thym · poivre noir · za\'atar · sumac · origan','Sacs zip congélation ×7 (5 poulet + 2 dinde)','Masking tape + feutre','7 boîtes déjeuner 0,38 L','7 boîtes dîner 0,76 L','4 petites boîtes ~0,2 L (3 BOOST-Q + 1 BOOST-PD)']
 };
 function renderShop(){
   let h='';
