@@ -546,12 +546,12 @@ function sleepPlanned(ctx,p){ let d=pm(p.wake)+1440-bedAbs(ctx.bed); while(d>144
 /* ---------- batch ---------- */
 function batch(p,opt){
   const n=clamp(opt.days||5,2,7), start=opt.start==null?1:opt.start;
-  const T=targets(p), fridgeDays=3;
+  const T=targets(p), FRIDGE={dej:4,din:3}, fridgeDays=3;   // midi (lentilles, quinoa) 4 jours au frigo, soir (féculent et légumes vapeur) 3 jours
   const days=[]; for(let i=0;i<n;i++) days.push((start+i)%7);
   const need={}, cook={}, boxes=[], prot={};
   const push=(food,g,what)=>{ if(!need[food]) need[food]=0; need[food]+=g; };
   days.forEach((dow,i)=>{
-    const pl=basePlan(p,dow), st=i<fridgeDays?'frigo':'congélo';
+    const pl=basePlan(p,dow);
     ['pd','dej','din'].forEach(k=>{
       const m=pl[k]; if(!m||m.type!=='ks') return;
       m.items.forEach(it=>{
@@ -560,7 +560,7 @@ function batch(p,opt){
         if(batchable){ if(!cook[it.food]) cook[it.food]={food:it.food,raw:0,n:0,meal:k}; cook[it.food].raw+=it.g; cook[it.food].n++; }
         if(it.role==='prot'&&PROT[it.food]&&k!=='pd'){ const id=it.food; if(!prot[id]) prot[id]={food:id,g:0,n:0,days:[]}; prot[id].g+=it.g; prot[id].n++; prot[id].days.push((k==='dej'?'midi ':'soir ')+DOW[dow]); }
       });
-      if(k!=='pd') boxes.push({label:(k==='dej'?'DEJ':'DIN')+'-'+DOW[dow],meal:k,dow,store:st,
+      if(k!=='pd') boxes.push({label:(k==='dej'?'DEJ':'DIN')+'-'+DOW[dow],meal:k,dow,store:i<FRIDGE[k]?'frigo':'congélo',
         content:m.items.filter(it=>it.role==='legume'||it.role==='starch'||(it.role==='veg'&&k==='din')).map(it=>({food:it.food,g:it.g,cooked:cookedOf(it.food,it.g)}))});
     });
     if(pl.col) pl.col.items.forEach(it=>push(it.food,it.g));
@@ -601,7 +601,7 @@ function batch(p,opt){
   const shopList=Object.keys(AISLES).filter(a=>shop[a]).map(a=>({aisle:AISLES[a],items:shop[a].sort((x,y)=>x.name.localeCompare(y.name))}));
   const meals=boxes.length;
   return {n,days,T,boxes,boost,cook:cookList,prot:Object.keys(prot).map(k=>prot[k]),shop:shopList,cost:Math.round(cost),perDay:Math.round(cost/n*10)/10,meals,
-    minutes: cookList.length? 40+16*n+(p.system==='vari'?20:0) : 0, fridgeDays};
+    minutes: cookList.length? 40+16*n+(p.system==='vari'?20:0) : 0, fridgeDays, fridge:FRIDGE};
 }
 
 /* ---------- tendance de poids : décision sur 2–3 semaines, jamais sur un repas ---------- */
