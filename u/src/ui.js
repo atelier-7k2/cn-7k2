@@ -5,7 +5,7 @@
 (function(){
 "use strict";
 const K=KS, pm=K.pm, fm=K.fm, F=K.FOODS;
-const KEY='keystone_u_v1', VERSION='1.42';
+const KEY='keystone_u_v1', VERSION='1.43';
 /* ---------- réglages de mise sur le marché (vides = app ouverte à tous) ----------
    payUrl      : lien de paiement (ex. lien Stripe). Vide = aucun accès payant.
    price       : libellé du prix affiché, ex. « 9 € par mois ».
@@ -61,7 +61,7 @@ function recalAdvance(s){
 function rollover(s){
   if(!s.day||s.day.date!==today()){
     recalAdvance(s);
-    if(s.day&&s.profile){ const n=['pd','dej','din'].filter(k=>s.day.T&&s.day.T[k]!=null).length; if(n||s.log[s.day.date]) s.log[s.day.date]=Object.assign({},s.log[s.day.date],{meals:n,off:s.day.ctx&&s.day.ctx.off?1:0,sw:Object.keys(s.day.swap||{}).filter(k=>s.day.swap[k]).length}); }
+    if(s.day&&s.profile){ const n=['pd','dej','din'].filter(k=>s.day.T&&s.day.T[k]!=null).length; if(n||s.log[s.day.date]) s.log[s.day.date]=Object.assign({},s.log[s.day.date],{meals:n,off:s.day.ctx&&s.day.ctx.off?1:0,offSur:s.day.ctx&&s.day.ctx.off&&s.day.offSur!=null?s.day.offSur:null,sw:Object.keys(s.day.swap||{}).filter(k=>s.day.swap[k]).length}); }
     s.day=newDay(s.profile); s.sim=null; s.mealDay=null;
   }
 }
@@ -119,6 +119,7 @@ function compute(){
   const b=ctx.sport?K.booster(p,base.T,ctx.sport,fm(sc.dej),S.day.T.dej!=null&&!S.day.lb):null;
   let off=null;
   if(ctx.off){ const planned=(ctx.off.meal==='dej'?base.dej:base.din).target.kcal; off=K.offPlan(planned,ctx.off.size); off.meal=ctx.off.meal; }
+  S.day.offSur=off?off.sur:null; S.day.offSize=off?ctx.off.size:null;      // gardé pour le bilan de la semaine
   const boosted=!!(b&&b.extra>0);
   let mode=K.dinnerMode(sc,ctx,S.day.T,now,off&&off.meal==='dej'?off:null,boosted);
   if(ctx.dinForce&&(mode==='base'||mode==='boost'||(mode==='light'&&ctx.dinForce==='minimal'))) mode=ctx.dinForce;   // décision prise avec le coach : elle ne fait qu'alléger, jamais l'inverse
@@ -1028,6 +1029,26 @@ function spark(vals,color){
   return '<svg class="spark" viewBox="0 0 300 64" preserveAspectRatio="none" role="img"><polyline fill="none" stroke="'+color+'" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" points="'+pts.map(x=>X(x[0]).toFixed(1)+','+Y(x[1]).toFixed(1)).join(' ')+'"/>'+pts.map(x=>'<circle cx="'+X(x[0]).toFixed(1)+'" cy="'+Y(x[1]).toFixed(1)+'" r="3" fill="'+color+'"/>').join('')+'</svg>';
 }
 function lastDays(n){ const out=[]; const d=logicalDate(); for(let i=n-1;i>=0;i--){ const x=new Date(d); x.setDate(d.getDate()-i); out.push(iso(x)); } return out; }
+/* ---------- bilan des écarts sur 7 jours : une fourchette, jamais un compteur ---------- */
+function weekGap(p){
+  const T=K.targets(p), ds=lastDays(7), td=today(); let meals=0, sur=0, unk=0, extras=0;
+  ds.forEach(d=>{ const x=S.log[d]||{}; extras+=x.extras||0;
+    if(d===td){ if(S.day.ctx&&S.day.ctx.off){ meals++; if(S.day.offSur!=null) sur+=Math.max(0,S.day.offSur); else unk++; } }
+    else if(x.off){ meals++; if(x.offSur!=null) sur+=Math.max(0,x.offSur); else unk++; } });
+  const r50=v=>Math.round(v/50)*50, lo=r50(sur*0.8), hi=r50(sur*1.25), mid=(lo+hi)/2;
+  let h='<div style="border-top:1px solid var(--line);margin-top:14px;padding-top:12px"><h3 style="margin:0 0 6px">Tes écarts, 7 derniers jours</h3>';
+  if(!meals&&!extras) return h+'<p class="sm" style="margin:0"><b>Aucun écart déclaré.</b> Le plan a été suivi tel quel : ta tendance de poids se lit sans correction.</p></div>';
+  const parts=[]; if(meals) parts.push(meals+' repas hors plan'); if(extras) parts.push(extras+' extra'+(extras>1?'s':''));
+  h+='<p class="sm" style="margin:0 0 6px"><b>'+parts.join(' et ')+'.</b> ';
+  if(meals&&hi>=100){ h+='Surplus estimé : environ <b>'+nf(lo)+' à '+nf(hi)+' kcal</b> au-dessus du plan';
+    if(p.goal==='perte'&&T.delta<=-40){ const dj=Math.max(1,Math.round(mid/Math.abs(T.delta))); h+=', soit l\'équivalent d\'environ <b>'+dj+' jour'+(dj>1?'s':'')+'</b> de ton déficit prévu.'; }
+    else { const pc=Math.max(1,Math.round(mid/(7*T.kcal)*100)); h+=', soit environ <b>'+pc+' %</b> de ce que ton plan sert sur la semaine.'; } }
+  else if(meals) h+='Resté'+(meals>1?'s':'')+' au niveau du plan ou en dessous : pas de surplus notable.';
+  h+='</p>'+(unk?'<p class="sm muted" style="margin:0 0 6px">'+unk+' écart'+(unk>1?'s':'')+' plus ancien'+(unk>1?'s':'')+' sans estimation.</p>':'')+
+    (extras?'<p class="sm" style="margin:0 0 6px">Les extras ne sont pas chiffrés, et ce sont souvent eux qui pèsent le plus.</p>':'')+
+    '<p class="sm muted" style="margin:0">Une fourchette large, bâtie sur ce que tu déclares, pas un compteur. Un écart isolé ne change rien ; ce qui compte, c\'est s\'ils se répètent quand ta tendance ne suit pas.</p></div>';
+  return h;
+}
 function renderTrack(){
   const p=S.profile, t=today(), e=S.log[t]||{}, days=lastDays(14), L=days.map(d=>S.log[d]||{});
   const dots=(key,val)=>'<div class="dots">'+[1,2,3,4,5].map(i=>'<button data-a="log|'+key+'|'+i+'" class="'+(val===i?'on':'')+'">'+i+'</button>').join('')+'</div>';
@@ -1048,6 +1069,7 @@ function renderTrack(){
       else h+='<button class="btn pri block" data-a="adj|'+tr.adj+'">Ajuster mon plan de '+(tr.adj>0?'+':'')+tr.adj+' kcal par jour</button><p class="sm muted">Un seul ajustement à la fois, puis 2 semaines d\'observation.</p>';
     }
   }
+  h+=weekGap(p);
   if(p.kcalAdj) h+='<p class="sm muted">Ajustement en cours : '+(p.kcalAdj>0?'+':'')+p.kcalAdj+' kcal par jour. <a href="#" data-a="adj|reset">Annuler</a></p>';
   h+='</div>';
   /* énergie + sommeil */
