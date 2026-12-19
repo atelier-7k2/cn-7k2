@@ -857,7 +857,7 @@ if(typeof module!=='undefined') module.exports=KS;
 (function(){
 "use strict";
 const K=KS, pm=K.pm, fm=K.fm, F=K.FOODS;
-const KEY='keystone_u_v1', VERSION='1.16';
+const KEY='keystone_u_v1', VERSION='1.17';
 /* ---------- réglages de mise sur le marché (vides = app ouverte à tous) ----------
    payUrl      : lien de paiement (ex. lien Stripe). Vide = aucun accès payant.
    price       : libellé du prix affiché, ex. « 9 € par mois ».
@@ -884,7 +884,7 @@ function gap(m){ m=Math.max(0,Math.round(m)); const h=Math.floor(m/60), mn=m%60;
 const newDay=p=>({date:today(),ctx:{wake:p?p.wake:'07:30',bed:p?p.bed:'23:30',faim:'n',sport:null,soiree:false,off:null},T:{},E:{},swap:{}});
 const DEF=()=>({v:1,first:null,unlocked:false,start:{},gear:{},profile:null,ob:{step:0,d:obDefaults(),stop:false},day:newDay(null),batch:{days:5,start:1,sessions:0,checked:{}},log:{},sim:null,tab:'now',interest:{},mealDay:null});
 function obDefaults(){ return {name:'',sex:'h',age:'',height:'',weight:'',goal:'',ref:'',pace:'cible',activity:'assis',
-  sport:{type:'',dur:60,int:'mod',n:0},wake:'07:30',bed:'23:30',lunch:'',dinner:'',fixedMeals:false,recalOn:false,recalWake:'',recalStep:15,caffeine:true,
+  sport:{type:'',dur:60,int:'mod',n:0},wake:'07:30',bed:'23:30',lunch:'',dinner:'',fixedMeals:false,recalOn:false,recalWake:'',recalEvery:1,caffeine:true,
   coverage:'both',breakfast:'ks',system:'focus',diet:'omni',allergies:[],dislikes:[],budget:'std',starchL:'quinoa',starchD:'sweetpotato',pdFat:'avocat',batchDays:5,batchDay:0}; }
 let S=load();
 function load(){
@@ -896,11 +896,12 @@ function load(){
   rollover(s); return s;
 }
 /* ---------- recalage progressif du rythme : un palier tous les 3 jours vers les heures choisies ---------- */
-const RECAL_DAYS=3;
+const RECAL_HOLD=3;   // « pas encore prêt » : on reste 3 jours au palier
+const recalEvery=r=>+r.every===3?3:1;
 function sdiff(to,from){ return ((pm(to)-pm(from)+720)%1440+1440)%1440-720; }   // écart signé en minutes, au plus court
 function recalLeft(p){ const r=p&&p.recal; if(!r) return 0; return Math.ceil(Math.max(Math.abs(sdiff(r.wake,p.wake)),Math.abs(sdiff(r.bed,p.bed)))/(+r.step||15)); }
 function recalNext(p){ const r=p.recal, st=+r.step||15, mv=(c,t)=>{ const d=sdiff(t,c); return fm(pm(c)+Math.sign(d)*Math.min(st,Math.abs(d))); }; return {wake:mv(p.wake,r.wake),bed:mv(p.bed,r.bed)}; }
-function recalDue(p){ const r=p.recal; return Math.max(0,RECAL_DAYS-Math.round((new Date(today())-new Date(r.since))/86400000)); }
+function recalDue(p){ const r=p.recal; return Math.max(0,recalEvery(r)-Math.round((new Date(today())-new Date(r.since))/86400000)); }
 function recalAdvance(s){
   const p=s.profile; if(!p||!p.recal) return;
   if(!recalLeft(p)){ p.recal=null; return; }
@@ -993,8 +994,8 @@ function draftProfile(){
   const d=S.ob.d, p=JSON.parse(JSON.stringify(d));
   p.age=+d.age; p.height=+d.height; p.weight=+d.weight; p.name=(d.name||'').trim().slice(0,24);
   p.ref=p.goal==='maintien'?p.weight:(+d.ref||K.suggestRef(p));
-  delete p.recalOn; delete p.recalWake; delete p.recalStep;
-  if(d.recalOn){ const t=recalTarget(d), old=S.profile&&S.profile.recal; p.recal={wake:t.wake,bed:t.bed,step:+d.recalStep||15,since:old&&old.wake===t.wake&&old.bed===t.bed?old.since:iso(new Date(logicalDate().getTime()-(RECAL_DAYS-1)*86400000))}; if(!recalLeft(p)) p.recal=null; } else p.recal=null;
+  delete p.recalOn; delete p.recalWake; delete p.recalStep; delete p.recalEvery;
+  if(d.recalOn){ const t=recalTarget(d), old=S.profile&&S.profile.recal; const ev=+d.recalEvery===3?3:1; p.recal={wake:t.wake,bed:t.bed,step:15,every:ev,since:old&&old.wake===t.wake&&old.bed===t.bed&&recalEvery(old)===ev?old.since:iso(new Date(logicalDate().getTime()-(ev-1)*86400000))}; if(!recalLeft(p)) p.recal=null; } else p.recal=null;
   if(!p.fixedMeals){ p.lunch=fm(pm(p.wake)+235); p.dinner=fm(K.bedAbs(p.bed)-250); }
   if(!p.lunch) p.lunch=fm(pm(p.wake)+235);
   if(!p.dinner) p.dinner=fm(K.bedAbs(p.bed)-250);
@@ -1125,11 +1126,11 @@ function renderOB(){
       (d.fixedMeals?'<div class="grid2"><div class="field"><label>Déjeuner</label>'+inp('lunch','time',d.lunch||autoLunch,'data-r="1"')+'</div><div class="field"><label>Dîner</label>'+inp('dinner','time',d.dinner||autoDin,'data-r="1"')+'</div></div>'+
       '<span class="hint sm muted">L\'app ne placera jamais le dîner à moins de 3 h 40 du coucher : c\'est ce qui protège le sommeil.</span>':'')+
       '<div class="toggle"><div><b style="font-size:14px">Recaler progressivement mon rythme</b><div class="muted sm">En option. Tu choisis une heure de réveil cible, l\'app t\'y amène par petits paliers.</div></div><label class="switch"><input type="checkbox" data-d="recalOn" '+(d.recalOn?'checked':'')+'><i></i></label></div>'+
-      (d.recalOn?(()=>{ const t=recalTarget(d), st=+d.recalStep||15, n=Math.ceil(Math.max(Math.abs(sdiff(t.wake,d.wake)),Math.abs(sdiff(t.bed,d.bed)))/st);
+      (d.recalOn?(()=>{ const t=recalTarget(d), st=15, ev=+d.recalEvery===3?3:1, n=Math.ceil(Math.max(Math.abs(sdiff(t.wake,d.wake)),Math.abs(sdiff(t.bed,d.bed)))/st);
         return '<div class="card tight" style="box-shadow:none"><div class="field"><label>Réveil cible</label>'+inp('recalWake','time',t.wake,'data-r="1"')+'</div>'+
-        '<div class="field"><label>Palier, tous les '+RECAL_DAYS+' jours</label>'+seg('recalStep',[[15,'15 min · conseillé'],[30,'30 min · plus rapide']],st)+'</div>'+
-        '<div class="banner"><span></span><div>'+(n?'Cible : <b>réveil '+t.wake+', coucher '+t.bed+'</b>, soit '+gap(t.need)+' de sommeil. '+n+' palier'+(n>1?'s':'')+' de '+st+' min : tu y es dans <b>environ '+(n*RECAL_DAYS)+' jours</b>. Tes heures de repas suivent à chaque palier.':'Tu es déjà à ces heures : rien à recaler.')+'</div></div>'+
-        '<p class="sm muted" style="margin:8px 0 0">Il n\'existe pas d\'heure idéale universelle : elle dépend de ton rythme naturel et de tes contraintes. 07:30 est une proposition, choisis la tienne. Ce qui est solidement établi : des heures régulières, 7 à 9 h de sommeil, et un décalage par petits paliers plutôt que d\'un coup.</p></div>'; })():'')+
+        '<div class="field"><label>Cadence, par paliers de 15 min</label>'+seg('recalEvery',[[1,'Chaque jour · conseillé'],[3,'Tous les 3 jours · plus doux']],ev)+'</div>'+
+        '<div class="banner"><span></span><div>'+(n?'Cible : <b>réveil '+t.wake+', coucher '+t.bed+'</b>, soit '+gap(t.need)+' de sommeil. '+n+' palier'+(n>1?'s':'')+' de 15 min, '+(ev===1?'un par jour':'un tous les 3 jours')+' : tu y es dans <b>'+(n*ev)+' jour'+(n*ev>1?'s':'')+'</b>. Tes heures de repas suivent à chaque palier.':'Tu es déjà à ces heures : rien à recaler.')+'</div></div>'+
+        '<p class="sm muted" style="margin:8px 0 0">Il n\'existe pas d\'heure idéale universelle : elle dépend de ton rythme naturel et de tes contraintes. 07:30 est une proposition, choisis la tienne. Ce qui est solidement établi : des heures régulières, 7 à 9 h de sommeil, et un décalage par petits paliers plutôt que d\'un coup. 15 min par jour passent presque inaperçues ; si un palier ne tient pas, tu le prolonges d\'un geste.</p></div>'; })():'')+
       '<div class="toggle"><div><b style="font-size:14px">Je consomme de la caféine</b><div class="muted sm">Café, thé, cola, boissons énergisantes. L\'app affichera une heure limite.</div></div><label class="switch"><input type="checkbox" data-d="caffeine" '+(d.caffeine?'checked':'')+'><i></i></label></div>';
   } else if(st==='formula'){
     h='<h2>Ta formule</h2><p class="lead">Quels repas veux-tu confier à Keystone ?</p>'+
@@ -1344,7 +1345,7 @@ function recalCard(p){
   return '<div class="card tight"><div class="row between" style="align-items:baseline"><h2 style="margin:0">Recalage du rythme</h2><span class="sm muted">encore '+left+' palier'+(left>1?'s':'')+'</span></div>'+
     '<table style="margin-top:8px"><tr><td>Ce palier</td><td class="n"><b>réveil '+p.wake+' · coucher '+p.bed+'</b></td></tr><tr><td>Palier suivant, '+(due<=1?'demain':'dans '+due+' jours')+'</td><td class="n">réveil '+nx.wake+' · coucher '+nx.bed+'</td></tr><tr><td>Cible</td><td class="n">réveil '+r.wake+' · coucher '+r.bed+'</td></tr></table>'+
     '<p class="sm muted" style="margin:8px 0">Tiens ces heures aussi le week-end. Lumière du jour dès le réveil, écrans baissés la dernière heure : ce sont elles qui déplacent l\'horloge.</p>'+
-    '<div class="row" style="gap:8px"><button class="btn sm" data-a="recal|hold">Pas encore prêt : rester '+RECAL_DAYS+' jours de plus</button><button class="btn sm ghost" data-a="recal|stop">Arrêter</button></div></div>';
+    '<div class="row" style="gap:8px"><button class="btn sm" data-a="recal|hold">Pas encore prêt : rester '+RECAL_HOLD+' jours de plus</button><button class="btn sm ghost" data-a="recal|stop">Arrêter</button></div></div>';
 }
 function renderNow(){
   const C=compute(), p=C.p, sc=C.sc, d=logicalDate(), ctx=C.ctx, sp=ctx.sport;
@@ -1780,14 +1781,14 @@ document.addEventListener('click',ev=>{
     case 'tab': S.tab=a[1]; window.scrollTo(0,0); break;
     case 'start': S.start[a[1]]=1; break;
     case 'notice': S.notice=null; break;
-    case 'recal': if(S.profile&&S.profile.recal){ if(a[1]==='stop') S.profile.recal=null; else S.profile.recal.since=today(); } break;
+    case 'recal': if(S.profile&&S.profile.recal){ if(a[1]==='stop') S.profile.recal=null; else S.profile.recal.since=iso(new Date(logicalDate().getTime()+(RECAL_HOLD-recalEvery(S.profile.recal))*86400000)); } break;
     case 'code': checkCode(($('#codeIn')||{}).value).then(ok=>{ if(ok){ S.unlocked=true; save(); render(); } else { const m=$('#codeMsg'); if(m) m.textContent='Code non reconnu. Vérifie la saisie, majuscules et tirets compris.'; } }); return;
     case 'ob': { const v=isNaN(+a[2])||a[2]===''?a[2]:+a[2]; if(a[1].indexOf('.')>0){ const k=a[1].split('.'); d[k[0]][k[1]]=v; } else d[a[1]]=v; if(a[1]==='goal') d.ref=''; break; }
     case 'obtog': { const arr=d[a[1]], i=arr.indexOf(a[2]); if(i>=0) arr.splice(i,1); else arr.push(a[2]); break; }
     case 'obnext': if(el.disabled) return; if((OB_STEPS[S.ob.step]==='body'&&!bodyOK(d))||(OB_STEPS[S.ob.step]==='goal'&&!goalOK(d))) break; if(S.ob.step>=OB_STEPS.length-1) finishOB(); else S.ob.step++; window.scrollTo(0,0); break;
     case 'obprev': if(S.ob.step===0||(S.ob.editing&&S.ob.step<=OB_STEPS.indexOf('body'))){ if(S.profile){ S.ob.editing=false; S.ob.step=0; } } else S.ob.step--; window.scrollTo(0,0); break;
     case 'obstop': S.ob.stop=a[1]==='2'?'minor':a[1]==='1'; break;
-    case 'edit': S.ob.d=Object.assign(obDefaults(),JSON.parse(JSON.stringify(S.profile)),{batchDays:S.batch.days,batchDay:(S.batch.start+6)%7}); if(!S.ob.d.sport) S.ob.d.sport={type:'',dur:60,int:'mod',n:0}; { const r=S.profile.recal; S.ob.d.recalOn=!!r; S.ob.d.recalWake=r?r.wake:''; S.ob.d.recalStep=r?r.step:15; delete S.ob.d.recal; } S.ob.editing=true; S.ob.stop=false; S.ob.step=OB_STEPS.indexOf(a[1]); window.scrollTo(0,0); break;
+    case 'edit': S.ob.d=Object.assign(obDefaults(),JSON.parse(JSON.stringify(S.profile)),{batchDays:S.batch.days,batchDay:(S.batch.start+6)%7}); if(!S.ob.d.sport) S.ob.d.sport={type:'',dur:60,int:'mod',n:0}; { const r=S.profile.recal; S.ob.d.recalOn=!!r; S.ob.d.recalWake=r?r.wake:''; S.ob.d.recalEvery=r?recalEvery(r):1; delete S.ob.d.recal; } S.ob.editing=true; S.ob.stop=false; S.ob.step=OB_STEPS.indexOf(a[1]); window.scrollTo(0,0); break;
     case 'coach': coachSend(); return;
     case 'tap': tap(a[1]); break;
     case 'sim': S.sim=null; break;
