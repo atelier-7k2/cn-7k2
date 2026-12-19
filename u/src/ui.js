@@ -5,7 +5,7 @@
 (function(){
 "use strict";
 const K=KS, pm=K.pm, fm=K.fm, F=K.FOODS;
-const KEY='keystone_u_v1', VERSION='1.44';
+const KEY='keystone_u_v1', VERSION='1.45';
 /* ---------- réglages de mise sur le marché (vides = app ouverte à tous) ----------
    payUrl      : lien de paiement (ex. lien Stripe). Vide = aucun accès payant.
    price       : libellé du prix affiché, ex. « 9 € par mois ».
@@ -460,7 +460,7 @@ function decide(C){
   else if(run){ cards.push(mealCard(C,run)); }
   else if(T.din!=null||C.mode==='skip'||now>=sc.L.skip){
     const sl=K.sleepPlanned(C.ctx,p), r=K.sleepRange(p.age);
-    if(T.din==null&&!C.ctx.soiree) cards.push({tone:'sleep',primary:true,ic:'',title:'Trop tard pour dîner',lines:['Ton coucher est trop proche pour digérer un repas. Saute le dîner : tu dormiras mieux, et tu rattraperas au petit-déj.','Si la faim t\'empêche de dormir : '+(K.has(p,'milk')?'un yaourt de soja nature':'150 g de skyr nature')+', rien d\'autre.'],why:'Manger juste avant de dormir dégrade le sommeil. Un mauvais sommeil coûte plus cher demain qu\'un dîner sauté ce soir.'});
+    if(T.din==null&&!C.ctx.soiree) cards.push({tone:'sleep',primary:true,ic:'',title:'Trop tard pour dîner',lines:['Ton coucher est trop proche pour digérer un repas. Saute le dîner : tu dormiras mieux, et ton petit-déjeuner de demain reste celui du plan, sans rien rattraper.','Si la faim t\'empêche de dormir : '+(K.has(p,'milk')?'un yaourt de soja nature':'150 g de skyr nature')+', rien d\'autre.'],why:'Manger juste avant de dormir dégrade le sommeil. Un mauvais sommeil coûte plus cher demain qu\'un dîner sauté ce soir.'});
     else cards.push({tone:'sleep',primary:true,ic:'',title:C.ctx.soiree&&T.din==null?'Soirée en cours':'Dîner pris, soirée libre',lines:['Plus rien à manger ce soir. Retour au calme à <b>'+fm(sc.bed-windOf(p))+'</b> : lumière basse, écrans coupés.','Coucher prévu à <b>'+fm(sc.bed)+'</b>, soit <b>'+gap(sl)+'</b> de sommeil.'+(sl<r[0]*60?' C\'est sous le repère de '+r[0]+' h : avance ton coucher si tu peux.':'')]});
   }
   else if(!sc.pdSkip&&!sc.pdGone&&T.pd==null&&T.dej==null){ cards.push(mealCard(C,'pd')); }
@@ -663,7 +663,7 @@ function renderNow(){
   let h=(S.notice?'<div class="banner"><span></span><div>'+S.notice+' <a href="#" data-a="notice">Compris</a></div></div>':'')+(S.sim?'<div class="banner warn"><span></span><div><b>Heure simulée : '+S.sim+'.</b> Ce que tu vois n\'est pas calé sur l\'heure réelle. <a href="#" data-a="sim">Revenir à l\'heure réelle</a></div></div>':'')+
     '<div class="card hero"><div class="sub">'+hello+(p.name?' '+esc(p.name):'')+', '+K.DOW_FR[d.getDay()]+' '+d.getDate()+' '+FR_MON[d.getMonth()]+'</div><div class="clock">'+fm(C.now)+'</div>'+
     '<div class="meta"><span class="chip"><i>Énergie'+(C.boosted?' + sport':'')+'</i>'+nf(C.kcal)+' kcal</span><span class="chip"><i>Protéines min.</i>'+C.base.T.p+' g</span><span class="chip"><i>Coucher</i>'+fm(sc.bed)+'</span><span class="chip"><i>Sommeil</i>'+gap(slp)+'</span></div></div>';
-  h+=startCard(C)+lenCard()+driftCard()+recalCard(p)+decide(C).map(vcard).join('')+coachCard(C);
+  h+=startCard(C)+(lenCard()||ideasCard())+driftCard()+recalCard(p)+decide(C).map(vcard).join('')+coachCard(C);
   h+='<div class="card tight"><h2 style="margin-bottom:2px">Tes horaires aujourd\'hui</h2><p class="sm muted" style="margin:0 0 4px">Touche un repas quand tu commences à manger, puis encore quand tu as fini : l\'app recale la suite de ta journée. Un troisième appui efface.</p>'+
     schedRow(C,'pd','Petit-déj','')+schedRow(C,'dej','Déjeuner',p.coverage==='soir'?'repas libre':'')+schedRow(C,'snack',C.col?'Collation':'Snack','')+schedRow(C,'din','Dîner','')+
     '<p class="sm muted" style="margin:10px 0 0">Retour au calme à <b>'+fm(sc.bed-windOf(p))+'</b> · coucher à <b>'+fm(sc.bed)+'</b></p>'+
@@ -929,6 +929,13 @@ function frzMax(p,opt){ const cap=FRZ.small.cap; let box=3,bag=3;
 function batchMax(p,opt){ const f=frzOf(p); if(f==='none') return 3; if(f==='full') return 7; try{ return frzMax(p,opt||{days:5,start:1,sessions:0,checked:{}}).box; }catch(e){ return 5; } }
 const dSince=d=>d?Math.round((new Date(today()+'T12:00')-new Date(d+'T12:00'))/86400000):-1;
 /* après le premier batch : proposer directement la durée maximale */
+/* ---------- pistes à l'étude : mêmes interrupteurs dans Profil et, une fois, sur l'écran Maintenant ---------- */
+function ideasHTML(){ return [['coach','Coach en langage naturel','« J\'ai mangé un bo bun ce midi, ça change mon dîner ? » Tu écris, il ajuste ton plan.'],['kit','Le kit Keystone','Tes bases déjà prêtes (bocaux, crudités, sauces) et tes protéines fraîches, livrées chez toi. Il ne te resterait qu\'à cuire la protéine, 5 minutes.'],['week','Plats du week-end','Un vrai plat de restaurant le samedi, calculé pour qu\'il reste dans ton plan.']].filter(x=>x[0]!=='coach'||!coachUrl()).map(x=>'<div class="toggle" style="border-top:1px solid var(--line)"><div><b style="font-size:14px">'+x[1]+'</b><div class="muted sm">'+x[2]+'</div></div><label class="switch"><input type="checkbox" data-b="interest.'+x[0]+'" '+(S.interest[x[0]]?'checked':'')+'><i></i></label></div>').join(''); }
+function ideasCard(){
+  if(S.ideasSeen||!S.profile) return ''; const from=S.since||S.first; if(!from||dSince(from)<7) return '';
+  return '<div class="card tight"><h2 style="margin-bottom:4px">Une semaine avec Keystone : ton avis oriente la suite</h2><p class="sm muted" style="margin:0 0 6px">Deux pistes que nous étudions, sans date ni promesse de sortie. Coche ce qui t\'intéresserait. Ton choix reste noté sur cet appareil, rien n\'est envoyé.</p>'+ideasHTML()+
+    '<div class="row" style="gap:8px;margin-top:12px"><button class="btn sm" data-a="ideas">C\'est noté</button><button class="btn sm ghost" data-a="ideas">Pas maintenant</button></div><p class="sm muted" style="margin:8px 0 0">Tu retrouves ces choix à tout moment dans ton profil, carte « À l\'étude ».</p></div>';
+}
 function lenCard(){
   const p=S.profile; if(!p) return '';
   const from=S.start.cookAt||S.since; if(!from||dSince(from)<S.batch.days-(S.start.cookAt?1:0)) return '';
@@ -1096,7 +1103,7 @@ function renderProfile(){
     '<div class="row" style="margin-top:12px"><button class="btn sm" data-a="edit|body">Modifier mon profil</button><button class="btn sm" data-a="edit|food">Aliments</button><button class="btn sm" data-a="weight">Mettre à jour mon poids</button></div></div>';
   h+='<div class="card tight" id="sec-system" style="scroll-margin-top:72px"><h2>Ton système</h2>'+Object.keys(K.SYSTEMS).map(k=>{ const s=K.SYSTEMS[k]; return '<button class="opt'+(p.system===k?' on':'')+'" data-a="set|profile.system|'+k+'"><span class="tag">'+s.tag+'</span><b>'+s.em+' '+s.n+'</b><span>'+s.d+'</span></button>'; }).join('')+'<p class="sm muted" style="margin-bottom:0">Tu peux changer à chaque batch. Si tu te lasses, monte d\'un cran plutôt que d\'abandonner.</p></div>';
   h+='<div class="card tight"><h2>À l\'étude</h2><p class="sm muted" style="margin-top:-4px">Des pistes que nous étudions, sans date ni promesse de sortie. Dis ce qui t\'intéresserait : ton choix reste noté sur cet appareil, rien n\'est envoyé.</p>'+
-    [['coach','Coach en langage naturel','« J\'ai mangé un bo bun ce midi, ça change mon dîner ? » Tu écris, il ajuste ton plan.'],['kit','Le kit Keystone','Tes bases déjà prêtes (bocaux, crudités, sauces) et tes protéines fraîches, livrées chez toi. Il ne te resterait qu\'à cuire la protéine, 5 minutes.'],['week','Plats du week-end','Un vrai plat de restaurant le samedi, calculé pour qu\'il reste dans ton plan.']].filter(x=>x[0]!=='coach'||!coachUrl()).map(x=>'<div class="toggle" style="border-top:1px solid var(--line)"><div><b style="font-size:14px">'+x[1]+'</b><div class="muted sm">'+x[2]+'</div></div><label class="switch"><input type="checkbox" data-b="interest.'+x[0]+'" '+(S.interest[x[0]]?'checked':'')+'><i></i></label></div>').join('')+'</div>';
+    ideasHTML()+'</div>';
   h+='<div class="card tight"><h2>Tes données</h2><p class="sm muted" style="margin-top:-4px">'+(coachUrl()?'Ton profil et ton suivi restent dans ce navigateur, sans compte. Seule exception : quand tu écris au coach, ton message et ton plan du jour lui sont envoyés pour qu\'il réponde.':'Tout reste dans ce navigateur. Aucun compte, aucun envoi.')+' Exporte de temps en temps : le fichier se réimporte sur un autre appareil.</p><div class="row"><button class="btn sm" data-a="export">Exporter</button><label class="btn sm" style="cursor:pointer">Importer<input type="file" accept="application/json,.json" id="impFile" style="display:none"></label><button class="btn sm danger" data-a="reset">Tout effacer</button></div></div>';
   if(CFG.feedbackUrl) h+='<div class="card tight"><h2>Ton avis compte</h2><p class="sm muted" style="margin-top:-4px">Deux minutes pour dire ce qui marche et ce qui coince. C\'est ce qui décide de la suite.</p><a class="btn pri block" href="'+esc(CFG.feedbackUrl)+'" target="_blank" rel="noopener">Donner mon avis</a></div>';
   h+='<details class="card tight"'+(S.sim?' open':'')+'><summary>Voir l\'app à une autre heure</summary><div class="sm" style="margin-top:8px"><p>Pour découvrir ce que l\'app te dira au déjeuner, au goûter ou le soir, sans attendre. Choisis une heure, puis ouvre l\'onglet Maintenant. Tes repas enregistrés ne sont pas modifiés.</p>'+
@@ -1191,6 +1198,7 @@ document.addEventListener('click',ev=>{
     case 'edit': S.ob.d=Object.assign(obDefaults(),JSON.parse(JSON.stringify(S.profile)),{batchDays:S.batch.days,batchDay:(S.batch.start+6)%7}); if(!S.ob.d.sport) S.ob.d.sport={type:'',dur:60,int:'mod',n:0}; { const r=S.profile.recal; S.ob.d.recalOn=!!r; S.ob.d.recalWake=r?r.wake:''; S.ob.d.recalEvery=r?recalEvery(r):1; delete S.ob.d.recal; } S.ob.editing=true; S.ob.stop=false; S.ob.step=OB_STEPS.indexOf(a[1]); window.scrollTo(0,0); break;
     case 'coach': if(_listening){ try{ _rec.stop(); }catch(e){} } coachSend(); return;
     case 'coachmic': coachMic(); return;
+    case 'ideas': S.ideasSeen=today(); break;
     case 'coachapply': coachApply(+a[1],a[2]==='undo'); break;
     case 'coachview': S.day.coachView=a[1]; break;
     case 'coachsay': coachSay(+a[1]); return;
