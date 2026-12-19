@@ -5,7 +5,7 @@
 (function(){
 "use strict";
 const K=KS, pm=K.pm, fm=K.fm, F=K.FOODS;
-const KEY='keystone_u_v1', VERSION='1.30';
+const KEY='keystone_u_v1', VERSION='1.31';
 /* ---------- réglages de mise sur le marché (vides = app ouverte à tous) ----------
    payUrl      : lien de paiement (ex. lien Stripe). Vide = aucun accès payant.
    price       : libellé du prix affiché, ex. « 9 € par mois ».
@@ -328,9 +328,10 @@ function renderOB(){
     h+=w.map(x=>'<div class="banner warn"><span></span><div>'+x+'</div></div>').join('');
   } else if(st==='batch'){
     h='<h2>Ton batch</h2><p class="lead">Une session de cuisine, plusieurs jours tranquilles. <b>À l\'avance</b> : les bases cuites (légumineuses, féculents, légumes vapeur). <b>À la minute</b>, le jour même : la protéine, en 5 à 10 min'+(d.coverage!=='soir'?', les crudités du midi (carotte, concombre, salade)':'')+' et la sauce. C\'est meilleur, et c\'est ce qui évite l\'effet « plat réchauffé ».</p>'+
-      (()=>{ const f=frzOf(d), bo={days:+d.batchDays||5,start:((+d.batchDay||0)+1)%7,sessions:0,checked:{}}; let B=null, dp=null; try{ dp=draftProfile(); B=K.batch(dp,bo); }catch(e){} const M=(f==='small'&&dp)?frzMax(dp,bo):{box:5,bag:5};
+      (()=>{ const f=frzOf(d), bo={days:+d.batchDays||5,start:((+d.batchDay||0)+1)%7,sessions:0,checked:{}}; let B=null, dp=null; try{ dp=draftProfile(); B=K.batch(dp,bo); }catch(e){} const M=(f==='small'&&dp)?frzMax(dp,bo):{box:5,bag:5}, mx=f==='none'?3:(f==='full'?7:M.box), xp=d.exp==='yes', nm=f==='small'?'compartiment':'congélateur';
         return '<div class="field"><label>Ton congélateur</label>'+Object.keys(FRZ).map(k=>opt('freezer',k,FRZ[k].n,FRZ[k].d,f,'')).join('')+'<span class="hint">C\'est lui qui fixe la durée de ton batch : au-delà de 3 jours, les boîtes passent au congélateur.</span></div>'+
-          '<div class="field"><label>Jours couverts par batch</label>'+seg('batchDays',[[3,'3'],[4,'4'],[5,'5'],[6,'6'],[7,'7']],d.batchDays)+'<span class="hint"><b>Conseillé pour toi : '+(f==='none'?'3 jours, deux sessions par semaine':(f==='small'?(M.box<5?M.box+' jours</b>, la durée qui rentre dans ton compartiment<b>':'5 jours pour démarrer</b>'+(M.box>5?', jusqu\'à '+M.box+' dans ton compartiment':'')+(M.bag>M.box?', '+M.bag+' avec des sachets à plat':'')+'<b>'):'5 jours pour démarrer</b>, 7 quand ta routine est rodée<b>'))+'.</b> '+(B?storeTxt(B):'')+' Compte environ '+gap(Math.round((40+16*d.batchDays)/5)*5)+' de cuisine pour '+d.batchDays+' jours.</span>'+(B?freezerMsg(dp,B,bo):'')+'</div>'; })()+
+          '<div class="field"><label>Ton expérience du batch cooking</label>'+seg('exp',[['new','Je débute'],['yes','J\'ai l\'habitude']],d.exp||'new')+'<span class="hint">Si tu as déjà l\'habitude, l\'app te cale d\'emblée sur la durée maximale.</span></div>'+
+          '<div class="field"><label>Jours couverts par batch</label>'+seg('batchDays',[[3,'3'],[4,'4'],[5,'5'],[6,'6'],[7,'7']],d.batchDays)+'<span class="hint"><b>Conseillé pour toi : '+(f==='none'?'3 jours, deux sessions par semaine.</b>':(xp||mx<=5||+d.batchDays===mx?mx+' jours</b>, le maximum de ton '+nm+(M.bag>mx?' en boîtes ('+M.bag+' avec des sachets à plat)':'')+'.':'5 jours pour ton premier batch.</b> Ton '+nm+' tient '+mx+' jours'+(M.bag>mx?' ('+M.bag+' avec des sachets à plat)':'')+' : l\'app te le proposera dès le premier batch terminé.'+(+d.batchDays!==mx?' <a href="#" data-a="ob|batchDays|'+mx+'">Passer à '+mx+' jours tout de suite</a>.':'')))+' '+(B?storeTxt(B):'')+' Compte environ '+gap(Math.round((40+16*d.batchDays)/5)*5)+' de cuisine pour '+d.batchDays+' jours.</span>'+(B?freezerMsg(dp,B,bo):'')+'</div>'; })()+
       '<div class="field"><label>Jour de cuisine</label><select data-d="batchDay">'+K.DOW_FR.map((n,i)=>'<option value="'+i+'"'+(+d.batchDay===i?' selected':'')+'>'+n[0].toUpperCase()+n.slice(1)+'</option>').join('')+'</select><span class="hint"><b>Conseillé : le dimanche</b>, pour couvrir toute la semaine de travail.</span></div>';
   } else if(st==='result'){
     const p=draftProfile(), T=K.targets(p), W=K.week(p), pl=K.basePlan(p,1), t=K.total(pl);
@@ -548,7 +549,7 @@ function renderNow(){
   let h=(S.notice?'<div class="banner"><span></span><div>'+S.notice+' <a href="#" data-a="notice">Compris</a></div></div>':'')+(S.sim?'<div class="banner warn"><span></span><div><b>Heure simulée : '+S.sim+'.</b> Ce que tu vois n\'est pas calé sur l\'heure réelle. <a href="#" data-a="sim">Revenir à l\'heure réelle</a></div></div>':'')+
     '<div class="card hero"><div class="sub">'+hello+(p.name?' '+esc(p.name):'')+', '+K.DOW_FR[d.getDay()]+' '+d.getDate()+' '+FR_MON[d.getMonth()]+'</div><div class="clock">'+fm(C.now)+'</div>'+
     '<div class="meta"><span class="chip"><i>Énergie'+(C.boosted?' + sport':'')+'</i>'+nf(C.kcal)+' kcal</span><span class="chip"><i>Protéines</i>'+C.base.T.p+' g</span><span class="chip"><i>Coucher</i>'+fm(sc.bed)+'</span><span class="chip"><i>Sommeil</i>'+gap(slp)+'</span></div></div>';
-  h+=startCard(C)+driftCard()+recalCard(p)+decide(C).map(vcard).join('')+coachCard(C);
+  h+=startCard(C)+lenCard()+driftCard()+recalCard(p)+decide(C).map(vcard).join('')+coachCard(C);
   h+='<div class="card tight"><h2 style="margin-bottom:2px">Tes horaires aujourd\'hui</h2><p class="sm muted" style="margin:0 0 4px">Touche un repas quand tu commences à manger, puis encore quand tu as fini : l\'app recale la suite de ta journée. Un troisième appui efface.</p>'+
     schedRow(C,'pd','Petit-déj','')+schedRow(C,'dej','Déjeuner',p.coverage==='soir'?'repas libre':'')+schedRow(C,'snack',C.col?'Collation':'Snack','')+schedRow(C,'din','Dîner','')+
     '<p class="sm muted" style="margin:10px 0 0">Retour au calme à <b>'+fm(sc.bed-windOf(p))+'</b> · coucher à <b>'+fm(sc.bed)+'</b></p>'+
@@ -809,6 +810,19 @@ const frzOf=p=>FRZ[p.freezer]?p.freezer:'full';
 function frzMax(p,opt){ const cap=FRZ.small.cap; let box=3,bag=3;
   for(let n=3;n<=7;n++){ try{ const x=freezerNeed(K.batch(p,Object.assign({},opt,{days:n,sessions:Math.min(opt.sessions||0,n)}))); if(x.L<=cap*0.85) box=n; if(x.Lbag<=cap) bag=n; }catch(e){} }
   return {box,bag:Math.max(box,bag)}; }
+/* plus longue durée de batch que le congélateur de ce profil accepte, en boîtes */
+function batchMax(p,opt){ const f=frzOf(p); if(f==='none') return 3; if(f==='full') return 7; try{ return frzMax(p,opt||{days:5,start:1,sessions:0,checked:{}}).box; }catch(e){ return 5; } }
+const dSince=d=>d?Math.round((new Date(today()+'T12:00')-new Date(d+'T12:00'))/86400000):-1;
+/* après le premier batch : proposer directement la durée maximale */
+function lenCard(){
+  const p=S.profile; if(!p) return '';
+  const from=S.start.cookAt||S.since; if(!from||dSince(from)<S.batch.days-(S.start.cookAt?1:0)) return '';
+  if(S.lenNudge&&dSince(S.lenNudge)<14) return '';
+  const mx=batchMax(p,S.batch); if(mx<=S.batch.days) return '';
+  return '<div class="card tight"><h2 style="margin-bottom:4px">Premier batch bouclé : vois plus grand</h2><p class="sm" style="margin:0 0 8px">Tu connais maintenant le déroulé. Ton '+(frzOf(p)==='small'?'compartiment':'congélateur')+' tient <b>'+mx+' jours</b> : en passant de '+S.batch.days+' à '+mx+', tu cuisines moins souvent pour le même résultat.</p>'+
+    '<p class="sm muted" style="margin:0 0 10px">Compte environ '+gap(Math.round((40+16*mx)/5)*5)+' de cuisine par session. Quantités, boîtes et liste de courses se recalculent tout de suite. Tu peux revenir en arrière dans l\'onglet Batch.</p>'+
+    '<div class="row" style="gap:8px"><button class="btn sm" data-a="lennudge|go">Passer à '+mx+' jours</button><button class="btn sm ghost" data-a="lennudge|later">Pas maintenant</button></div></div>';
+}
 function freezerNeed(B){
   const fz=B.boxes.filter(b=>b.store!=='frigo').map(b=>volOf(b.content)).concat(B.boost.map(b=>volOf([b]))), boxes=fz.length;
   const Lbox=fz.reduce((s,ml)=>s+BOX_L[boxSize(ml)]*1.5,0), Lb=fz.reduce((s,ml)=>s+ml/1000,0);   // boîte en verre : contenance × 1,5 (parois, couvercle, vides) ; sachet à plat : le volume du contenu
@@ -1016,7 +1030,7 @@ function tap(k){
 function finishOB(){
   const p=draftProfile();
   S.profile=p; S.batch.days=+S.ob.d.batchDays||5; S.batch.start=((+S.ob.d.batchDay||0)+1)%7; S.batch.sessions=p.sport?Math.min(+p.sport.n||0,S.batch.days):0;
-  S.ob.editing=false; S.ob.step=0;
+  if(!S.since) S.since=today(); S.ob.editing=false; S.ob.step=0;
   S.day.ctx.wake=p.wake; S.day.ctx.bed=p.bed; S.day.swap={}; S.tab='now';
 }
 document.addEventListener('click',ev=>{
@@ -1025,12 +1039,13 @@ document.addEventListener('click',ev=>{
   if(el.tagName==='A') ev.preventDefault();
   switch(a[0]){
     case 'tab': S.tab=a[1]; window.scrollTo(0,0); break;
-    case 'start': S.start[a[1]]=1; break;
+    case 'start': S.start[a[1]]=1; if(a[1]==='cook'&&!S.start.cookAt) S.start.cookAt=today(); break;
+    case 'lennudge': S.lenNudge=today(); if(a[1]==='go'&&S.profile){ const mx=batchMax(S.profile,S.batch); S.batch.days=mx; S.batch.checked={}; S.notice='Ton batch couvre maintenant '+mx+' jours : quantités, boîtes et liste de courses sont à jour.'; } break;
     case 'notice': S.notice=null; break;
     case 'sysnudge': S.sysNudge=today(); if(a[1]==='go'&&S.profile){ S.profile.system='equi'; S.day.swap={}; S.batch.checked={}; S.notice='Tu es passé en Équilibre : repas, batch et liste de courses sont à jour. Tu peux revenir en Focus dans ton profil.'; } break;
     case 'recal': if(S.profile&&S.profile.recal){ if(a[1]==='stop') S.profile.recal=null; else S.profile.recal.since=iso(new Date(logicalDate().getTime()+(RECAL_HOLD-recalEvery(S.profile.recal))*86400000)); } break;
     case 'code': checkCode(($('#codeIn')||{}).value).then(ok=>{ if(ok){ S.unlocked=true; save(); render(); } else { const m=$('#codeMsg'); if(m) m.textContent='Code non reconnu. Vérifie la saisie, majuscules et tirets compris.'; } }); return;
-    case 'ob': { const v=isNaN(+a[2])||a[2]===''?a[2]:+a[2]; if(a[1].indexOf('.')>0){ const k=a[1].split('.'); d[k[0]][k[1]]=v; } else d[a[1]]=v; if(a[1]==='goal') d.ref=''; if(a[1]==='freezer') d.batchDays=FRZ[v]?FRZ[v].days:5; break; }
+    case 'ob': { const v=isNaN(+a[2])||a[2]===''?a[2]:+a[2]; if(a[1].indexOf('.')>0){ const k=a[1].split('.'); d[k[0]][k[1]]=v; } else d[a[1]]=v; if(a[1]==='goal') d.ref=''; if(a[1]==='freezer'||a[1]==='exp'){ let mx=5; try{ mx=batchMax(draftProfile()); }catch(e){} d.batchDays=d.exp==='yes'?mx:Math.min(FRZ[frzOf(d)].days,mx); } break; }
     case 'obtog': { const arr=d[a[1]], i=arr.indexOf(a[2]); if(i>=0) arr.splice(i,1); else arr.push(a[2]); break; }
     case 'obnext': if(el.disabled) return; if((OB_STEPS[S.ob.step]==='body'&&!bodyOK(d))||(OB_STEPS[S.ob.step]==='goal'&&!goalOK(d))) break; if(S.ob.step>=OB_STEPS.length-1) finishOB(); else S.ob.step++; window.scrollTo(0,0); break;
     case 'obprev': if(S.ob.step===0||(S.ob.editing&&S.ob.step<=OB_STEPS.indexOf('body'))){ if(S.profile){ S.ob.editing=false; S.ob.step=0; } } else S.ob.step--; window.scrollTo(0,0); break;
