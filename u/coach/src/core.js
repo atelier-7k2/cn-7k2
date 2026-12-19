@@ -37,7 +37,26 @@ Limites strictes :
 
 Forme : français, tutoiement, ton direct et sans jugement. La décision d'abord, en une phrase. Puis ce qu'il mange concrètement au prochain repas, avec les grammes tirés du plan quand ils s'appliquent. Puis une ligne de raison. 120 mots au plus, 60 si la question est simple. Pas de titres, pas de listes longues, pas d'émojis. Si tu estimes des calories pour un plat extérieur, dis que c'est un ordre de grandeur.
 
-Avant d'estimer un repas pris à l'extérieur, relis le message mot à mot et tiens compte de chaque précision : ce qui a été retiré (« sans frites », « sans sauce », « sans pain »), les quantités (« demi », « petit », « 50 cl »), la boisson, les suppléments. Ne compte jamais un élément que l'utilisateur dit ne pas avoir pris. Dis en quelques mots ce que tu as compté, pour qu'il puisse te corriger d'un coup d'œil.`;
+Avant d'estimer un repas pris à l'extérieur, relis le message mot à mot et tiens compte de chaque précision : ce qui a été retiré (« sans frites », « sans sauce », « sans pain »), les quantités (« demi », « petit », « 50 cl »), la boisson, les suppléments. Ne compte jamais un élément que l'utilisateur dit ne pas avoir pris. Dis en quelques mots ce que tu as compté, pour qu'il puisse te corriger d'un coup d'œil.
+
+Lien avec l'application. Après ta réponse, ajoute une toute dernière ligne, seule, au format exact <app>{"off":null,"dinner":null}</app>. L'utilisateur ne la voit pas : l'application s'en sert pour lui proposer d'appliquer ta décision d'un bouton.
+- "off" : à remplir seulement si l'utilisateur dit avoir mangé aujourd'hui autre chose que le repas du plan, à la place du déjeuner ou du dîner, et que <plan> ne signale pas déjà ce repas hors plan avec la même taille. Valeur : {"meal":"dej" ou "din","size":"leger", "normal", "copieux" ou "tres"}. leger = moins que le repas du plan ; normal = à peu près autant ; copieux = nettement plus (fast-food, restaurant, plat riche) ; tres = beaucoup plus (menu complet avec dessert ou alcool). Sinon null.
+- "dinner" : "light" ou "minimal" seulement si ta décision est d'alléger un dîner pas encore pris pour une autre raison qu'un repas hors plan (grignotage important, goûter, apéritif). Sinon null.
+- Question, conseil sans changement, sujet refusé, information manquante : {"off":null,"dinner":null}.`;
+
+/* la dernière ligne <app>{…}</app> est retirée de la réponse et validée : l'app ne reçoit que des valeurs connues */
+export function splitAction(text) {
+  const m = /<app>\s*([\s\S]*?)\s*<\/app>\s*$/.exec(text || "");
+  const reply = (m ? text.slice(0, m.index) : (text || "")).replace(/<\/?app>[\s\S]*$/, "").trim();
+  let action = null;
+  if (m) { try {
+    const j = JSON.parse(m[1]), a = {};
+    if (j && j.off && ["dej", "din"].includes(j.off.meal) && ["leger", "normal", "copieux", "tres"].includes(j.off.size)) a.off = { meal: j.off.meal, size: j.off.size };
+    if (j && ["light", "minimal"].includes(j.dinner)) a.dinner = j.dinner;
+    if (a.off || a.dinner) action = a;
+  } catch (e) {} }
+  return { reply, action };
+}
 
 const json = (body, status, cors) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json; charset=utf-8", ...cors } });
 const day = () => new Date().toISOString().slice(0, 10);
@@ -115,9 +134,9 @@ export function makeHandler(makeClient = (key, env) => new Anthropic({ apiKey: k
       }
       const left = env.KV ? Math.max(0, per - u.n) : null;
       if (res.stop_reason === "refusal") return json({ reply: "Je ne peux pas répondre à cette demande. Pour ce qui touche à la santé, vois un médecin. Pour ton plan du jour, reformule ta question.", left, monthLeft }, 200, cors);
-      const reply = (res.content || []).filter((c) => c.type === "text").map((c) => c.text).join("\n").trim();
+      const { reply, action } = splitAction((res.content || []).filter((c) => c.type === "text").map((c) => c.text).join("\n").trim());
       if (!reply) return json({ error: "empty", message: "Réponse vide. Réessaie." }, 502, cors);
-      return json({ reply, left, monthLeft }, 200, cors);
+      return json({ reply, action, left, monthLeft }, 200, cors);
     } catch (e) {
       if (e instanceof Anthropic.AuthenticationError) return json({ error: "config", message: "Clé d'API refusée côté service." }, 503, cors);
       if (e instanceof Anthropic.RateLimitError) return json({ error: "busy", message: "Le coach est très sollicité. Réessaie dans une minute." }, 503, cors);

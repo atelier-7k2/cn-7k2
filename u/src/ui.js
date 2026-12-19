@@ -5,7 +5,7 @@
 (function(){
 "use strict";
 const K=KS, pm=K.pm, fm=K.fm, F=K.FOODS;
-const KEY='keystone_u_v1', VERSION='1.41';
+const KEY='keystone_u_v1', VERSION='1.42';
 /* ---------- réglages de mise sur le marché (vides = app ouverte à tous) ----------
    payUrl      : lien de paiement (ex. lien Stripe). Vide = aucun accès payant.
    price       : libellé du prix affiché, ex. « 9 € par mois ».
@@ -120,7 +120,8 @@ function compute(){
   let off=null;
   if(ctx.off){ const planned=(ctx.off.meal==='dej'?base.dej:base.din).target.kcal; off=K.offPlan(planned,ctx.off.size); off.meal=ctx.off.meal; }
   const boosted=!!(b&&b.extra>0);
-  const mode=K.dinnerMode(sc,ctx,S.day.T,now,off&&off.meal==='dej'?off:null,boosted);
+  let mode=K.dinnerMode(sc,ctx,S.day.T,now,off&&off.meal==='dej'?off:null,boosted);
+  if(ctx.dinForce&&(mode==='base'||mode==='boost'||(mode==='light'&&ctx.dinForce==='minimal'))) mode=ctx.dinForce;   // décision prise avec le coach : elle ne fait qu'alléger, jamais l'inverse
   let dej=base.dej, din=base.din;
   if(boosted){ dej=K.applyBoost(dej,b.add.dej,b.prot==='dej',K.mainStarch(p,'dej')); din=K.applyBoost(din,b.add.din,b.prot==='din',K.mainStarch(p,'din')); }
   /* ce qui se mange autour de la séance : compté dans le total du jour */
@@ -429,8 +430,8 @@ function mealCard(C,k){
     if(m.type==='own') c.lines.push(k==='pd'?'Garde des protéines ('+[K.dietOK('egg',C.p)?'œufs':'',K.has(C.p,'milk')?'yaourt de soja':'skyr, fromage blanc'].filter(Boolean).join(', ')+') et évite le sucré seul : c\'est lui qui crée le creux de 11 h.':ownGuide(C.p));
     return c;
   }
-  if(k==='din'&&C.mode==='light'){ c.tone='adjust'; c.title='Dîner allégé'; c.why=C.off&&C.off.mode==='light'?C.off.txt:(sc.lateLunch?'Ton déjeuner a fini tard : on allège le dîner au lieu de le décaler, pour ne pas empiler la digestion.':(C.ctx.faim==='peu'?'Peu de faim aujourd\'hui : version allégée, protéine intacte.':'Ton coucher approche : moins de féculent et de gras pour protéger ton sommeil.')); }
-  if(k==='din'&&C.mode==='minimal'){ c.tone='adjust'; c.title='Dîner minimal'; c.why=C.off&&C.off.mode==='minimal'?C.off.txt:'Trop près du coucher pour un vrai repas : protéine et légumes seulement.'; }
+  if(k==='din'&&C.mode==='light'){ c.tone='adjust'; c.title='Dîner allégé'; c.why=C.ctx.dinForce==='light'&&!(C.off&&C.off.mode==='light')?'Décision prise avec le coach : moins de féculent et de gras ce soir, protéine et légumes intacts.':C.off&&C.off.mode==='light'?C.off.txt:(sc.lateLunch?'Ton déjeuner a fini tard : on allège le dîner au lieu de le décaler, pour ne pas empiler la digestion.':(C.ctx.faim==='peu'?'Peu de faim aujourd\'hui : version allégée, protéine intacte.':'Ton coucher approche : moins de féculent et de gras pour protéger ton sommeil.')); }
+  if(k==='din'&&C.mode==='minimal'){ c.tone='adjust'; c.title='Dîner minimal'; c.why=C.ctx.dinForce==='minimal'&&!(C.off&&C.off.mode==='minimal')?'Décision prise avec le coach : protéine et légumes seulement ce soir.':C.off&&C.off.mode==='minimal'?C.off.txt:'Trop près du coucher pour un vrai repas : protéine et légumes seulement.'; }
   if(k==='din'&&C.mode==='boost'){ c.tone='boost'; c.title='Dîner de récupération'; }
   c.html=groupedHTML(k,m)+macroHTML(m.mac);
   if(m.boost&&(m.boost.g||m.boost.protG)) c.lines.push((C.boosted?'Booster inclus : ':'Faim forte : ')+(m.boost.g?'+'+qty({food:m.boost.food,g:m.boost.g,role:'starch'}).replace(/<small>.*<\/small>/,'')+' de '+F[m.boost.food].n.toLowerCase():'')+(m.boost.g&&m.boost.protG?' et ':'')+(m.boost.protG?'protéine en portion pleine':'')+'.');
@@ -576,17 +577,38 @@ function coachContext(C){
   const sp=C.ctx.sport; L.push(sp?'Sport déclaré aujourd\'hui : '+K.SPORT_FR[sp.type]+', '+sp.dur+' min, intensité '+K.INT_FR[sp.int]+', à '+sp.time+(C.boosted?'. Booster : +'+nf(C.b.extra)+' kcal.':'. Séance légère, pas de booster.'):'Aucun sport déclaré aujourd\'hui.');
   if(C.ctx.off) L.push('Repas hors plan déjà déclaré : '+(C.ctx.off.meal==='dej'?'ce midi':'ce soir')+', taille '+K.OFF_SIZE[C.ctx.off.size].n.toLowerCase()+'.');
   if(C.ctx.soiree) L.push('Soirée ou repas social prévu ce soir.');
+  if(C.ctx.dinForce) L.push('Dîner déjà passé en version '+(C.ctx.dinForce==='light'?'allégée':'minimale')+' sur décision du coach.');
   L.push('Système : '+K.SYSTEMS[p.system].n+'. Batch de '+S.batch.days+' jours.');
   try{ const ds=Object.keys(S.log||{}).filter(d=>d<S.day.date).sort().slice(-7); if(ds.length) L.push('Jours précédents (date : repas du plan pris, repas hors plan, repas remplacés) : '+ds.map(d=>{ const x=S.log[d]||{}; return d.slice(5)+' : '+(x.meals||0)+', '+(x.off||0)+', '+(x.sw||0); }).join(' ; ')+'.'); }catch(e){}
   return L.join('\n').slice(0,6500);
 }
+/* ---------- décision du coach applicable d'un bouton : seules des valeurs connues passent ---------- */
+function coachAct(a){ if(!a||typeof a!=='object') return null; const o={};
+  if(a.off&&(a.off.meal==='dej'||a.off.meal==='din')&&K.OFF_SIZE[a.off.size]) o.off={meal:a.off.meal,size:a.off.size};
+  if(a.dinner==='light'||a.dinner==='minimal') o.dinner=a.dinner;
+  return o.off||o.dinner?o:null; }
+function actLabel(a){ const t=[]; if(a.off) t.push((a.off.meal==='dej'?'déjeuner':'dîner')+' hors plan, '+K.OFF_SIZE[a.off.size].n.toLowerCase()); if(a.dinner) t.push('dîner '+(a.dinner==='light'?'allégé':'minimal')+' ce soir'); return t.join(' · '); }
+function actCurrent(a){ const c=S.day.ctx; return (!a.off||(c.off&&c.off.meal===a.off.meal&&c.off.size===a.off.size))&&(!a.dinner||c.dinForce===a.dinner); }
+function coachApply(i,undo){
+  const m=(S.day.coach||[])[i], c=S.day.ctx; if(!m||!m.act) return; const a=m.act;
+  if(undo){ if(!m.prev) return; c.off=m.prev.off; c.dinForce=m.prev.dinForce; if(m.prev.k){ if(m.prev.T==null){ delete S.day.T[m.prev.k]; delete S.day.E[m.prev.k]; } else { S.day.T[m.prev.k]=m.prev.T; S.day.E[m.prev.k]=m.prev.E; } } delete m.prev; m.done=0; S.notice=null; return; }
+  const k=a.off?a.off.meal:null; m.prev={off:c.off?Object.assign({},c.off):null,dinForce:c.dinForce||null,k,T:k?S.day.T[k]:null,E:k?S.day.E[k]:null};
+  if(a.off){ c.off={meal:a.off.meal,size:a.off.size}; if(S.day.T[k]==null){ S.day.T[k]=nowMin(); S.day.E[k]=nowMin()+15; } }
+  if(a.dinner) c.dinForce=a.dinner;
+  (S.day.coach||[]).forEach((x,j)=>{ if(j!==i&&x.done){ x.done=0; delete x.prev; } });
+  m.done=1; S.notice='Ta journée est à jour : '+actLabel(a)+'. '+(a.off?'L\'écart est compté dans ton Suivi.':'');
+}
+function actHTML(m,i){ if(!m.act) return ''; const a=m.act;
+  if(m.done) return '<p class="sm" style="margin:-2px 0 8px"><b>Appliqué à ta journée</b> <span class="muted">· '+actLabel(a)+'</span> · <a href="#" data-a="coachapply|'+i+'|undo">Annuler</a></p>';
+  if(actCurrent(a)) return '<p class="sm muted" style="margin:-2px 0 8px">Déjà pris en compte dans ta journée.</p>';
+  return '<p style="margin:0 0 10px"><button class="btn sm" data-a="coachapply|'+i+'">Appliquer à ma journée</button> <span class="sm muted">'+actLabel(a)+'</span></p>'; }
 function coachCard(C){
   if(!coachUrl()) return '';
   const th=S.day.coach||[], left=S.day.coachLeft, cm=S.coachMonth&&S.coachMonth.m===new Date().toISOString().slice(0,7)?S.coachMonth.left:null;
   return '<div class="card tight" id="coach"><div class="row between" style="align-items:baseline"><h2 style="margin:0">Coach</h2>'+(cm===0?'<span class="sm muted">Plafond du mois atteint</span>':left!=null?'<span class="sm muted" style="text-align:right">'+left+' restant'+(left>1?'s':'')+' aujourd\'hui'+(cm!=null?' · '+cm+' ce mois':'')+'</span>':'')+'</div>'+
     '<p class="sm muted" style="margin:6px 0 10px">Un imprévu ? Dis-le ou écris-le, comme tu le dirais à un coach : « J\'ai mangé un bo bun ce midi, ça change mon dîner ? »</p>'+
     (()=>{ if(!th.length) return ''; const v=S.day.coachView||'last', n=Math.ceil(th.length/2), from=v==='all'?0:Math.max(0,th.length-2);
-      const msg=(m,i)=>'<div class="'+(m.role==='user'?'banner':'why')+'" style="margin:8px 0;white-space:pre-wrap">'+(m.role==='user'?'<span></span><div>':'')+esc(m.role==='user'?m.content:m.content.replace(/\*\*|__|^#+\s*/gm,''))+(m.role==='user'?'</div>':'')+'</div>'+(m.role!=='user'&&TTS?'<p style="margin:-2px 0 8px"><a href="#" class="sm" data-a="coachsay|'+i+'">'+(_saying===i?'Arrêter la lecture':'Écouter la réponse')+'</a></p>':'');
+      const msg=(m,i)=>'<div class="'+(m.role==='user'?'banner':'why')+'" style="margin:8px 0;white-space:pre-wrap">'+(m.role==='user'?'<span></span><div>':'')+esc(m.role==='user'?m.content:m.content.replace(/\*\*|__|^#+\s*/gm,''))+(m.role==='user'?'</div>':'')+'</div>'+(m.role!=='user'?actHTML(m,i):'')+(m.role!=='user'&&TTS?'<p style="margin:-2px 0 8px"><a href="#" class="sm" data-a="coachsay|'+i+'">'+(_saying===i?'Arrêter la lecture':'Écouter la réponse')+'</a></p>':'');
       if(v==='min') return '<p class="sm" style="margin:0 0 10px"><a href="#" data-a="coachview|last">Afficher la conversation du jour</a> <span class="muted">· '+n+' échange'+(n>1?'s':'')+'</span></p>';
       return (from>0?'<p class="sm" style="margin:0 0 4px"><a href="#" data-a="coachview|all">Voir les '+(n-1)+' échange'+(n-1>1?'s':'')+' précédent'+(n-1>1?'s':'')+'</a></p>':'')+th.map((m,i)=>i<from?'':msg(m,i)).join('')+
         '<p class="sm" style="margin:0 0 6px">'+(v==='all'&&n>1?'<a href="#" data-a="coachview|last">Ne garder que le dernier échange</a> · ':'')+'<a href="#" data-a="coachview|min">Réduire la conversation</a></p>'; })()+
@@ -604,7 +626,7 @@ async function coachSend(){
   try{
     const r=await fetch(coachUrl()+'/coach',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({uid:S.uid,message:msg,context:coachContext(compute()),history:th.slice(-6).map(m=>({role:m.role,content:m.content.slice(0,1900)}))})});
     const j=await r.json().catch(()=>({}));
-    if(r.ok&&j.reply){ th.push({role:'user',content:msg},{role:'assistant',content:j.reply}); if(th.length>20) th.splice(0,th.length-20); _coachDraft=''; S.day.coachView='last'; if(j.left!=null) S.day.coachLeft=j.left; }
+    if(r.ok&&j.reply){ th.push({role:'user',content:msg},Object.assign({role:'assistant',content:j.reply},coachAct(j.action)?{act:coachAct(j.action)}:{})); if(th.length>20) th.splice(0,th.length-20); _coachDraft=''; S.day.coachView='last'; if(j.left!=null) S.day.coachLeft=j.left; }
     if(j.monthLeft!=null) S.coachMonth={m:new Date().toISOString().slice(0,7),left:j.monthLeft};
     else { _coachErr=j.message||'Le coach n\'a pas pu répondre. Réessaie dans un instant.'; if(j.error==='limit'||j.error==='month') S.day.coachLeft=0; }
   }catch(e){ _coachErr='Pas de connexion au coach. Ton plan reste valable : vérifie ta connexion et réessaie.'; }
@@ -1147,6 +1169,7 @@ document.addEventListener('click',ev=>{
     case 'edit': S.ob.d=Object.assign(obDefaults(),JSON.parse(JSON.stringify(S.profile)),{batchDays:S.batch.days,batchDay:(S.batch.start+6)%7}); if(!S.ob.d.sport) S.ob.d.sport={type:'',dur:60,int:'mod',n:0}; { const r=S.profile.recal; S.ob.d.recalOn=!!r; S.ob.d.recalWake=r?r.wake:''; S.ob.d.recalEvery=r?recalEvery(r):1; delete S.ob.d.recal; } S.ob.editing=true; S.ob.stop=false; S.ob.step=OB_STEPS.indexOf(a[1]); window.scrollTo(0,0); break;
     case 'coach': if(_listening){ try{ _rec.stop(); }catch(e){} } coachSend(); return;
     case 'coachmic': coachMic(); return;
+    case 'coachapply': coachApply(+a[1],a[2]==='undo'); break;
     case 'coachview': S.day.coachView=a[1]; break;
     case 'coachsay': coachSay(+a[1]); return;
     case 'tap': tap(a[1]); break;

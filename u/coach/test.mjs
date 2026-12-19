@@ -1,6 +1,6 @@
 import assert from "node:assert";
 import Anthropic from "@anthropic-ai/sdk";
-import { makeHandler, validate, SYSTEM, LIMITS } from "./src/core.js";
+import { makeHandler, validate, SYSTEM, LIMITS, splitAction } from "./src/core.js";
 const kv = () => { const m = new Map(); return { get: async (k) => m.get(k) ?? null, put: async (k, v) => { m.set(k, v); }, m }; };
 let last = null, mode = "ok"; const calls = [];
 const fake = () => ({ beta: { messages: { create: async (p) => { last = p;
@@ -11,6 +11,7 @@ const fake = () => ({ beta: { messages: { create: async (p) => { last = p;
   if (mode === "net") throw new Anthropic.APIConnectionError({ message: "x" });
   if (mode === "refusal") return { stop_reason: "refusal", content: [] };
   if (mode === "empty") return { stop_reason: "end_turn", content: [{ type: "thinking", thinking: "" }] };
+  if (mode === "act") return { stop_reason: "end_turn", content: [{ type: "text", text: "Plus rien ce soir.\n<app>{\"off\":{\"meal\":\"din\",\"size\":\"copieux\"},\"dinner\":null}</app>" }] };
   return { stop_reason: "end_turn", content: [{ type: "thinking", thinking: "" }, { type: "text", text: "Dîner allégé ce soir." }] }; } } } });
 const h = makeHandler(fake);
 const O = "https://atelier-7k2.github.io";
@@ -65,3 +66,16 @@ console.log("coach service : tous les tests passent");
   mode = "nomodel"; calls.length = 0;
   r2 = await h(req({ ...ok, uid: "model-test-03" }, { ip: "9.9.9.3" }), { ANTHROPIC_API_KEY: "k", KV: kv() }); j2 = await r2.json(); assert.equal(r2.status, 200); assert.equal(j2.reply, "Dîner allégé ce soir."); assert.deepEqual(calls, ["claude-opus-5-5", "claude-sonnet-5-5"]);
   mode = "ok"; console.log("modèle, effort et repli : ok"); }
+
+/* décision exploitable par l'app : extraite, validée, retirée du texte */
+{ assert.deepEqual(splitAction('Ok.\n<app>{"off":{"meal":"din","size":"copieux"},"dinner":null}</app>'), { reply: "Ok.", action: { off: { meal: "din", size: "copieux" } } });
+  assert.deepEqual(splitAction('Ok.\n<app>{"off":null,"dinner":"light"}</app>\n'), { reply: "Ok.", action: { dinner: "light" } });
+  assert.deepEqual(splitAction('Ok.\n<app>{"off":null,"dinner":null}</app>'), { reply: "Ok.", action: null });
+  assert.deepEqual(splitAction('Ok.\n<app>{"off":{"meal":"x","size":"enorme"},"dinner":"skip","evil":"<script>"}</app>'), { reply: "Ok.", action: null });
+  assert.deepEqual(splitAction('Ok.\n<app>pas du json</app>'), { reply: "Ok.", action: null });
+  assert.deepEqual(splitAction("Sans balise."), { reply: "Sans balise.", action: null });
+  assert.equal(splitAction("Coupé <app>{\"off\":").reply, "Coupé");
+  mode = "act"; const r4 = await h(req({ ...ok, uid: "action-test-01" }, { ip: "9.9.8.1" }), { ANTHROPIC_API_KEY: "k", KV: kv() }); const j4 = await r4.json();
+  assert.equal(j4.reply, "Plus rien ce soir."); assert.deepEqual(j4.action, { off: { meal: "din", size: "copieux" } }); mode = "ok";
+  const r5 = await h(req({ ...ok, uid: "action-test-02" }, { ip: "9.9.8.2" }), { ANTHROPIC_API_KEY: "k", KV: kv() }); assert.equal((await r5.json()).action, null);
+  console.log("décision pour l'app : ok"); }
