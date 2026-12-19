@@ -5,7 +5,7 @@
 (function(){
 "use strict";
 const K=KS, pm=K.pm, fm=K.fm, F=K.FOODS;
-const KEY='keystone_u_v1', VERSION='1.39';
+const KEY='keystone_u_v1', VERSION='1.40';
 /* ---------- réglages de mise sur le marché (vides = app ouverte à tous) ----------
    payUrl      : lien de paiement (ex. lien Stripe). Vide = aucun accès payant.
    price       : libellé du prix affiché, ex. « 9 € par mois ».
@@ -511,6 +511,29 @@ function schedRow(C,k,label,sub){
 }
 /* ---------- coach en langage naturel : le message et le plan du jour partent vers le service intermédiaire, jamais de clé ici ---------- */
 let _coachDraft='', _coachBusy=false, _coachErr='';
+/* ---------- voix : dictée par le navigateur quand il la propose, lecture de la réponse par la synthèse de l'appareil. Aucun son ne passe par le service du coach. ---------- */
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition||null, TTS=('speechSynthesis' in window)&&('SpeechSynthesisUtterance' in window);
+let _rec=null, _listening=false, _micHint='', _saying=-1;
+function coachMic(){
+  if(_listening){ try{ _rec.stop(); }catch(e){} return; }
+  if(!SR){ _micHint='Ici, la dictée passe par ton clavier : touche le champ, puis le micro en bas du clavier.'; render(); return; }
+  const base=_coachDraft?_coachDraft.replace(/\s+$/,'')+' ':'';
+  try{
+    _rec=new SR(); _rec.lang='fr-FR'; _rec.interimResults=true; _rec.continuous=false; _rec.maxAlternatives=1;
+    _rec.onresult=ev=>{ let t=''; for(let i=0;i<ev.results.length;i++) t+=ev.results[i][0].transcript; _coachDraft=(base+t).slice(0,600); const el=document.getElementById('coachIn'); if(el) el.value=_coachDraft; };
+    _rec.onerror=ev=>{ _micHint=ev.error==='not-allowed'||ev.error==='service-not-allowed'?'Micro refusé. Autorise-le pour ce site dans les réglages du navigateur, ou utilise le micro de ton clavier.':(ev.error==='no-speech'?'Je n\'ai rien entendu. Réessaie, ou utilise le micro de ton clavier.':'La dictée n\'est pas disponible ici. Touche le champ, puis le micro en bas de ton clavier.'); };
+    _rec.onend=()=>{ _listening=false; render(); };
+    _micHint=''; _listening=true; _rec.start(); render();
+  }catch(e){ _listening=false; _micHint='La dictée n\'est pas disponible ici. Touche le champ, puis le micro en bas de ton clavier.'; render(); }
+}
+function coachSay(i){
+  if(!TTS) return; const th=S.day.coach||[], m=th[i];
+  speechSynthesis.cancel(); if(_saying===i||!m){ _saying=-1; render(); return; }
+  const u=new SpeechSynthesisUtterance(m.content.replace(/[*_#`]/g,'')); u.lang='fr-FR'; u.rate=1;
+  const v=(speechSynthesis.getVoices()||[]).filter(x=>/^fr/i.test(x.lang)); if(v.length) u.voice=v.find(x=>x.lang==='fr-FR')||v[0];
+  u.onend=u.onerror=()=>{ if(_saying===i){ _saying=-1; render(); } };
+  _saying=i; speechSynthesis.speak(u); render();
+}
 function coachUrl(){ return S.coachOff?'':(CFG.coachUrl||S.coachUrl||'').replace(/\/+$/,''); }
 function coachSetup(){
   try{ const q=new URLSearchParams(location.search).get('coach'); if(q==null) return;
@@ -538,12 +561,13 @@ function coachCard(C){
   if(!coachUrl()) return '';
   const th=S.day.coach||[], left=S.day.coachLeft, cm=S.coachMonth&&S.coachMonth.m===new Date().toISOString().slice(0,7)?S.coachMonth.left:null;
   return '<div class="card tight" id="coach"><div class="row between" style="align-items:baseline"><h2 style="margin:0">Coach</h2>'+(cm===0?'<span class="sm muted">Plafond du mois atteint</span>':left!=null?'<span class="sm muted" style="text-align:right">'+left+' restant'+(left>1?'s':'')+' aujourd\'hui'+(cm!=null?' · '+cm+' ce mois':'')+'</span>':'')+'</div>'+
-    '<p class="sm muted" style="margin:6px 0 10px">Un imprévu ? Écris-le comme tu le dirais : « J\'ai mangé un bo bun ce midi, ça change mon dîner ? »</p>'+
-    th.map(m=>'<div class="'+(m.role==='user'?'banner':'why')+'" style="margin:8px 0;white-space:pre-wrap">'+(m.role==='user'?'<span></span><div>':'')+esc(m.content)+(m.role==='user'?'</div>':'')+'</div>').join('')+
+    '<p class="sm muted" style="margin:6px 0 10px">Un imprévu ? Dis-le ou écris-le, comme tu le dirais à un coach : « J\'ai mangé un bo bun ce midi, ça change mon dîner ? »</p>'+
+    th.map((m,i)=>'<div class="'+(m.role==='user'?'banner':'why')+'" style="margin:8px 0;white-space:pre-wrap">'+(m.role==='user'?'<span></span><div>':'')+esc(m.role==='user'?m.content:m.content.replace(/\*\*|__|^#+\s*/gm,''))+(m.role==='user'?'</div>':'')+'</div>'+(m.role!=='user'&&TTS?'<p style="margin:-2px 0 8px"><a href="#" class="sm" data-a="coachsay|'+i+'">'+(_saying===i?'Arrêter la lecture':'Écouter la réponse')+'</a></p>':'')).join('')+
     (_coachErr?'<div class="banner warn"><span></span><div>'+esc(_coachErr)+'</div></div>':'')+
-    '<div class="field" style="margin:10px 0 8px"><textarea id="coachIn" rows="3" maxlength="600" placeholder="Ton message" style="width:100%;font:inherit;padding:12px;border:1px solid var(--line);border-radius:10px;background:transparent;color:inherit;resize:vertical"'+(_coachBusy?' disabled':'')+'>'+esc(_coachDraft)+'</textarea></div>'+
-    '<button class="btn pri block" data-a="coach"'+(_coachBusy?' disabled':'')+'>'+(_coachBusy?'Le coach réfléchit…':'Envoyer')+'</button>'+
-    '<p class="sm muted" style="margin:10px 0 0">Ton message et ton plan du jour sont envoyés au service du coach pour répondre. Ni ton prénom ni ton suivi ne partent. Le coach ajuste ton plan, il ne donne pas d\'avis médical.</p></div>';
+    '<div class="field" style="margin:10px 0 8px"><textarea id="coachIn" rows="3" maxlength="600" placeholder="'+(_listening?'Je t\'écoute…':'Ton message')+'" style="width:100%;font:inherit;padding:12px;border:1px solid var(--line);border-radius:10px;background:transparent;color:inherit;resize:vertical"'+(_coachBusy?' disabled':'')+'>'+esc(_coachDraft)+'</textarea></div>'+
+    '<div class="row" style="gap:8px"><button class="btn" style="flex:1" data-a="coachmic"'+(_coachBusy?' disabled':'')+'>'+(_listening?'Terminer':'Parler')+'</button><button class="btn pri" style="flex:1" data-a="coach"'+(_coachBusy?' disabled':'')+'>'+(_coachBusy?'Le coach réfléchit…':'Envoyer')+'</button></div>'+
+    (_micHint?'<p class="sm" style="margin:8px 0 0">'+_micHint+'</p>':'')+
+    '<p class="sm muted" style="margin:10px 0 0">Ton message et ton plan du jour sont envoyés au service du coach pour répondre. Ni ton prénom ni ton suivi ne partent. Ta voix n\'y va jamais : elle est transcrite par ton téléphone ou ton navigateur, seul le texte est envoyé. Le coach ajuste ton plan, il ne donne pas d\'avis médical.</p></div>';
 }
 async function coachSend(){
   const msg=(_coachDraft||'').trim(); if(!msg||_coachBusy) return;
@@ -1094,7 +1118,9 @@ document.addEventListener('click',ev=>{
     case 'obprev': if(S.ob.step===0||(S.ob.editing&&S.ob.step<=OB_STEPS.indexOf('body'))){ if(S.profile){ S.ob.editing=false; S.ob.step=0; } } else S.ob.step--; window.scrollTo(0,0); break;
     case 'obstop': S.ob.stop=a[1]==='2'?'minor':a[1]==='1'; break;
     case 'edit': S.ob.d=Object.assign(obDefaults(),JSON.parse(JSON.stringify(S.profile)),{batchDays:S.batch.days,batchDay:(S.batch.start+6)%7}); if(!S.ob.d.sport) S.ob.d.sport={type:'',dur:60,int:'mod',n:0}; { const r=S.profile.recal; S.ob.d.recalOn=!!r; S.ob.d.recalWake=r?r.wake:''; S.ob.d.recalEvery=r?recalEvery(r):1; delete S.ob.d.recal; } S.ob.editing=true; S.ob.stop=false; S.ob.step=OB_STEPS.indexOf(a[1]); window.scrollTo(0,0); break;
-    case 'coach': coachSend(); return;
+    case 'coach': if(_listening){ try{ _rec.stop(); }catch(e){} } coachSend(); return;
+    case 'coachmic': coachMic(); return;
+    case 'coachsay': coachSay(+a[1]); return;
     case 'tap': tap(a[1]); break;
     case 'sim': S.sim=null; break;
     case 'set': setPath(a[1],a[2]); break;
