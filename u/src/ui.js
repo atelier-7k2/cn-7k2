@@ -5,7 +5,7 @@
 (function(){
 "use strict";
 const K=KS, pm=K.pm, fm=K.fm, F=K.FOODS;
-const KEY='keystone_u_v1', VERSION='1.25';
+const KEY='keystone_u_v1', VERSION='1.26';
 /* ---------- réglages de mise sur le marché (vides = app ouverte à tous) ----------
    payUrl      : lien de paiement (ex. lien Stripe). Vide = aucun accès payant.
    price       : libellé du prix affiché, ex. « 9 € par mois ».
@@ -194,11 +194,11 @@ function protRank(p){
 const STARCH_NOTE_L={quinoa:'Le choix de référence. Protéines complètes, fibres, magnésium, sans gluten, énergie régulière.',
   bulgur:'Plus de fibres que le quinoa, énergie régulière. Moins de magnésium. Contient du gluten.',
   wwpasta:'Autant de protéines, énergie régulière si elles restent al dente. Contient du gluten.',
-  brownrice:'Sans gluten, facile à trouver. Environ moitié moins de protéines et de fibres.',
-  basmati:'Le plus digeste, sans gluten. Peu de fibres et de protéines : énergie moins durable. En dépannage.'};
+  brownrice:'Sans gluten, facile à trouver. Environ moitié moins de protéines et de fibres. Cuit, il ne se garde qu\'un jour au frigo : le reste du batch va au congélateur.',
+  basmati:'Le plus digeste, sans gluten. Peu de fibres et de protéines : énergie moins durable. Cuit, il ne se garde qu\'un jour au frigo. En dépannage.'};
 const STARCH_NOTE_D={sweetpotato:'Le choix de référence. Fibres, potassium, bêta-carotène, digeste le soir.',
   potato:'Potassium, rassasiante, économique. Pas de bêta-carotène, énergie un peu moins régulière.',
-  basmati:'Très digeste. Peu de fibres et de micronutriments. En dépannage.'};
+  basmati:'Très digeste. Peu de fibres et de micronutriments. Cuit, il ne se garde qu\'un jour au frigo. En dépannage.'};
 function starchNotes(list,notes,sel){
   return '<div class="sm" style="margin-top:10px">'+list.map((s,i)=>'<p style="margin:0 0 6px'+(s===sel?'':';color:var(--muted)')+'"><b>'+(i+1)+'. '+K.FOODS[s].n+(i===0?' · conseillé':'')+'</b> · '+notes[s]+'</p>').join('')+
     '<p class="muted" style="margin:8px 0 0">Classés du plus au moins adapté à une énergie stable. Les quantités sont recalculées pour apporter la même énergie.</p></div>';
@@ -328,7 +328,7 @@ function renderOB(){
     h+=w.map(x=>'<div class="banner warn"><span></span><div>'+x+'</div></div>').join('');
   } else if(st==='batch'){
     h='<h2>Ton batch</h2><p class="lead">Une session de cuisine, plusieurs jours tranquilles. <b>À l\'avance</b> : les bases cuites (légumineuses, féculents, légumes vapeur). <b>À la minute</b>, le jour même : la protéine, en 5 à 10 min'+(d.coverage!=='soir'?', les crudités du midi (carotte, concombre, salade)':'')+' et la sauce. C\'est meilleur, et c\'est ce qui évite l\'effet « plat réchauffé ».</p>'+
-      '<div class="field"><label>Jours couverts par batch</label>'+seg('batchDays',[[3,'3'],[4,'4'],[5,'5'],[6,'6'],[7,'7']],d.batchDays)+'<span class="hint"><b>Conseillé : 5 jours pour démarrer</b>, 7 quand ta routine est rodée. '+storeTxt(d.coverage,+d.batchDays)+' Compte environ '+gap(Math.round((40+16*d.batchDays)/5)*5)+' de cuisine pour '+d.batchDays+' jours.</span></div>'+
+      '<div class="field"><label>Jours couverts par batch</label>'+seg('batchDays',[[3,'3'],[4,'4'],[5,'5'],[6,'6'],[7,'7']],d.batchDays)+'<span class="hint"><b>Conseillé : 5 jours pour démarrer</b>, 7 quand ta routine est rodée. '+(()=>{ try{ return storeTxt(K.batch(draftProfile(),{days:+d.batchDays||5,start:((+d.batchDay||0)+1)%7,sessions:0,checked:{}})); }catch(e){ return ''; } })()+' Compte environ '+gap(Math.round((40+16*d.batchDays)/5)*5)+' de cuisine pour '+d.batchDays+' jours.</span></div>'+
       '<div class="field"><label>Jour de cuisine</label><select data-d="batchDay">'+K.DOW_FR.map((n,i)=>'<option value="'+i+'"'+(+d.batchDay===i?' selected':'')+'>'+n[0].toUpperCase()+n.slice(1)+'</option>').join('')+'</select><span class="hint"><b>Conseillé : le dimanche</b>, pour couvrir toute la semaine de travail.</span></div>';
   } else if(st==='result'){
     const p=draftProfile(), T=K.targets(p), W=K.week(p), pl=K.basePlan(p,1), t=K.total(pl);
@@ -779,11 +779,16 @@ const COOK={
 };
 const COOK_ORDER=['lentils','brownrice','quinoa','bulgur','basmati','wwpasta','sweetpotato','potato','broccoli','greenbeans','zucchini'];
 /* conservation : dépend du jour où la portion est mangée (courses et cuisine la veille du premier jour couvert) */
-/* répartition frigo / congélateur selon la durée du batch : midi 4 jours au frigo, soir 3 jours */
-function storeSplit(cov,n){ const f=(k,max)=>({fr:Math.min(n,max),fz:Math.max(0,n-max)}); return {dej:cov!=='soir'?f('dej',4):null,din:cov!=='midi'?f('din',3):null}; }
-function storeTxt(cov,n){
-  const s=storeSplit(cov,n), one=(lab,x)=>lab+' : '+x.fr+' au frigo'+(x.fz?' + '+x.fz+' au congélateur':'');
-  return 'Pour '+n+' jours, '+[s.dej?one('boîtes du midi',s.dej):'',s.din?one('boîtes du soir',s.din):''].filter(Boolean).join(' ; ')+'.';
+/* répartition frigo / congélateur : chaque boîte suit son aliment le plus fragile (lentilles, quinoa 4 j · riz 1 j · le reste 3 j) */
+function storeTxt(B){
+  const one=(k,lab)=>{ const a=B.boxes.filter(b=>b.meal===k); if(!a.length) return ''; const fr=a.filter(b=>b.store==='frigo').length, fz=a.length-fr; return lab+' : '+(fr?fr+' au frigo':'')+(fr&&fz?' + ':'')+(fz?fz+' au congélateur':''); };
+  return 'Pour '+B.n+' jours, '+[one('dej','boîtes du midi'),one('din','boîtes du soir')].filter(Boolean).join(' ; ')+'.';
+}
+function storeRule(B){
+  const foods=[...new Set(B.boxes.flatMap(b=>b.content.map(c=>c.food)))], rice=foods.some(f=>f==='basmati'||f==='brownrice');
+  const g4=foods.filter(f=>K.KEEP[f]===4).map(f=>sn(f).toLowerCase()), g3=foods.filter(f=>!K.KEEP[f]).map(f=>sn(f).toLowerCase());
+  return 'Chaque boîte suit son aliment le plus fragile'+(g4.length?' : '+g4.join(', ')+' <b>4 jours</b> au frigo':'')+(g3.length?(g4.length?' ; ':' : ')+g3.join(', ')+' <b>3 jours</b>':'')+(rice?' ; riz <b>1 jour</b>':'')+'. Le reste part au congélateur le jour de cuisine. Dans tous les cas : boîtes fermées et au frais <b>dans les 2 heures</b> qui suivent la cuisson.'+
+    (rice?'<br><b>Riz : le cas sensible.</b> Étale-le pour qu\'il refroidisse vite et mets-le au frais <b>dans l\'heure</b>. Un seul jour au frigo, le reste au congélateur. Réchauffe-le une seule fois, bien chaud à cœur.':'');
 }
 function keepTxt(x,B){
   const k=K.PROT[x.food].keep;
@@ -831,7 +836,7 @@ function renderBatch(){
     steps.push('<b>Étiquette</b> chaque boîte (ex. '+B.boxes[0].label+') et range : '+B.fridgeDays+' premiers jours au frigo, le reste au congélateur.');
     const warnCook=B.cook.some(c=>c.food==='lentils'||c.food==='quinoa');
     h+='<details class="card tight" '+(S.start.cook?'':'open')+'><summary>Déroulé de cuisine</summary>'+(warnCook?'<div class="banner warn" style="margin-top:10px"><span></span><div><b>Lentilles et quinoa ne se cuisent pas comme des pâtes, et pas de la même façon l\'un et l\'autre.</b> Les lentilles cuisent en grande eau puis s\'égouttent. Le quinoa cuit à couvert dans une quantité d\'eau mesurée, qu\'il boit entièrement : jamais en pleine casserole, jamais oublié dans la passoire. Suis les deux modes ci-dessous à la lettre, minuteur lancé à l\'ébullition.</div></div><div class="banner" style="margin-top:8px"><span></span><div><b>Boîtes du midi : divise, ne vise pas.</b> Pèse le total cuit des lentilles, puis celui du quinoa, et divise chacun par le nombre de boîtes'+(B.boost.some(b=>b.label.indexOf('MIDI')>0)?' (les boîtes BOOST de quinoa d\'abord, puis le reste en parts égales)':'')+'. Leur poids cuit change d\'une cuisson à l\'autre selon l\'eau gardée, alors que la dose est fixée à sec : en parts égales, chaque boîte contient exactement la bonne dose, sans reste. Jamais de poids fixe par boîte, jamais de recuisson pour compléter.</div></div>':'')+'<ol class="steps">'+steps.map(s=>'<li>'+s+'</li>').join('')+'</ol><p class="sm muted" style="margin-bottom:0">'+(warnCook?'Une seule plaque : lentilles d\'abord, quinoa ensuite, pendant que les lentilles tiédissent dans les boîtes. Départ à l\'eau froide pour les deux.':'Lance d\'abord ce qui cuit le plus longtemps.')+' Les protéines ne se cuisent pas au batch : elles se cuisent à la minute, le jour même.</p></details>';
-    h+='<details class="card tight"><summary>Boîtes et stockage</summary><div class="banner" style="margin-top:10px"><span></span><div><b>'+storeTxt(p.coverage,B.n)+'</b><br>Règle : '+(p.coverage!=='soir'?'les boîtes du midi (lentilles, féculent) tiennent <b>4 jours</b> au frigo'+(p.coverage!=='midi'?' ; ':''):'')+(p.coverage!=='midi'?(p.coverage==='soir'?'les boîtes du soir':'celles du soir')+' (féculent et légumes vapeur) <b>3 jours</b>':'')+'. Au-delà, congélateur dès le jour de cuisine, une fois les boîtes refroidies.</div></div><h3 style="margin:12px 0 0">Frigo (4 °C)</h3><div class="boxes">'+B.boxes.filter(b=>b.store==='frigo').map(b=>'<div class="box"><b>'+b.label+'</b>'+b.content.map(c=>'<span>'+sn(c.food)+' '+c.cooked+' g</span>').join('')+'</div>').join('')+'</div>'+
+    h+='<details class="card tight"><summary>Boîtes et stockage</summary><div class="banner" style="margin-top:10px"><span></span><div><b>'+storeTxt(B)+'</b><br>'+storeRule(B)+'</div></div><h3 style="margin:12px 0 0">Frigo (4 °C)</h3><div class="boxes">'+B.boxes.filter(b=>b.store==='frigo').map(b=>'<div class="box"><b>'+b.label+'</b>'+b.content.map(c=>'<span>'+sn(c.food)+' '+c.cooked+' g</span>').join('')+'</div>').join('')+'</div>'+
       (B.boxes.some(b=>b.store!=='frigo')||B.boost.length?'<h3>Congélateur</h3><div class="boxes">'+B.boxes.filter(b=>b.store!=='frigo').map(b=>'<div class="box fz"><b>'+b.label+'</b>'+b.content.map(c=>'<span>'+sn(c.food)+' '+c.cooked+' g</span>').join('')+'</div>').join('')+B.boost.map(b=>'<div class="box fz"><b>'+b.label+'</b><span>'+sn(b.food)+' '+b.cooked+' g</span></div>').join('')+'</div><div class="banner"><span></span><div><b>Chaque soir</b> : sors du congélateur les boîtes du lendemain et mets-les au frigo. Jamais de décongélation à température ambiante.</div></div>':'')+
       '<p class="sm muted" style="margin-bottom:0">Poids cuits indicatifs par boîte. Réchauffage : micro-ondes 2 min à 2 min 30, couvercle retiré (une assiette posée dessus évite les projections), remue à mi-temps, ou poêle avec 1 c.s. d\'eau. Un plat décongelé ne se recongèle pas.</p></details>';
   }

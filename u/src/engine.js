@@ -544,9 +544,12 @@ function sleepRange(age){ return age>=65?[7,8]:(age<18?[8,10]:[7,9]); }
 function sleepPlanned(ctx,p){ let d=pm(p.wake)+1440-bedAbs(ctx.bed); while(d>1440) d-=1440; return d; }
 
 /* ---------- batch ---------- */
+/* jours au frigo d'un aliment cuit. Sources publiques : restes cuits 3 à 4 jours (USDA), moins de 3 jours souvent conseillé (ANSES), riz 24 h (Food Standards Scotland). */
+const KEEP={lentils:4,quinoa:4,basmati:1,brownrice:1};   // tout le reste : 3 jours
 function batch(p,opt){
   const n=clamp(opt.days||5,2,7), start=opt.start==null?1:opt.start;
-  const T=targets(p), FRIDGE={dej:4,din:3}, fridgeDays=3;   // midi (lentilles, quinoa) 4 jours au frigo, soir (féculent et légumes vapeur) 3 jours
+  const T=targets(p), fridgeDays=3;
+  const keepOf=items=>items.length?Math.min.apply(null,items.map(it=>KEEP[it.food]||3)):3;   // la boîte suit son aliment le plus fragile
   const days=[]; for(let i=0;i<n;i++) days.push((start+i)%7);
   const need={}, cook={}, boxes=[], prot={};
   const push=(food,g,what)=>{ if(!need[food]) need[food]=0; need[food]+=g; };
@@ -560,8 +563,8 @@ function batch(p,opt){
         if(batchable){ if(!cook[it.food]) cook[it.food]={food:it.food,raw:0,n:0,meal:k}; cook[it.food].raw+=it.g; cook[it.food].n++; }
         if(it.role==='prot'&&PROT[it.food]&&k!=='pd'){ const id=it.food; if(!prot[id]) prot[id]={food:id,g:0,n:0,days:[]}; prot[id].g+=it.g; prot[id].n++; prot[id].days.push((k==='dej'?'midi ':'soir ')+DOW[dow]); }
       });
-      if(k!=='pd') boxes.push({label:(k==='dej'?'DEJ':'DIN')+'-'+DOW[dow],meal:k,dow,store:i<FRIDGE[k]?'frigo':'congélo',
-        content:m.items.filter(it=>it.role==='legume'||it.role==='starch'||(it.role==='veg'&&k==='din')).map(it=>({food:it.food,g:it.g,cooked:cookedOf(it.food,it.g)}))});
+      if(k!=='pd'){ const content=m.items.filter(it=>it.role==='legume'||it.role==='starch'||(it.role==='veg'&&k==='din')).map(it=>({food:it.food,g:it.g,cooked:cookedOf(it.food,it.g)})), keep=keepOf(content);
+        boxes.push({label:(k==='dej'?'DEJ':'DIN')+'-'+DOW[dow],meal:k,dow,keep,store:i<keep?'frigo':'congélo',content}); }
     });
     if(pl.col) pl.col.items.forEach(it=>push(it.food,it.g));
     else if(p.snack!==false){ SNACK_STD(p).forEach(it=>push(it.food,it.g)); }
@@ -601,7 +604,7 @@ function batch(p,opt){
   const shopList=Object.keys(AISLES).filter(a=>shop[a]).map(a=>({aisle:AISLES[a],items:shop[a].sort((x,y)=>x.name.localeCompare(y.name))}));
   const meals=boxes.length;
   return {n,days,T,boxes,boost,cook:cookList,prot:Object.keys(prot).map(k=>prot[k]),shop:shopList,cost:Math.round(cost),perDay:Math.round(cost/n*10)/10,meals,
-    minutes: cookList.length? 40+16*n+(p.system==='vari'?20:0) : 0, fridgeDays, fridge:FRIDGE};
+    minutes: cookList.length? 40+16*n+(p.system==='vari'?20:0) : 0, fridgeDays};
 }
 
 /* ---------- tendance de poids : décision sur 2–3 semaines, jamais sur un repas ---------- */
@@ -630,6 +633,6 @@ function trend(log,p){
 
 return {pm,fm,clamp,rnd,DOW,DOW_FR,FOODS,PROT,PROT_ORDER,ORDER_L,ORDER_D,PROT_NOTE,STARCH_L,STARCH_D,VEGS,SYSTEMS,PAF,PACE,MET,SPORT_FR,INT_FR,OFF_SIZE,
   factors,mac,add,sum,has,bmi,suggestRef,targets,shares,breakfast,lunch,dinner,lighten,SNACK_STD,SNACK_SPORT,bridge,dietOK,allowed,starchOK,week,warnings,
-  booster,applyBoost,mainStarch,cookedOf,collation,FCAP,offPlan,basePlan,total,bedAbs,schedule,dinnerMode,sleepRange,sleepPlanned,batch,trend};
+  KEEP,booster,applyBoost,mainStarch,cookedOf,collation,FCAP,offPlan,basePlan,total,bedAbs,schedule,dinnerMode,sleepRange,sleepPlanned,batch,trend};
 })();
 if(typeof module!=='undefined') module.exports=KS;
