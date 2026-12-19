@@ -5,7 +5,7 @@
 (function(){
 "use strict";
 const K=KS, pm=K.pm, fm=K.fm, F=K.FOODS;
-const KEY='keystone_u_v1', VERSION='1.20';
+const KEY='keystone_u_v1', VERSION='1.21';
 /* ---------- réglages de mise sur le marché (vides = app ouverte à tous) ----------
    payUrl      : lien de paiement (ex. lien Stripe). Vide = aucun accès payant.
    price       : libellé du prix affiché, ex. « 9 € par mois ».
@@ -61,7 +61,7 @@ function recalAdvance(s){
 function rollover(s){
   if(!s.day||s.day.date!==today()){
     recalAdvance(s);
-    if(s.day&&s.profile){ const n=['pd','dej','din'].filter(k=>s.day.T&&s.day.T[k]!=null).length; if(n||s.log[s.day.date]) s.log[s.day.date]=Object.assign({},s.log[s.day.date],{meals:n,off:s.day.ctx&&s.day.ctx.off?1:0}); }
+    if(s.day&&s.profile){ const n=['pd','dej','din'].filter(k=>s.day.T&&s.day.T[k]!=null).length; if(n||s.log[s.day.date]) s.log[s.day.date]=Object.assign({},s.log[s.day.date],{meals:n,off:s.day.ctx&&s.day.ctx.off?1:0,sw:Object.keys(s.day.swap||{}).filter(k=>s.day.swap[k]).length}); }
     s.day=newDay(s.profile); s.sim=null; s.mealDay=null;
   }
 }
@@ -294,7 +294,8 @@ function renderOB(){
       opt('breakfast','none','Je n\'en prends pas','Deux repas plus copieux et un snack.',d.breakfast)+'</div>';
   } else if(st==='system'){
     h='<h2>Ton système</h2><p class="lead">Plus c\'est simple, moins tu décides et moins tu cuisines. Plus c\'est varié, moins tu te lasses. Choisis ton curseur, tu pourras le déplacer.</p>'+
-      Object.keys(K.SYSTEMS).map(k=>{ const s=K.SYSTEMS[k]; return opt('system',k,s.em+' '+s.n,s.d,d.system,s.tag); }).join('');
+      Object.keys(K.SYSTEMS).map(k=>{ const s=K.SYSTEMS[k]; return opt('system',k,s.em+' '+s.n,s.d,d.system,s.tag); }).join('')+
+      '<p class="sm muted" style="margin-top:12px"><b>Focus</b> est conseillé parce qu\'il demande le moins de décisions et de cuisine. Son seul point faible : la répétition. Si tu sais que tu te lasses vite de manger la même chose, prends <b>Équilibre</b> dès maintenant : un système un peu moins simple que tu suis vaut mieux qu\'un système parfait que tu lâches. Si tu décroches en cours de route, l\'app te le proposera.</p>';
   } else if(st==='food'){
     const p=draftProfile();
     const AL=[['egg','Œufs'],['milk','Lait'],['nuts','Fruits à coque'],['gluten','Gluten'],['fish','Poisson'],['shell','Crustacés'],['soy','Soja']];
@@ -500,6 +501,21 @@ async function coachSend(){
   }catch(e){ _coachErr='Pas de connexion au coach. Ton plan reste valable : vérifie ta connexion et réessaie.'; }
   _coachBusy=false; save(); render();
 }
+/* ---------- lassitude : en Focus, des repas sautés, remplacés ou hors plan qui se répètent → proposer Équilibre ---------- */
+function driftDays(){
+  const p=S.profile; if(!p||(p.system||'focus')!=='focus') return null;
+  const exp=p.breakfast==='none'?2:3; let seen=0, drift=0;
+  for(let i=1;i<=7;i++){ const d=iso(new Date(logicalDate().getTime()-i*86400000)), l=S.log[d]; if(!l||l.meals==null) continue; seen++; if(l.meals<exp||l.off||l.sw) drift++; }
+  return {seen,drift};
+}
+function driftCard(){
+  const r=driftDays(); if(!r||r.seen<4||r.drift<3) return '';
+  if(S.sysNudge&&(new Date(today())-new Date(S.sysNudge))/86400000<14) return '';
+  const e=K.SYSTEMS.equi;
+  return '<div class="card tight"><h2 style="margin-bottom:4px">Tu décroches du plan ?</h2><p class="sm" style="margin:0 0 8px">Sur tes 7 derniers jours, <b>'+r.drift+' jours</b> avec un repas sauté, remplacé ou hors plan. C\'est souvent de la lassitude, pas un manque de volonté : le plan est peut-être devenu trop répétitif pour toi.</p>'+
+    '<p class="sm muted" style="margin:0 0 10px"><b>Équilibre</b> : '+e.d.charAt(0).toLowerCase()+e.d.slice(1)+' Même énergie, mêmes protéines, un peu plus de cuisine. Le changement modifie tes repas et ta liste de courses tout de suite : fais-le de préférence le jour de ton prochain batch.</p>'+
+    '<div class="row" style="gap:8px"><button class="btn sm" data-a="sysnudge|go">Passer à Équilibre</button><button class="btn sm ghost" data-a="sysnudge|later">Je reste en Focus</button></div></div>';
+}
 function recalCard(p){
   const r=p.recal; if(!r) return ''; const left=recalLeft(p); if(!left) return '';
   const nx=recalNext(p), due=recalDue(p);
@@ -515,7 +531,7 @@ function renderNow(){
   let h=(S.notice?'<div class="banner"><span></span><div>'+S.notice+' <a href="#" data-a="notice">Compris</a></div></div>':'')+(S.sim?'<div class="banner warn"><span></span><div><b>Heure simulée : '+S.sim+'.</b> Ce que tu vois n\'est pas calé sur l\'heure réelle. <a href="#" data-a="sim">Revenir à l\'heure réelle</a></div></div>':'')+
     '<div class="card hero"><div class="sub">'+hello+(p.name?' '+esc(p.name):'')+', '+K.DOW_FR[d.getDay()]+' '+d.getDate()+' '+FR_MON[d.getMonth()]+'</div><div class="clock">'+fm(C.now)+'</div>'+
     '<div class="meta"><span class="chip"><i>Énergie'+(C.boosted?' + sport':'')+'</i>'+nf(C.kcal)+' kcal</span><span class="chip"><i>Protéines</i>'+C.base.T.p+' g</span><span class="chip"><i>Coucher</i>'+fm(sc.bed)+'</span><span class="chip"><i>Sommeil</i>'+gap(slp)+'</span></div></div>';
-  h+=startCard(C)+recalCard(p)+decide(C).map(vcard).join('')+coachCard(C);
+  h+=startCard(C)+driftCard()+recalCard(p)+decide(C).map(vcard).join('')+coachCard(C);
   h+='<div class="card tight"><h2 style="margin-bottom:2px">Tes horaires aujourd\'hui</h2><p class="sm muted" style="margin:0 0 4px">Touche un repas quand tu commences à manger, puis encore quand tu as fini : l\'app recale la suite de ta journée. Un troisième appui efface.</p>'+
     schedRow(C,'pd','Petit-déj','')+schedRow(C,'dej','Déjeuner',p.coverage==='soir'?'repas libre':'')+schedRow(C,'snack',C.col?'Collation':'Snack','')+schedRow(C,'din','Dîner','')+
     '<p class="sm muted" style="margin:10px 0 0">Retour au calme à <b>'+fm(sc.bed-windOf(p))+'</b> · coucher à <b>'+fm(sc.bed)+'</b></p>'+
@@ -943,6 +959,7 @@ document.addEventListener('click',ev=>{
     case 'tab': S.tab=a[1]; window.scrollTo(0,0); break;
     case 'start': S.start[a[1]]=1; break;
     case 'notice': S.notice=null; break;
+    case 'sysnudge': S.sysNudge=today(); if(a[1]==='go'&&S.profile){ S.profile.system='equi'; S.day.swap={}; S.batch.checked={}; S.notice='Tu es passé en Équilibre : repas, batch et liste de courses sont à jour. Tu peux revenir en Focus dans ton profil.'; } break;
     case 'recal': if(S.profile&&S.profile.recal){ if(a[1]==='stop') S.profile.recal=null; else S.profile.recal.since=iso(new Date(logicalDate().getTime()+(RECAL_HOLD-recalEvery(S.profile.recal))*86400000)); } break;
     case 'code': checkCode(($('#codeIn')||{}).value).then(ok=>{ if(ok){ S.unlocked=true; save(); render(); } else { const m=$('#codeMsg'); if(m) m.textContent='Code non reconnu. Vérifie la saisie, majuscules et tirets compris.'; } }); return;
     case 'ob': { const v=isNaN(+a[2])||a[2]===''?a[2]:+a[2]; if(a[1].indexOf('.')>0){ const k=a[1].split('.'); d[k[0]][k[1]]=v; } else d[a[1]]=v; if(a[1]==='goal') d.ref=''; break; }
