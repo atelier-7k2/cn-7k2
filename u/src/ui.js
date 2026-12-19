@@ -5,7 +5,7 @@
 (function(){
 "use strict";
 const K=KS, pm=K.pm, fm=K.fm, F=K.FOODS;
-const KEY='keystone_u_v1', VERSION='1.33';
+const KEY='keystone_u_v1', VERSION='1.34';
 /* ---------- réglages de mise sur le marché (vides = app ouverte à tous) ----------
    payUrl      : lien de paiement (ex. lien Stripe). Vide = aucun accès payant.
    price       : libellé du prix affiché, ex. « 9 € par mois ».
@@ -337,7 +337,7 @@ function renderOB(){
     const p=draftProfile(), T=K.targets(p), W=K.week(p), pl=K.basePlan(p,1), t=K.total(pl), AV=(()=>{ const d=[0,1,2,3,4,5,6].map(i=>K.total(K.basePlan(p,i))), a=f=>Math.round(d.reduce((s,x)=>s+x[f],0)/7); return {k:Math.round(a('kcal')/10)*10,p:a('p')}; })();
     h='<h2>'+(p.name?esc(p.name)+', voici ton Keystone':'Voici ton Keystone')+'</h2><p class="lead">Calculé pour toi. Rien à retenir : l\'app s\'en charge.</p>'+
       '<div class="card hero" style="margin-top:6px"><div class="sub">Ta cible quotidienne, hors sport</div><div class="big" style="margin:10px 0 0">'+nf(T.kcal)+' <span style="font-size:17px;font-style:italic">kcal</span></div><div class="meta m3"><span class="chip"><i>Protéines min.</i>'+T.p+' g</span><span class="chip"><i>Système</i>'+K.SYSTEMS[p.system].n+'</span><span class="chip"><i>Coucher</i>'+p.bed+'</span></div></div>'+
-      '<div class="grid3"><div class="kpi"><b>'+nf(T.tdeeNow)+'</b><span>kcal dépensées par jour, estimation</span></div><div class="kpi"><b>'+(Math.abs(T.delta)<15?'Équilibre':nf(Math.abs(T.delta))+' kcal')+'</b><span>'+(Math.abs(T.delta)<15?'tu manges ce que tu dépenses':(T.delta<0?'de moins que ta dépense, chaque jour':'de plus que ta dépense, chaque jour'))+'</span></div><div class="kpi"><b>'+AV.p+' g</b><span>protéines servies par jour</span></div></div>'+
+      '<div class="grid3"><div class="kpi"><b>'+nf(T.tdeeNow)+'</b><span>kcal dépensées par jour, estimation</span></div><div class="kpi"><b>'+(Math.abs(T.delta)<15?'Équilibre':nf(Math.abs(T.delta))+' kcal')+'</b><span>'+(Math.abs(T.delta)<15?'tu manges ta dépense estimée':(T.delta<0?'de moins que ta dépense estimée, chaque jour':'de plus que ta dépense estimée, chaque jour'))+'</span></div><div class="kpi"><b>'+AV.p+' g</b><span>protéines servies par jour</span></div></div>'+
       (T.floored?'<div class="banner warn"><span></span><div>Ta cible a été relevée au plancher de sécurité. Keystone ne descend pas plus bas.</div></div>':'')+
       '<div class="card tight"><h3 style="margin-bottom:6px">Un lundi type</h3>'+dayPreview(pl)+macroHTML(t)+'<p class="sm muted" style="margin:10px 0 0">Sur la semaine, tes assiettes servent en moyenne <b>'+nf(AV.k)+' kcal</b> et <b>'+AV.p+' g de protéines</b> par jour. '+(AV.p>=T.p?'Les protéines dépassent ton minimum, c\'est voulu. ':'')+'Les calories suivent ta cible de près ; l\'écart d\'un jour à l\'autre vient de la protéine du jour.</p></div>'+
       '<div class="card tight"><h3 style="margin-bottom:6px">Ta semaine</h3>'+weekTable(p,W)+'</div>'+
