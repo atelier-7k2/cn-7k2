@@ -5,7 +5,7 @@
 (function(){
 "use strict";
 const K=KS, pm=K.pm, fm=K.fm, F=K.FOODS;
-const KEY='keystone_u_v1', VERSION='1.21';
+const KEY='keystone_u_v1', VERSION='1.22';
 /* ---------- réglages de mise sur le marché (vides = app ouverte à tous) ----------
    payUrl      : lien de paiement (ex. lien Stripe). Vide = aucun accès payant.
    price       : libellé du prix affiché, ex. « 9 € par mois ».
@@ -301,14 +301,15 @@ function renderOB(){
     const AL=[['egg','Œufs'],['milk','Lait'],['nuts','Fruits à coque'],['gluten','Gluten'],['fish','Poisson'],['shell','Crustacés'],['soy','Soja']];
     const pd=Object.assign({},p,{dislikes:[]});
     const list=K.PROT_ORDER.filter(id=>K.dietOK(id,pd)&&((p.coverage!=='soir'&&K.PROT[id].lunch)||(p.coverage!=='midi'&&K.PROT[id].dinner)));
-    if(K.STARCH_D.indexOf(d.starchD)<0||d.starchD===d.starchL) d.starchD=K.STARCH_D.find(s=>s!==d.starchL);
+    if(K.STARCH_D.indexOf(d.starchD)<0||(p.coverage==='both'&&d.starchD===d.starchL)) d.starchD=K.STARCH_D.find(s=>s!==d.starchL);
     h='<h2>Ce que tu manges</h2><p class="lead">Le moteur ne pioche que dans ce que tu acceptes, et recalcule les grammes à chaque substitution.</p>'+
       '<div class="field"><label>Régime</label>'+seg('diet',[['omni','Tout'],['noporc','Sans porc'],['pesc','Sans viande'],['vege','Végétarien']],d.diet)+(d.diet==='noporc'?'<span class="hint">Halal : choisis des viandes certifiées, le reste du plan ne change pas.</span>':'')+'</div>'+
       '<div class="field"><label>Allergies ou intolérances</label><div class="tags">'+AL.map(a=>'<button data-a="obtog|allergies|'+a[0]+'" class="'+(d.allergies.indexOf(a[0])>=0?'on':'')+'">'+a[1]+'</button>').join('')+'</div></div>'+
       '<div class="field"><label>Budget</label>'+seg('budget',[['eco','Serré'],['std','Standard']],d.budget)+'<span class="hint">Serré : pas de saumon frais ni de crevettes. Les poissons gras viennent en boîte (maquereau, sardines).</span></div>'+
       '<div class="field"><label>Protéines <span class="muted" style="font-weight:400">touche pour retirer</span></label><div class="tags">'+list.map(id=>'<button data-a="obtog|dislikes|'+id+'" class="'+(d.dislikes.indexOf(id)>=0?'off':'on')+'">'+K.PROT[id].em+' '+esc(F[id].n.split(' (')[0].replace('Filet de ','').replace('Pavé de ','').replace('Steak haché ','')).replace(/^./,c=>c.toUpperCase())+'</button>').join('')+'</div>'+protRank(p)+'</div>'+
-      (p.coverage!=='soir'?'<div class="field"><label>Féculent du midi</label><select data-d="starchL" data-r="1">'+K.STARCH_L.filter(s=>K.starchOK(s,p)).map(s=>'<option value="'+s+'"'+(d.starchL===s?' selected':'')+'>'+F[s].n+(s==='quinoa'?' · conseillé':'')+'</option>').join('')+'</select>'+starchNotes(K.STARCH_L.filter(s=>K.starchOK(s,p)),STARCH_NOTE_L,d.starchL)+'</div>':'')+
-      (p.coverage!=='midi'?'<div class="field"><label>Féculent du soir</label><select data-d="starchD" data-r="1">'+K.STARCH_D.filter(s=>s!==d.starchL).map(s=>'<option value="'+s+'"'+(d.starchD===s?' selected':'')+'>'+F[s].n+(s==='sweetpotato'?' · conseillé':'')+'</option>').join('')+'</select>'+starchNotes(K.STARCH_D.filter(s=>s!==d.starchL),STARCH_NOTE_D,d.starchD)+(d.starchL==='basmati'?'<span class="hint">Le riz basmati est déjà ton féculent du midi : il n\'est pas proposé le soir.</span>':'')+'</div>':'');
+      (p.coverage!=='soir'?'<div class="field"><label>Féculent du midi</label><select data-d="starchL" data-r="1">'+K.STARCH_L.filter(s=>K.starchOK(s,p)).map(s=>{ const taken=p.coverage!=='midi'&&s===d.starchD; return '<option value="'+s+'"'+(d.starchL===s?' selected':'')+(taken?' disabled':'')+'>'+F[s].n+(s==='quinoa'?' · conseillé':'')+(taken?' · déjà ton féculent du soir':'')+'</option>'; }).join('')+'</select>'+starchNotes(K.STARCH_L.filter(s=>K.starchOK(s,p)),STARCH_NOTE_L,d.starchL)+'</div>':'')+
+      (p.coverage!=='midi'?'<div class="field"><label>Féculent du soir</label><select data-d="starchD" data-r="1">'+K.STARCH_D.map(s=>{ const taken=p.coverage!=='soir'&&s===d.starchL; return '<option value="'+s+'"'+(d.starchD===s?' selected':'')+(taken?' disabled':'')+'>'+F[s].n+(s==='sweetpotato'?' · conseillé':'')+(taken?' · déjà ton féculent du midi':'')+'</option>'; }).join('')+'</select>'+starchNotes(K.STARCH_D.filter(s=>!(p.coverage!=='soir'&&s===d.starchL)),STARCH_NOTE_D,d.starchD)+'</div>':'')+
+      (p.coverage==='both'?'<p class="sm muted" style="margin-top:-4px"><b>Jamais le même féculent midi et soir.</b> Celui que tu choisis pour un repas est grisé pour l\'autre : deux sources différentes dans la journée, c\'est plus de fibres et de minéraux variés, et moins de lassitude.</p>':'');
     const w=K.warnings(p); canNext=!w.some(x=>x.indexOf('Aucune protéine')===0);
     h+=w.map(x=>'<div class="banner warn"><span></span><div>'+x+'</div></div>').join('');
   } else if(st==='batch'){
