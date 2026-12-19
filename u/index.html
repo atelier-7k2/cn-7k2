@@ -857,7 +857,7 @@ if(typeof module!=='undefined') module.exports=KS;
 (function(){
 "use strict";
 const K=KS, pm=K.pm, fm=K.fm, F=K.FOODS;
-const KEY='keystone_u_v1', VERSION='1.12';
+const KEY='keystone_u_v1', VERSION='1.13';
 /* ---------- réglages de mise sur le marché (vides = app ouverte à tous) ----------
    payUrl      : lien de paiement (ex. lien Stripe). Vide = aucun accès payant.
    price       : libellé du prix affiché, ex. « 9 € par mois ».
@@ -1035,7 +1035,7 @@ function renderOB(){
     showNav=false;
   } else if(st==='intro'){
     h='<div class="intro"><span class="logo">'+ARCH(150,1.1)+'</span><span class="wordmark">Keystone</span><span class="tagline">A nutrition and sleep-timing system<br>for deep work</span></div>'+
-      '<div class="princ"><div><i>I</i><p style="margin:0"><b>Zéro décision</b><span>Tu cuisines une fois. Chaque jour, Keystone te dit quoi manger, combien, et à quelle heure. Ton attention reste sur ton travail.</span></p></div>'+
+      '<div class="princ"><div><i>I</i><p style="margin:0"><b>Zéro décision</b><span>Tu cuisines une fois par semaine, ou tous les 3 à 6 jours selon le rythme que tu choisis. Jamais tous les jours. Ensuite, Keystone te dit chaque jour quoi manger, combien, et à quelle heure. Ton attention reste sur ton travail.</span></p></div>'+
       '<div><i>II</i><p style="margin:0"><b>Calculé pour toi, au gramme</b><span>Les portions sont recalculées selon ton corps, ton objectif et ta séance du jour. Pas un repas moyen pour un utilisateur moyen.</span></p></div>'+
       '<div><i>III</i><p style="margin:0"><b>Énergie stable, nuits protégées</b><span>Glycémie lissée, repas espacés, dîner et caféine calés sur ton coucher. Moins de coups de barre, un sommeil qui récupère.</span></p></div></div>'+
       '<p class="sm muted center">Trois minutes. Tes données restent sur cet appareil.</p>';
