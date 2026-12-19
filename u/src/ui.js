@@ -5,7 +5,7 @@
 (function(){
 "use strict";
 const K=KS, pm=K.pm, fm=K.fm, F=K.FOODS;
-const KEY='keystone_u_v1', VERSION='1.35';
+const KEY='keystone_u_v1', VERSION='1.36';
 /* ---------- réglages de mise sur le marché (vides = app ouverte à tous) ----------
    payUrl      : lien de paiement (ex. lien Stripe). Vide = aucun accès payant.
    price       : libellé du prix affiché, ex. « 9 € par mois ».
@@ -340,7 +340,7 @@ function renderOB(){
       '<div class="grid3"><div class="kpi"><b>'+nf(T.tdeeNow)+'</b><span>kcal dépensées par jour, estimation</span></div><div class="kpi"><b>'+(Math.abs(T.delta)<15?'Équilibre':nf(Math.abs(T.delta))+' kcal')+'</b><span>'+(Math.abs(T.delta)<15?'tu manges ta dépense estimée':(T.delta<0?'de moins que ta dépense estimée, chaque jour':'de plus que ta dépense estimée, chaque jour'))+'</span></div><div class="kpi"><b>'+AV.p+' g</b><span>protéines servies par jour</span></div></div>'+
       (T.floored?'<div class="banner warn"><span></span><div>Ta cible a été relevée au plancher de sécurité. Keystone ne descend pas plus bas.</div></div>':'')+
       '<div class="card tight"><h3 style="margin-bottom:6px">Un lundi type</h3>'+dayPreview(pl)+macroHTML(t)+'<p class="sm muted" style="margin:10px 0 0">Sur la semaine, tes assiettes servent en moyenne <b>'+nf(AV.k)+' kcal</b> et <b>'+AV.p+' g de protéines</b> par jour. '+(AV.p>=T.p?'Les protéines dépassent ton minimum, c\'est voulu. ':'')+'Les calories suivent ta cible de près ; l\'écart d\'un jour à l\'autre vient de la protéine du jour.</p></div>'+
-      '<div class="card tight"><h3 style="margin-bottom:6px">Ta semaine</h3>'+weekTable(p,W)+'</div>'+
+      '<div class="card tight"><h3 style="margin-bottom:6px">Ta semaine</h3>'+weekTable(p,W)+spiceNote(p,W)+'</div>'+
       K.warnings(p).map(x=>'<div class="banner warn"><span></span><div>'+x+'</div></div>').join('')+
       '<p class="sm muted">Booster : ce que l\'app ajoute à tes repas un jour de sport, surtout du féculent autour de la séance. Il n\'est jamais inclus par défaut : tu indiques ta séance le jour même et l\'app ajoute ce qu\'il faut.</p>';
     next=edit?'Enregistrer':'C\'est parti';
@@ -385,6 +385,8 @@ function spiceCard(p,W){
     '<p><b>Jamais dans le batch.</b> Lentilles, quinoa et légumes restent nature dans tes boîtes : épicés à la cuisson, ils auraient le même goût toute la semaine. Si tu veux, ajoute une pincée de l\'épice du jour sur le bol au moment de manger.</p>'+
     '<p class="muted" style="margin-bottom:0">Achète des épices pures. Les mélanges tout prêts (« spécial poulet », « grill ») contiennent souvent du sel et du sucre.</p></div></details>';
 }
+function spiceNote(p,W){ if(p.coverage==='soir') return ''; const c={}; [0,1,2,3,4,5,6].forEach(d=>{ const x=W[d].lunchProt; if(x) c[x]=(c[x]||0)+1; }); const top=Object.keys(c).sort((a,b)=>c[b]-c[a])[0];
+  if(!top||c[top]<3) return ''; return '<p class="sm" style="margin:10px 0 0"><b>'+sn(top)+' '+(c[top]===7?'tous les midis':c[top]+' midis sur 7')+', jamais deux fois le même goût.</b> Chaque jour a sa signature d\'épices, indiquée sous la protéine. Une base qui ne change pas, c\'est zéro décision ; le goût, lui, tourne toute la semaine.</p>'; }
 function weekTable(p,W){
   let r='<table><tr><th>Jour</th>'+(p.coverage!=='soir'?'<th>Midi</th>':'')+(p.coverage!=='midi'?'<th>Soir</th>':'')+'</tr>';
   for(let pos=0;pos<7;pos++){ const d=(pos+1)%7, s=W[d]; r+='<tr><td><b>'+K.DOW[d]+'</b></td>'+(p.coverage!=='soir'?'<td>'+shortP(s.lunchProt)+(s.lunchProt?'<br><span class="sm muted">'+(x=>x==='Ton préféré'?'au choix':x.charAt(0).toLowerCase()+x.slice(1))(spiceOf(d).n)+'</span>':'')+'</td>':'')+(p.coverage!=='midi'?'<td>'+(s.free?'Repas libre':shortP(s.dinProt))+'</td>':'')+'</tr>'; }
@@ -732,7 +734,7 @@ function renderMeals(){
   const snackCard=(pl.col||(isToday&&C.boosted&&C.b.snack))?'':'<div class="card tight"><h2>Snack <span class="muted sm" style="font-weight:400">optionnel, hors total</span></h2>'+itemsHTML(snk)+macroHTML(K.sum(snk))+'<p class="sm muted" style="margin-bottom:0">Seulement si faim réelle, et s\'il reste 2 h avant le dîner.</p></div>';
   h+=colCard+sportCard+snackCard;
   h+=mealBlock('Dîner',pl.din,(isToday?swapSel(C,'din'):'')+(pl.din.type==='ks'?'<details style="margin-top:10px"><summary class="sm">Versions allégée et minimale</summary><p class="sm muted">Allégé (dîner tardif, peu de faim, écart le midi) :</p>'+groupedHTML('din',K.lighten(pl.din,'light'))+'<p class="sm muted" style="margin-top:14px">Minimal (très tard) : la protéine réduite et les légumes, rien d\'autre.</p>'+itemsHTML(K.lighten(pl.din,'minimal').items)+'</details>':''),'din');
-  h+='<div class="card tight"><h2>Ta rotation</h2>'+weekTable(p,W)+'<p class="sm muted" style="margin-bottom:0">Un poisson gras et un poisson maigre par semaine quand ton régime le permet (repère ANSES). Viande rouge : deux fois au plus.</p></div>';
+  h+='<div class="card tight"><h2>Ta rotation</h2>'+weekTable(p,W)+spiceNote(p,W)+'<p class="sm muted" style="margin-bottom:0">Un poisson gras et un poisson maigre par semaine quand ton régime le permet (repère ANSES). Viande rouge : deux fois au plus.</p></div>';
   const dairy=!K.has(p,'milk');
   h+=spiceCard(p,W);
   h+='<details class="card tight"><summary>Recettes de base</summary><div class="sm" style="margin-top:10px">'+
