@@ -457,6 +457,23 @@
           <li>Crudités <b>250 g</b> (pousses 50 + concombre 100 + carotte 100) · olives vertes 6 rincées</li>
           <li>Assaisonner <b>au moment de manger</b> : huile 1 c.c. + citron 1 c.c. + herbes + pincée de sel (ou vinaigrette 3:1, 20–25 ml)</li>
           <li>Ordre : crudités d'abord → puis lentilles/quinoa/poulet · 15–20 min, petites bouchées, mastication bilatérale</li>
+        </ul>
+        <p style="margin:10px 0 4px"><b>🌿 Épices du poulet — rotation de la semaine</b> <span class="muted" style="font-size:12px">test d'une semaine · goût uniquement, aucune quantité modifiée</span></p>
+        <table class="tbl">
+          <tr><th>Jour</th><th>Frotté avant cuisson (pour 120–150 g)</th><th>Au service</th></tr>
+          <tr><td>Lun</td><td>Paprika fumé 1 c.c. + ail en poudre ½ c.c.</td><td>Citron</td></tr>
+          <tr><td>Mar</td><td>Curry doux 1 c.c. + curcuma ½ c.c. + poivre</td><td>Coriandre fraîche</td></tr>
+          <tr><td>Mer</td><td>Herbes de Provence 1 c.c. + ail en poudre ½ c.c.</td><td>Citron + persil</td></tr>
+          <tr><td>Jeu</td><td>Cumin ½ c.c. + coriandre moulue ½ c.c. + paprika doux ½ c.c.</td><td>Menthe ou persil</td></tr>
+          <tr><td>Ven</td><td>Zeste d'½ citron + poivre noir + thym</td><td>Jus de citron</td></tr>
+          <tr><td>Sam</td><td>Za'atar 1 c.c. + sumac ½ c.c.</td><td>Citron</td></tr>
+          <tr><td>Dim</td><td>Nature, ou ton préféré de la semaine</td><td>Citron</td></tr>
+        </table>
+        <ul>
+          <li><b>Mode d'emploi</b> : sécher le poulet → frotter les épices avec la pincée de sel habituelle → cuisson habituelle (3 min/face, couvercle), feu moyen-vif sans pousser : paprika et curry brûlent vite → herbes fraîches et citron au service.</li>
+          <li><b>Épices pures</b>, pas de mélanges tout prêts (sel et sucre cachés). Za'atar : vérifier « sans sel ajouté » sur l'étiquette, sinon supprimer la pincée de sel ce jour-là.</li>
+          <li><b>Lentilles et quinoa</b> : rien dans le batch. Assaisonnement habituel au service ; une pincée de l'épice du jour en option.</li>
+          <li><b>Jour tendu</b> : sans poivre (mardi, vendredi), jamais de piment.</li>
         </ul></div>
       </details>
       <details class="block"><summary>🍽️ Dîner <span class="meta">réf. 20:30 · protéine en rotation</span></summary>
@@ -1009,6 +1026,8 @@
                 écart des soirs sans saumon corrigé à 20–40 kcal (2 290 vs 2 250–2 270). Aucun calcul modifié.
    2026-12-18 : protéines du dîner corrigées. diner_base p 8 → 17 g (boîte DIN 6 + sauce skyr 11 :
                 la sauce n'était pas comptée). Cible du jour 155–175 → 165–180 g. Aucune quantité modifiée.
+   2026-12-19 : épices du poulet du midi, rotation sur 7 jours (onglet Repas, carte du déjeuner, courses).
+                Test d'une semaine, goût uniquement : aucune quantité ni kcal modifiée.
 ============================================================ */
 
 const KEY = 'jc_nutri_v1';
@@ -1068,6 +1087,18 @@ const PROT_LIBRE  = {k:'libre', em:'🍽️',name:'Protéine maigre au choix (ho
 const PROT_DINDE_SAM = Object.assign({}, PROT_DINDE, {cook:'fraîche, achetée le matin · aplatie à ~1,5 cm, poêle + 1 c.c. huile, 3–4 min/face · cuite à cœur'});   // samedi : dinde fraîche + boîte DIN-SAM (batch 7 jours, 2026-12-03)
 const DINNER_PROT = {0:PROT_SAUMON,1:PROT_COLIN,2:PROT_BOEUF,3:PROT_DINDE,4:PROT_BOEUF,5:PROT_DINDE,6:PROT_DINDE_SAM};
 function dinnerProt(){ return DINNER_PROT[logicalDate().getDay()]; }
+/* Épices du poulet du midi — rotation par jour (2026-12-19, test d'une semaine). Goût uniquement : aucune quantité ni kcal modifiée.
+   index = getDay() 0..6 (Dim..Sam). rub = frotté avant cuisson · fin = au service · pep = contient du poivre (retiré les jours tendus). */
+const LUNCH_SPICE = {
+  0:{name:'Nature, ou ton préféré de la semaine', rub:'sel seul, ou le mélange que tu as préféré', fin:'citron', pep:false},
+  1:{name:'Paprika fumé', rub:'paprika fumé 1 c.c. + ail en poudre ½ c.c.', fin:'citron', pep:false},
+  2:{name:'Curry doux', rub:'curry doux 1 c.c. + curcuma ½ c.c. + poivre', fin:'coriandre fraîche', pep:true},
+  3:{name:'Herbes de Provence', rub:'herbes de Provence 1 c.c. + ail en poudre ½ c.c.', fin:'citron + persil', pep:false},
+  4:{name:'Cumin-coriandre', rub:'cumin ½ c.c. + coriandre moulue ½ c.c. + paprika doux ½ c.c.', fin:'menthe ou persil', pep:false},
+  5:{name:'Citron-thym', rub:'zeste d\'½ citron + poivre noir + thym', fin:'jus de citron', pep:true},
+  6:{name:'Za\'atar', rub:'za\'atar 1 c.c. + sumac ½ c.c.', fin:'citron', pep:false}
+};
+function lunchSpice(){ return LUNCH_SPICE[logicalDate().getDay()]; }
 function oilTxt(pr){ return pr.oil===2?'2 c.s.':'1 c.s.'; }
 
 /* ---------- recalage automatique du rythme ----------
@@ -1712,6 +1743,8 @@ function lunchCard(t, fromLateWake, sc){
   else if(sc && sc.shifted) lines.push('Décalé car petit-déj à '+fm(sc.pd)+' · <b>dîner maintenu vers '+fm(sc.din)+'</b>.');
   const q = lb.includes('q150')?' + <b>Q+150</b>' : lb.includes('q100')?' + <b>Q+100</b> (quinoa 220 g total)' : '';
   lines.push('Lentilles 200 g + quinoa 120 g'+q+' + <b>poulet '+poulet+'</b> + crudités 250 g.');
+  const sp=lunchSpice();
+  lines.push('🌿 Poulet du jour : <b>'+sp.name+'</b> — '+sp.rub+', frotté sur le poulet séché avec la pincée de sel, avant cuisson · au service : '+sp.fin+'.'+((sp.pep&&isTendu())?' <b>Jour tendu : sans poivre.</b>':''));
   lines.push('Assaisonne <b>à l\'assiette</b> : huile 1 c.c. + citron + herbes + pincée de sel. Crudités d\'abord.');
   if(!S.eaten.mg17 && mgTimes().l1==='le déjeuner') lines.push('🧲 Pas de snack aujourd\'hui → <b>magnésium : 2 gélules pendant ce déjeuner</b>.');
   if(sc && t>sc.dejStartMax) lines.push('⚠️ Déjeuner tardif (après '+fm(sc.dejStartMax)+') → ce soir, <b>dîner en version allégée</b> à '+fm(sc.din)+', pour ne pas empiler.');
@@ -2250,7 +2283,7 @@ const SHOP = {
   '🍗 Protéines à la minute':['Filets de poulet 7 × 150 g (~1 050 g) — DLC ≥ mardi','Saumon 1 pavé surgelé nature, le plus proche de 160 g (DIM) · 180 g si séance dure le dimanche','Colin d\'Alaska ou cabillaud surgelé nature 200 g (LUN)','Steaks hachés pur bœuf 5 % MG surgelés 4 × 100 g (MAR + JEU)','Filets de dinde 3 × 170 g — SAM : au frigo pour le soir même · MER + VEN : à congeler au retour'],
   '🍳 Petit-déj & snack — 7 j':['Œufs ×21','Avocats ×4 (2 mûrs + 2 fermes)','Pain levain complet ~350 g (farine complète en 1er)','Lait végétal non sucré 1,4 L','Whey isolate 210 g (vérifier le stock)','Bananes ×5','Myrtilles surgelées 700 g','Lin moulu 70 g','Amandes 180 g','Pommes ×6','Skyr nature 2 × 150 g — correctif faim (ne pas remplacer par un yaourt à la grecque)'],
   '🥗 Crudités & sauces':['Carottes 700 g (~6)','Concombres ×2','Pousses / salade 350 g — DLC ≥ dimanche suivant','Olives vertes faible sel (≥42)','Skyr nature : 5 pots de 150 g (750 g, 7 sauces) — sans sucre ajouté · ≈ 10–11 g protéines /100 g · dépannage : yaourt grec 0 % ou 2 %','Citrons ×5','Aneth 1 botte (ou surgelé)'],
-  '🧂 Placard & boîtes':['Huile d\'olive · sel · herbes de Provence · paprika doux','Sacs zip congélation ×7 (5 poulet + 2 dinde)','Masking tape + feutre','7 boîtes déjeuner 0,38 L','7 boîtes dîner 0,76 L','4 petites boîtes ~0,2 L (3 BOOST-Q + 1 BOOST-PD)']
+  '🧂 Placard & boîtes':['Huile d\'olive · sel · herbes de Provence · paprika doux','Épices du poulet (pures, sans sel ajouté) : paprika fumé · ail en poudre · curry doux · curcuma · cumin · coriandre moulue · thym · poivre noir · za\'atar · sumac','Sacs zip congélation ×7 (5 poulet + 2 dinde)','Masking tape + feutre','7 boîtes déjeuner 0,38 L','7 boîtes dîner 0,76 L','4 petites boîtes ~0,2 L (3 BOOST-Q + 1 BOOST-PD)']
 };
 function renderShop(){
   let h='';
