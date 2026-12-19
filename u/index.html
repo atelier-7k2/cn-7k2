@@ -860,7 +860,7 @@ if(typeof module!=='undefined') module.exports=KS;
 (function(){
 "use strict";
 const K=KS, pm=K.pm, fm=K.fm, F=K.FOODS;
-const KEY='keystone_u_v1', VERSION='1.29';
+const KEY='keystone_u_v1', VERSION='1.30';
 /* ---------- réglages de mise sur le marché (vides = app ouverte à tous) ----------
    payUrl      : lien de paiement (ex. lien Stripe). Vide = aucun accès payant.
    price       : libellé du prix affiché, ex. « 9 € par mois ».
@@ -1183,9 +1183,9 @@ function renderOB(){
     h+=w.map(x=>'<div class="banner warn"><span></span><div>'+x+'</div></div>').join('');
   } else if(st==='batch'){
     h='<h2>Ton batch</h2><p class="lead">Une session de cuisine, plusieurs jours tranquilles. <b>À l\'avance</b> : les bases cuites (légumineuses, féculents, légumes vapeur). <b>À la minute</b>, le jour même : la protéine, en 5 à 10 min'+(d.coverage!=='soir'?', les crudités du midi (carotte, concombre, salade)':'')+' et la sauce. C\'est meilleur, et c\'est ce qui évite l\'effet « plat réchauffé ».</p>'+
-      (()=>{ const f=frzOf(d), bo={days:+d.batchDays||5,start:((+d.batchDay||0)+1)%7,sessions:0,checked:{}}; let B=null, dp=null; try{ dp=draftProfile(); B=K.batch(dp,bo); }catch(e){}
+      (()=>{ const f=frzOf(d), bo={days:+d.batchDays||5,start:((+d.batchDay||0)+1)%7,sessions:0,checked:{}}; let B=null, dp=null; try{ dp=draftProfile(); B=K.batch(dp,bo); }catch(e){} const M=(f==='small'&&dp)?frzMax(dp,bo):{box:5,bag:5};
         return '<div class="field"><label>Ton congélateur</label>'+Object.keys(FRZ).map(k=>opt('freezer',k,FRZ[k].n,FRZ[k].d,f,'')).join('')+'<span class="hint">C\'est lui qui fixe la durée de ton batch : au-delà de 3 jours, les boîtes passent au congélateur.</span></div>'+
-          '<div class="field"><label>Jours couverts par batch</label>'+seg('batchDays',[[3,'3'],[4,'4'],[5,'5'],[6,'6'],[7,'7']],d.batchDays)+'<span class="hint"><b>Conseillé pour toi : '+(f==='none'?'3 jours, deux sessions par semaine':(f==='small'?'5 jours':'5 jours pour démarrer</b>, 7 quand ta routine est rodée<b>'))+'.</b> '+(B?storeTxt(B):'')+' Compte environ '+gap(Math.round((40+16*d.batchDays)/5)*5)+' de cuisine pour '+d.batchDays+' jours.</span>'+(B?freezerMsg(dp,B,bo):'')+'</div>'; })()+
+          '<div class="field"><label>Jours couverts par batch</label>'+seg('batchDays',[[3,'3'],[4,'4'],[5,'5'],[6,'6'],[7,'7']],d.batchDays)+'<span class="hint"><b>Conseillé pour toi : '+(f==='none'?'3 jours, deux sessions par semaine':(f==='small'?(M.box<5?M.box+' jours</b>, la durée qui rentre dans ton compartiment<b>':'5 jours pour démarrer</b>'+(M.box>5?', jusqu\'à '+M.box+' dans ton compartiment':'')+(M.bag>M.box?', '+M.bag+' avec des sachets à plat':'')+'<b>'):'5 jours pour démarrer</b>, 7 quand ta routine est rodée<b>'))+'.</b> '+(B?storeTxt(B):'')+' Compte environ '+gap(Math.round((40+16*d.batchDays)/5)*5)+' de cuisine pour '+d.batchDays+' jours.</span>'+(B?freezerMsg(dp,B,bo):'')+'</div>'; })()+
       '<div class="field"><label>Jour de cuisine</label><select data-d="batchDay">'+K.DOW_FR.map((n,i)=>'<option value="'+i+'"'+(+d.batchDay===i?' selected':'')+'>'+n[0].toUpperCase()+n.slice(1)+'</option>').join('')+'</select><span class="hint"><b>Conseillé : le dimanche</b>, pour couvrir toute la semaine de travail.</span></div>';
   } else if(st==='result'){
     const p=draftProfile(), T=K.targets(p), W=K.week(p), pl=K.basePlan(p,1), t=K.total(pl);
@@ -1657,9 +1657,13 @@ function storeRule(B){
 }
 /* ---------- place au congélateur : ordres de grandeur (boîte en verre = contenance × 1,5, sachet à plat = volume du contenu, portion de protéine ≈ 0,3 L) ---------- */
 const FRZ={full:{n:'Un vrai congélateur',d:'Tiroirs ou coffre. Tu as la place pour un batch de 5 à 7 jours.',cap:999,days:5},
-  small:{n:'Un petit compartiment',d:'Le compartiment de congélation intégré au frigo. Ça passe pour 5 jours, à condition de le réserver au batch.',cap:12,days:5},
+  small:{n:'Un petit compartiment',d:'Le compartiment de congélation intégré au frigo. Il tient souvent 6 jours de batch, à condition de le réserver aux boîtes et aux protéines.',cap:12,days:5},
   none:{n:'Pas de congélateur',d:'Tout reste au frigo : batch de 3 jours, donc deux sessions courtes par semaine.',cap:0,days:3}};
 const frzOf=p=>FRZ[p.freezer]?p.freezer:'full';
+/* petit compartiment : plus longue durée qui rentre, en boîtes puis en sachets à plat */
+function frzMax(p,opt){ const cap=FRZ.small.cap; let box=3,bag=3;
+  for(let n=3;n<=7;n++){ try{ const x=freezerNeed(K.batch(p,Object.assign({},opt,{days:n,sessions:Math.min(opt.sessions||0,n)}))); if(x.L<=cap*0.85) box=n; if(x.Lbag<=cap) bag=n; }catch(e){} }
+  return {box,bag:Math.max(box,bag)}; }
 function freezerNeed(B){
   const fz=B.boxes.filter(b=>b.store!=='frigo').map(b=>volOf(b.content)).concat(B.boost.map(b=>volOf([b]))), boxes=fz.length;
   const Lbox=fz.reduce((s,ml)=>s+BOX_L[boxSize(ml)]*1.5,0), Lb=fz.reduce((s,ml)=>s+ml/1000,0);   // boîte en verre : contenance × 1,5 (parois, couvercle, vides) ; sachet à plat : le volume du contenu
