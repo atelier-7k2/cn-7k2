@@ -5,7 +5,7 @@
 (function(){
 "use strict";
 const K=KS, pm=K.pm, fm=K.fm, F=K.FOODS;
-const KEY='keystone_u_v1', VERSION='1.34';
+const KEY='keystone_u_v1', VERSION='1.35';
 /* ---------- réglages de mise sur le marché (vides = app ouverte à tous) ----------
    payUrl      : lien de paiement (ex. lien Stripe). Vide = aucun accès payant.
    price       : libellé du prix affiché, ex. « 9 € par mois ».
@@ -363,9 +363,31 @@ const SHORT={chicken:'Poulet',turkey:'Dinde',tuna:'Thon',cod:'Colin ou cabillaud
   lentils:'Lentilles',quinoa:'Quinoa',brownrice:'Riz complet',basmati:'Riz basmati',wwpasta:'Pâtes complètes',bulgur:'Boulgour',sweetpotato:'Patate douce',potato:'Pomme de terre',zucchini:'Courgettes',broccoli:'Brocoli',greenbeans:'Haricots verts'};
 const sn=id=>SHORT[id]||F[id].n.split(' (')[0];
 function shortP(id){ return id?esc(sn(id)):'—'; }
+/* ---------- épices du midi : une signature par jour, sur la protéine, jamais dans le batch ---------- */
+const SPICE=[
+  {n:'Paprika fumé',mix:'1 c.c. de paprika fumé + ½ c.c. d\'ail en poudre',fin:'un filet de citron',buy:['paprika fumé','ail en poudre']},
+  {n:'Curry doux',mix:'1 c.c. de curry doux + ½ c.c. de curcuma + poivre',fin:'coriandre fraîche',buy:['curry doux','curcuma']},
+  {n:'Herbes de Provence',mix:'1 c.c. d\'herbes de Provence + ½ c.c. d\'ail en poudre',fin:'citron et persil',buy:['herbes de Provence']},
+  {n:'Cumin et coriandre',mix:'½ c.c. de cumin + ½ c.c. de coriandre moulue + ½ c.c. de paprika doux',fin:'menthe ou persil',buy:['cumin','coriandre moulue','paprika doux']},
+  {n:'Citron et thym',mix:'le zeste d\'un demi-citron + 1 c.c. de thym + poivre noir',fin:'le jus du demi-citron',buy:['thym']},
+  {n:'Za\'atar',mix:'1 c.c. de za\'atar + ½ c.c. de sumac',fin:'un filet de citron',buy:['za\'atar','sumac']},
+  {n:'Ton préféré',mix:'ton mélange préféré de la semaine, ou nature',fin:'citron',buy:[]}];
+const spiceOf=d=>SPICE[(d+6)%7];                                   // lundi = première signature
+const SPICE_RAW={tuna:1,egg:1};                                    // pas de cuisson à la poêle : on assaisonne au lieu de frotter
+function spiceHow(food){ return food==='tuna'?'à demi-dose, mélangées au thon égoutté':(food==='egg'?'à demi-dose, saupoudrées sur les œufs coupés':'frottées sur la protéine séchée, avec ta pincée de sel, juste avant la poêle'); }
+function spiceLine(d,food){ const x=spiceOf(d); return '<b>Épices du jour : '+x.n+'.</b> '+x.mix.charAt(0).toUpperCase()+x.mix.slice(1)+', '+spiceHow(food)+'. Au service : '+x.fin+'.'; }
+function spiceCard(p,W){
+  if(p.coverage==='soir') return '';
+  const pan=[0,1,2,3,4,5,6].some(d=>W[d].lunchProt&&!SPICE_RAW[W[d].lunchProt]);
+  return '<details class="card tight"><summary>Tes épices de la semaine</summary><div class="sm" style="margin-top:10px"><p>La même protéine, un goût différent chaque midi. Les quantités ne bougent pas, seule l\'assiette change de caractère. C\'est le moyen le plus simple de ne pas se lasser d\'un plan qui se répète.</p>'+
+    '<table><tr><th>Jour</th><th>Signature</th><th>Pour une portion</th></tr>'+[1,2,3,4,5,6,0].map(d=>{ const x=spiceOf(d); return '<tr><td><b>'+K.DOW[d]+'</b></td><td>'+x.n+'</td><td style="white-space:normal">'+x.mix+'<br><span class="muted">au service : '+x.fin+'</span></td></tr>'; }).join('')+'</table>'+
+    (pan?'<p style="margin-top:10px"><b>Le geste, 30 secondes.</b> Sèche la protéine avec un papier absorbant, frotte les épices avec ta pincée de sel habituelle, puis cuis à feu moyen-vif : paprika et curry brûlent vite à feu fort. Herbes fraîches et citron au service seulement, la chaleur les éteint.</p>':'')+
+    '<p><b>Jamais dans le batch.</b> Lentilles, quinoa et légumes restent nature dans tes boîtes : épicés à la cuisson, ils auraient le même goût toute la semaine. Si tu veux, ajoute une pincée de l\'épice du jour sur le bol au moment de manger.</p>'+
+    '<p class="muted" style="margin-bottom:0">Achète des épices pures. Les mélanges tout prêts (« spécial poulet », « grill ») contiennent souvent du sel et du sucre.</p></div></details>';
+}
 function weekTable(p,W){
   let r='<table><tr><th>Jour</th>'+(p.coverage!=='soir'?'<th>Midi</th>':'')+(p.coverage!=='midi'?'<th>Soir</th>':'')+'</tr>';
-  for(let pos=0;pos<7;pos++){ const d=(pos+1)%7, s=W[d]; r+='<tr><td><b>'+K.DOW[d]+'</b></td>'+(p.coverage!=='soir'?'<td>'+shortP(s.lunchProt)+'</td>':'')+(p.coverage!=='midi'?'<td>'+(s.free?'Repas libre':shortP(s.dinProt))+'</td>':'')+'</tr>'; }
+  for(let pos=0;pos<7;pos++){ const d=(pos+1)%7, s=W[d]; r+='<tr><td><b>'+K.DOW[d]+'</b></td>'+(p.coverage!=='soir'?'<td>'+shortP(s.lunchProt)+(s.lunchProt?'<br><span class="sm muted">'+(x=>x==='Ton préféré'?'au choix':x.charAt(0).toLowerCase()+x.slice(1))(spiceOf(d).n)+'</span>':'')+'</td>':'')+(p.coverage!=='midi'?'<td>'+(s.free?'Repas libre':shortP(s.dinProt))+'</td>':'')+'</tr>'; }
   return r+'</table>';
 }
 
@@ -400,6 +422,7 @@ function mealCard(C,k){
   if(m.boost&&(m.boost.g||m.boost.protG)) c.lines.push((C.boosted?'Booster inclus : ':'Faim forte : ')+(m.boost.g?'+'+qty({food:m.boost.food,g:m.boost.g,role:'starch'}).replace(/<small>.*<\/small>/,'')+' de '+F[m.boost.food].n.toLowerCase():'')+(m.boost.g&&m.boost.protG?' et ':'')+(m.boost.protG?'protéine en portion pleine':'')+'.');
   const pr=m.items.find(i=>i.role==='prot'&&K.PROT[i.food]);
   if(k!=='pd'&&pr) c.lines.push('<span class="sm muted">'+K.PROT[pr.food].em+' Cuisson : '+K.PROT[pr.food].cook+'.</span>');
+  if(k==='dej'&&pr) c.lines.push('<span class="sm">'+spiceLine(C.d,pr.food)+'</span>');
   if(k==='dej') c.lines.push('<span class="sm muted">Commence par les crudités. Assaisonne au moment de manger : huile, citron, herbes, sel léger.</span>');
   if(k==='din'&&m.sauce&&C.mode!=='minimal') c.lines.push('<span class="sm muted">Sauce froide sur la protéine chaude : '+m.sauce+'.</span>');
   if(k==='pd'&&m.kind==='oeufs') c.lines.push('<span class="sm muted">Smoothie : lait végétal, protéine, banane, myrtilles, lin. Le reste à côté.</span>');
@@ -711,6 +734,7 @@ function renderMeals(){
   h+=mealBlock('Dîner',pl.din,(isToday?swapSel(C,'din'):'')+(pl.din.type==='ks'?'<details style="margin-top:10px"><summary class="sm">Versions allégée et minimale</summary><p class="sm muted">Allégé (dîner tardif, peu de faim, écart le midi) :</p>'+groupedHTML('din',K.lighten(pl.din,'light'))+'<p class="sm muted" style="margin-top:14px">Minimal (très tard) : la protéine réduite et les légumes, rien d\'autre.</p>'+itemsHTML(K.lighten(pl.din,'minimal').items)+'</details>':''),'din');
   h+='<div class="card tight"><h2>Ta rotation</h2>'+weekTable(p,W)+'<p class="sm muted" style="margin-bottom:0">Un poisson gras et un poisson maigre par semaine quand ton régime le permet (repère ANSES). Viande rouge : deux fois au plus.</p></div>';
   const dairy=!K.has(p,'milk');
+  h+=spiceCard(p,W);
   h+='<details class="card tight"><summary>Recettes de base</summary><div class="sm" style="margin-top:10px">'+
     (pl.pd&&pl.pd.type==='ks'&&pl.pd.kind==='oeufs'?'<p><b>Smoothie du matin, 1 min.</b> Lait végétal, protéine en poudre, banane, myrtilles encore surgelées, lin moulu : mixe 30 secondes. Les œufs à côté, comme tu les aimes (durs, mollets, brouillés sans matière grasse ajoutée), avec le pain, l\'avocat et les amandes.</p>':'')+
     (pl.pd&&pl.pd.type==='ks'&&pl.pd.kind!=='oeufs'?'<p><b>Bol du matin, 2 min.</b> Flocons d\'avoine, '+(pl.pd.kind==='skyr'?'skyr':'protéine délayée dans le lait végétal')+', fruits, lin et oléagineux par-dessus. Peut se préparer la veille au frigo.</p>':'')+
@@ -875,7 +899,7 @@ function renderBatch(){
   const all=[].concat.apply([],B.shop.map(s=>s.items)), done=all.filter(i=>o.checked[i.id]).length;
   h+='<details class="card tight" open><summary><span>Courses</span><span class="sm muted" style="font-weight:400;margin-left:auto;margin-right:8px">'+done+' / '+all.length+'</span></summary>'+
     B.shop.map(s=>'<h3 style="margin:14px 0 4px">'+s.aisle+'</h3>'+s.items.map(i=>'<label class="check'+(o.checked[i.id]?' on':'')+'"><input type="checkbox" data-a="shop|'+i.id+'" '+(o.checked[i.id]?'checked':'')+'><span>'+esc(fname(i.id))+(i.basis?' <small>('+i.basis+')</small>':'')+'</span><b>'+i.qty+'</b></label>').join('')).join('')+
-    '<p class="sm muted">Citron, herbes fraîches (aneth, persil), épices et sel iodé : à avoir au placard. Pain au levain : complet, vérifie l\'étiquette.</p><button class="btn sm" data-a="shopreset">Tout décocher</button></details>';
+    '<p class="sm muted">Citron, herbes fraîches (aneth, persil) et sel iodé : à avoir sous la main.'+(p.coverage!=='soir'?' <b>Épices du midi, à acheter une fois</b> (pures, sans sel ni sucre ajoutés) : '+[].concat.apply([],SPICE.map(x=>x.buy)).filter((v,i,a)=>a.indexOf(v)===i).join(', ')+', poivre noir.':' Épices au choix.')+' Pain au levain : complet, vérifie l\'étiquette.</p><button class="btn sm" data-a="shopreset">Tout décocher</button></details>';
   /* à cuire */
   if(B.cook.length){
     h+='<details class="card tight" open><summary>À cuire : cru et cuit</summary><table style="margin-top:8px"><tr><th>Aliment</th><th class="n">À peser</th><th class="n">≈ Cuit</th><th class="n">Boîtes</th></tr>'+
