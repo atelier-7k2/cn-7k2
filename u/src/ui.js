@@ -5,7 +5,7 @@
 (function(){
 "use strict";
 const K=KS, pm=K.pm, fm=K.fm, F=K.FOODS;
-const KEY='keystone_u_v1', VERSION='1.18';
+const KEY='keystone_u_v1', VERSION='1.19';
 /* ---------- réglages de mise sur le marché (vides = app ouverte à tous) ----------
    payUrl      : lien de paiement (ex. lien Stripe). Vide = aucun accès payant.
    price       : libellé du prix affiché, ex. « 9 € par mois ».
@@ -32,7 +32,7 @@ function gap(m){ m=Math.max(0,Math.round(m)); const h=Math.floor(m/60), mn=m%60;
 const newDay=p=>({date:today(),ctx:{wake:p?p.wake:'07:30',bed:p?p.bed:'23:30',faim:'n',sport:null,soiree:false,off:null},T:{},E:{},swap:{}});
 const DEF=()=>({v:1,first:null,unlocked:false,start:{},gear:{},profile:null,ob:{step:0,d:obDefaults(),stop:false},day:newDay(null),batch:{days:5,start:1,sessions:0,checked:{}},log:{},sim:null,tab:'now',interest:{},mealDay:null});
 function obDefaults(){ return {name:'',sex:'h',age:'',height:'',weight:'',goal:'',ref:'',pace:'cible',activity:'assis',
-  sport:{type:'',dur:60,int:'mod',n:0},wake:'07:30',bed:'23:30',lunch:'',dinner:'',fixedMeals:false,recalOn:false,recalWake:'',recalEvery:1,caffeine:true,
+  sport:{type:'',dur:60,int:'mod',n:0},wake:'07:30',bed:'23:30',lunch:'',dinner:'',fixedMeals:false,recalOn:false,recalWake:'',recalEvery:1,wind:60,caffeine:true,
   coverage:'both',breakfast:'ks',system:'focus',diet:'omni',allergies:[],dislikes:[],budget:'std',starchL:'quinoa',starchD:'sweetpotato',pdFat:'avocat',batchDays:5,batchDay:0}; }
 let S=load();
 function load(){
@@ -278,6 +278,7 @@ function renderOB(){
       '<tr><td>Déjeuner</td><td class="n"><b>'+(d.fixedMeals&&d.lunch?d.lunch:autoLunch)+'</b></td></tr><tr><td colspan="2" class="sm muted" style="border:none;padding-top:0">'+(d.fixedMeals?(d.lunch&&pm(d.lunch)<pm(d.wake)+175?'Trop près du petit-déjeuner : l\'app le placera à '+fm(pm(d.wake)+175)+' au plus tôt. Conseillé : '+autoLunch+'.':'Heure que tu imposes. Conseillé : '+autoLunch+'.'):'3 h 30 après le petit-déjeuner : l\'énergie reste stable jusqu\'au soir.')+'</td></tr>'+
       '<tr><td>Dîner</td><td class="n"><b>'+(d.fixedMeals&&d.dinner?d.dinner:autoDin)+'</b></td></tr><tr><td colspan="2" class="sm muted" style="border:none;padding-top:0">'+(d.fixedMeals?'Heure que tu imposes. Conseillé : '+autoDin+'.':'4 h 10 avant le coucher : la digestion est finie quand tu t\'endors.')+'</td></tr></table>'+
       '<p class="sm muted" style="margin:8px 0 0">Si ton réveil ou ton coucher bouge un jour, tu le dis à l\'app et les heures se recalent.</p></div>'+
+      '<div class="field" style="margin-top:14px"><label>Retour au calme avant le coucher</label>'+seg('wind',[[60,'60 min · conseillé'],[30,'30 min'],[15,'15 min']],windOf(d))+'<span class="hint">À <b>'+fm(K.bedAbs(d.bed)-windOf(d))+'</b>, ta routine du soir s\'affiche, étape par étape : écrans coupés, lumière tamisée. '+(windOf(d)===60?'Une heure laisse le temps de redescendre vraiment.':(windOf(d)===30?'Correct si tes soirées sont chargées. 60 min restent le mieux.':'Le strict minimum. À réserver aux soirs où tu n\'as pas le choix.'))+' Le matin, l\'app te rappelle de prendre la lumière du jour.</span></div>'+
       '<div class="toggle"><div><b style="font-size:14px">J\'ai une heure de repas imposée</b><div class="muted sm">Pause déjeuner fixe, dîner en famille. Sinon, laisse décoché.</div></div><label class="switch"><input type="checkbox" data-d="fixedMeals" '+(d.fixedMeals?'checked':'')+'><i></i></label></div>'+
       (d.fixedMeals?'<div class="grid2"><div class="field"><label>Déjeuner</label>'+inp('lunch','time',d.lunch||autoLunch,'data-r="1"')+'</div><div class="field"><label>Dîner</label>'+inp('dinner','time',d.dinner||autoDin,'data-r="1"')+'</div></div>'+
       '<span class="hint sm muted">L\'app ne placera jamais le dîner à moins de 3 h 40 du coucher : c\'est ce qui protège le sommeil.</span>':'')+
@@ -385,6 +386,13 @@ function mealCard(C,k){
   if(k==='pd'&&m.kind==='oeufs') c.lines.push('<span class="sm muted">Smoothie : lait végétal, protéine, banane, myrtilles, lin. Le reste à côté.</span>');
   return c;
 }
+const windOf=p=>[15,30,60].includes(+p.wind)?+p.wind:60;
+function windSteps(w,bed,dairyFree){
+  const at=m=>'<b>'+fm(bed-m)+'</b>';
+  if(w===15) return [at(15)+' · Écrans coupés, téléphone en charge hors de portée du lit. Lumière au minimum.','Chambre fraîche et sombre, puis au lit. C\'est le minimum : passe à 30 min dès que tu peux.'];
+  if(w===30) return [at(30)+' · Écrans coupés, téléphone en charge hors de portée du lit. Lumière tamisée, chaude.',at(15)+' · Toilette, chambre fraîche (autour de 18 °C) et sombre. Quelques pages d\'un livre papier.'];
+  return [at(60)+' · Écrans coupés : travail, messages et séries s\'arrêtent là. Téléphone en charge hors de portée du lit.',at(45)+' · Lumière tamisée, chaude, plus de plafonnier. Note en trois lignes ce qui t\'attend demain : ça sort de ta tête.',at(30)+' · Activité calme : livre papier, étirements doux, douche tiède.',at(10)+' · Chambre fraîche (autour de 18 °C), sombre et silencieuse. Au lit à '+fm(bed)+'.'];
+}
 function decide(C){
   const p=C.p, sc=C.sc, now=C.now, T=S.day.T, E=S.day.E, cards=[];
   const run=['pd','dej','din'].find(k=>T[k]!=null&&E[k]==null&&now-T[k]<90);
@@ -393,7 +401,7 @@ function decide(C){
   else if(T.din!=null||C.mode==='skip'||now>=sc.L.skip){
     const sl=K.sleepPlanned(C.ctx,p), r=K.sleepRange(p.age);
     if(T.din==null&&!C.ctx.soiree) cards.push({tone:'sleep',primary:true,ic:'',title:'Trop tard pour dîner',lines:['Il reste moins de 1 h 50 avant ton coucher. Saute le dîner : tu dormiras mieux, et tu rattraperas au petit-déj.','Si la faim t\'empêche de dormir : '+(K.has(p,'milk')?'un yaourt de soja nature':'150 g de skyr nature')+', rien d\'autre.'],why:'Manger juste avant de dormir dégrade le sommeil. Un mauvais sommeil coûte plus cher demain qu\'un dîner sauté ce soir.'});
-    else cards.push({tone:'sleep',primary:true,ic:'',title:C.ctx.soiree&&T.din==null?'Soirée en cours':'Dîner pris, soirée libre',lines:['Plus rien à manger ce soir. Retour au calme à <b>'+fm(sc.L.routine)+'</b> : lumière basse, écrans coupés.','Coucher prévu à <b>'+fm(sc.bed)+'</b>, soit <b>'+gap(sl)+'</b> de sommeil.'+(sl<r[0]*60?' C\'est sous le repère de '+r[0]+' h : avance ton coucher si tu peux.':'')]});
+    else cards.push({tone:'sleep',primary:true,ic:'',title:C.ctx.soiree&&T.din==null?'Soirée en cours':'Dîner pris, soirée libre',lines:['Plus rien à manger ce soir. Retour au calme à <b>'+fm(sc.bed-windOf(p))+'</b> : lumière basse, écrans coupés.','Coucher prévu à <b>'+fm(sc.bed)+'</b>, soit <b>'+gap(sl)+'</b> de sommeil.'+(sl<r[0]*60?' C\'est sous le repère de '+r[0]+' h : avance ton coucher si tu peux.':'')]});
   }
   else if(!sc.pdSkip&&!sc.pdGone&&T.pd==null&&T.dej==null){ cards.push(mealCard(C,'pd')); }
   else if(T.dej==null&&!sc.dejGone){
@@ -423,6 +431,9 @@ function decide(C){
       cards.push({tone:'boost',ic:'',title:'Booster du jour : +'+nf(b.extra)+' kcal',when:fm(pm(s.time))+' · '+gap(s.dur),lines:L,why:'Dépense estimée de la séance : ≈ '+nf(b.net)+' kcal. On en remplace '+(p.goal==='perte'?'70 %':(p.goal==='prise'?'100 %':'90 %'))+' ('+(p.goal==='perte'?'objectif perte':(p.goal==='prise'?'objectif prise':'maintien'))+'), surtout en glucides autour de l\'effort.'}); }
   }
   if(C.off&&T.din==null) cards.push({tone:'adjust',ic:'',title:'Repas hors plan pris en compte',lines:['Estimation : ≈ '+nf(C.off.est)+' kcal, soit '+(C.off.sur>=0?'+':'')+nf(C.off.sur)+' kcal par rapport au plan.',C.off.meal==='dej'?C.off.txt:'Demain : retour au plan normal, sans compensation.'],why:'On ajuste le repas suivant, on ne saute rien et on ne « rattrape » pas le lendemain. Ce qui compte, c\'est la tendance sur 2 à 3 semaines.'});
+  { const w=windOf(p), W=sc.bed-w;
+    if(now>=sc.wake-10&&now<=sc.wake+90) cards.push({tone:'sleep',over:'Lumière du matin',ic:'',title:'Lumière du jour avant '+fm(sc.wake+60),lines:['<b>10 à 20 min dehors</b> dans l\'heure qui suit ton réveil, sans lunettes de soleil. Ciel couvert : compte 30 min.','Il fait encore nuit : allume fort à l\'intérieur, et sors dès que le jour est levé. Derrière une vitre, l\'effet est bien plus faible.'],why:(p.recal?'Tu es en recalage : c\'est ton meilleur allié. ':'')+'La lumière du matin avance l\'horloge interne : tu t\'endors plus facilement le soir. L\'effet est bien établi, les durées sont des repères.'});
+    if(now>=W-45&&now<sc.bed+45&&!(C.ctx.soiree&&now<W)) cards.push({tone:'sleep',over:'Retour au calme',ic:'',title:now<W?'Retour au calme à '+fm(W):(now<sc.bed?'Retour au calme, maintenant':'Au lit'),when:w+' min avant le coucher',lines:now>=sc.bed?['Il est l\'heure de ton coucher. Écrans coupés, lumière éteinte : chaque quart d\'heure gagné ce soir se retrouve demain matin.']:windSteps(w,sc.bed),why:'La lumière vive et les écrans le soir retardent l\'endormissement. Une routine identique chaque soir donne au corps le signal que la journée est finie.'}); }
   if(p.caffeine&&now<sc.bed-540+120&&now>sc.wake) cards.push({tone:'sleep',over:'Caféine',ic:'',title:'Dernière caféine avant '+fm(sc.bed-540),lines:[now>sc.bed-540?'<b>C\'est passé.</b> À partir de maintenant : eau, tisane, décaféiné.':'Après, elle empiète sur ton sommeil même si tu t\'endors sans problème.'],why:'Repère prudent : 9 h avant le coucher. La sensibilité varie beaucoup d\'une personne à l\'autre.'});
   return cards;
 }
@@ -507,6 +518,7 @@ function renderNow(){
   h+=startCard(C)+recalCard(p)+decide(C).map(vcard).join('')+coachCard(C);
   h+='<div class="card tight"><h2 style="margin-bottom:2px">Tes horaires aujourd\'hui</h2><p class="sm muted" style="margin:0 0 4px">Touche un repas quand tu commences à manger, puis encore quand tu as fini : l\'app recale la suite de ta journée. Un troisième appui efface.</p>'+
     schedRow(C,'pd','Petit-déj','')+schedRow(C,'dej','Déjeuner',p.coverage==='soir'?'repas libre':'')+schedRow(C,'snack',C.col?'Collation':'Snack','')+schedRow(C,'din','Dîner','')+
+    '<p class="sm muted" style="margin:10px 0 0">Retour au calme à <b>'+fm(sc.bed-windOf(p))+'</b> · coucher à <b>'+fm(sc.bed)+'</b></p>'+
     '<details style="margin-top:8px"><summary class="sm">Comment ces heures sont calculées</summary><div class="sm muted" style="margin-top:8px"><p><b>Par ordre d\'impact :</b> 1. le contenu et la quantité des repas, extras compris · 2. un rythme régulier · 3. dîner terminé au moins 3 h 25 avant le coucher · 4. 3 à 4 h entre deux repas.</p><p>Petit-déj : réveil + 25 min. Déjeuner : ton heure habituelle, jamais à moins de 3 h 30 du petit-déj. Snack : 3 h 30 après le déjeuner, seulement s\'il reste 2 h avant le dîner. Dîner : calé sur ton coucher de ce soir.</p><p>Solide : la marge entre dîner et coucher, la régularité. Convention du système : les minutes exactes. 3 h 20 ou 3 h 40, aucune différence mesurable.</p></div></details></div>';
   h+='<details class="card tight" '+(S.ctxOpen?'open':'')+' data-keep="ctxOpen"><summary><span>Aujourd\'hui est différent ?</span><span class="muted sm" style="font-weight:400;margin-left:auto;margin-right:8px">'+([sp?'sport':'',ctx.soiree?'soirée':'',ctx.off?'hors plan':'',ctx.faim!=='n'?'faim '+ctx.faim:''].filter(Boolean).join(' · ')||'sport, horaires, sortie')+'</span></summary>'+
     '<p class="sm muted">Signale ce qui change aujourd\'hui : l\'app adapte tes repas et tes horaires. Tout revient à la normale demain.</p>'+
@@ -846,7 +858,7 @@ function renderProfile(){
   const p=S.profile, T=K.targets(p);
   const cov={both:'Midi + soir',soir:'Soir seulement',midi:'Midi seulement'}, goal={perte:'Perdre du gras',maintien:'Maintenir',prise:'Prendre du muscle'};
   let h='<div class="card"><h2>'+(p.name?esc(p.name):'Ton profil')+'</h2><div class="grid3"><div class="kpi"><b>'+nf(T.kcal)+'</b><span>kcal par jour, hors sport</span></div><div class="kpi"><b>'+T.p+' g</b><span>protéines</span></div><div class="kpi"><b>'+T.ref+' kg</b><span>poids visé</span></div></div>'+
-    '<table style="margin-top:10px"><tr><td>Objectif</td><td class="n"><b>'+goal[p.goal]+'</b>'+(p.goal==='perte'?' · '+K.PACE[p.pace||'mod'].n.toLowerCase():'')+'</td></tr><tr><td>Cible</td><td class="n" style="white-space:normal">'+T.why+(p.kcalAdj?' · ajustement '+(p.kcalAdj>0?'+':'')+p.kcalAdj+' kcal':'')+'</td></tr><tr><td>Activité</td><td class="n">'+({assis:'Assise',actif:'Active',physique:'Physique'})[p.activity||'assis']+'</td></tr><tr><td>Portions</td><td class="n" style="white-space:normal">'+(function(){ const F=K.factors(p), pc=x=>Math.round(x*100)+' %'; return 'bases '+pc(F.f)+' · protéines '+pc(F.ep)+' de l\'assiette de référence'; })()+'</td></tr><tr><td>Corps</td><td class="n">'+p.age+' ans · '+p.height+' cm · '+p.weight+' kg actuels</td></tr><tr><td>Horaires</td><td class="n">réveil '+p.wake+' · coucher '+p.bed+(p.recal?'<br><span class="sm muted">recalage en cours vers '+p.recal.wake+' · '+p.recal.bed+'</span>':'')+'</td></tr><tr><td>Formule</td><td class="n">'+cov[p.coverage]+'</td></tr><tr><td>Batch</td><td class="n">'+S.batch.days+' jours</td></tr></table>'+
+    '<table style="margin-top:10px"><tr><td>Objectif</td><td class="n"><b>'+goal[p.goal]+'</b>'+(p.goal==='perte'?' · '+K.PACE[p.pace||'mod'].n.toLowerCase():'')+'</td></tr><tr><td>Cible</td><td class="n" style="white-space:normal">'+T.why+(p.kcalAdj?' · ajustement '+(p.kcalAdj>0?'+':'')+p.kcalAdj+' kcal':'')+'</td></tr><tr><td>Activité</td><td class="n">'+({assis:'Assise',actif:'Active',physique:'Physique'})[p.activity||'assis']+'</td></tr><tr><td>Portions</td><td class="n" style="white-space:normal">'+(function(){ const F=K.factors(p), pc=x=>Math.round(x*100)+' %'; return 'bases '+pc(F.f)+' · protéines '+pc(F.ep)+' de l\'assiette de référence'; })()+'</td></tr><tr><td>Corps</td><td class="n">'+p.age+' ans · '+p.height+' cm · '+p.weight+' kg actuels</td></tr><tr><td>Horaires</td><td class="n">réveil '+p.wake+' · coucher '+p.bed+'<br><span class="sm muted">retour au calme '+windOf(p)+' min avant</span>'+(p.recal?'<br><span class="sm muted">recalage en cours vers '+p.recal.wake+' · '+p.recal.bed+'</span>':'')+'</td></tr><tr><td>Formule</td><td class="n">'+cov[p.coverage]+'</td></tr><tr><td>Batch</td><td class="n">'+S.batch.days+' jours</td></tr></table>'+
     '<div class="row" style="margin-top:12px"><button class="btn sm" data-a="edit|body">Modifier mon profil</button><button class="btn sm" data-a="edit|food">Aliments</button><button class="btn sm" data-a="weight">Mettre à jour mon poids</button></div></div>';
   h+='<div class="card tight"><h2>Ton système</h2>'+Object.keys(K.SYSTEMS).map(k=>{ const s=K.SYSTEMS[k]; return '<button class="opt'+(p.system===k?' on':'')+'" data-a="set|profile.system|'+k+'"><span class="tag">'+s.tag+'</span><b>'+s.em+' '+s.n+'</b><span>'+s.d+'</span></button>'; }).join('')+'<p class="sm muted" style="margin-bottom:0">Tu peux changer à chaque batch. Si tu te lasses, monte d\'un cran plutôt que d\'abandonner.</p></div>';
   h+='<div class="card tight"><h2>Bientôt</h2><p class="sm muted" style="margin-top:-4px">Aperçu de ce qui est en préparation. Dis ce qui t\'intéresse : rien n\'est envoyé, c\'est noté sur cet appareil.</p>'+
