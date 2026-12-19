@@ -545,7 +545,7 @@ function sleepPlanned(ctx,p){ let d=pm(p.wake)+1440-bedAbs(ctx.bed); while(d>144
 
 /* ---------- batch ---------- */
 /* jours au frigo d'un aliment cuit. Sources publiques : restes cuits 3 à 4 jours (USDA), moins de 3 jours souvent conseillé (ANSES), riz 24 h (Food Standards Scotland). */
-const KEEP={lentils:4,quinoa:4,basmati:1,brownrice:1};   // tout le reste : 3 jours
+const KEEP={basmati:1,brownrice:1};   // tout le reste : 3 jours, lentilles et quinoa compris (repère ANSES, le plus prudent)
 function batch(p,opt){
   const n=clamp(opt.days||5,2,7), start=opt.start==null?1:opt.start;
   const T=targets(p), fridgeDays=3;

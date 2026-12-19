@@ -5,7 +5,7 @@
 (function(){
 "use strict";
 const K=KS, pm=K.pm, fm=K.fm, F=K.FOODS;
-const KEY='keystone_u_v1', VERSION='1.26';
+const KEY='keystone_u_v1', VERSION='1.27';
 /* ---------- réglages de mise sur le marché (vides = app ouverte à tous) ----------
    payUrl      : lien de paiement (ex. lien Stripe). Vide = aucun accès payant.
    price       : libellé du prix affiché, ex. « 9 € par mois ».
@@ -32,7 +32,7 @@ function gap(m){ m=Math.max(0,Math.round(m)); const h=Math.floor(m/60), mn=m%60;
 const newDay=p=>({date:today(),ctx:{wake:p?p.wake:'07:30',bed:p?p.bed:'23:30',faim:'n',sport:null,soiree:false,off:null},T:{},E:{},swap:{}});
 const DEF=()=>({v:1,first:null,unlocked:false,start:{},gear:{},profile:null,ob:{step:0,d:obDefaults(),stop:false},day:newDay(null),batch:{days:5,start:1,sessions:0,checked:{}},log:{},sim:null,tab:'now',interest:{},mealDay:null});
 function obDefaults(){ return {name:'',sex:'h',age:'',height:'',weight:'',goal:'',ref:'',pace:'cible',activity:'assis',
-  sport:{type:'',dur:60,int:'mod',n:0},wake:'07:30',bed:'23:30',lunch:'',dinner:'',fixedMeals:false,recalOn:false,recalWake:'',recalEvery:1,wind:60,caffeine:true,
+  sport:{type:'',dur:60,int:'mod',n:0},wake:'07:30',bed:'23:30',lunch:'',dinner:'',fixedMeals:false,recalOn:false,recalWake:'',recalEvery:1,wind:60,freezer:'full',caffeine:true,
   coverage:'both',breakfast:'ks',system:'focus',diet:'omni',allergies:[],dislikes:[],budget:'std',starchL:'quinoa',starchD:'sweetpotato',pdFat:'avocat',batchDays:5,batchDay:0}; }
 let S=load();
 function load(){
@@ -328,7 +328,9 @@ function renderOB(){
     h+=w.map(x=>'<div class="banner warn"><span></span><div>'+x+'</div></div>').join('');
   } else if(st==='batch'){
     h='<h2>Ton batch</h2><p class="lead">Une session de cuisine, plusieurs jours tranquilles. <b>À l\'avance</b> : les bases cuites (légumineuses, féculents, légumes vapeur). <b>À la minute</b>, le jour même : la protéine, en 5 à 10 min'+(d.coverage!=='soir'?', les crudités du midi (carotte, concombre, salade)':'')+' et la sauce. C\'est meilleur, et c\'est ce qui évite l\'effet « plat réchauffé ».</p>'+
-      '<div class="field"><label>Jours couverts par batch</label>'+seg('batchDays',[[3,'3'],[4,'4'],[5,'5'],[6,'6'],[7,'7']],d.batchDays)+'<span class="hint"><b>Conseillé : 5 jours pour démarrer</b>, 7 quand ta routine est rodée. '+(()=>{ try{ return storeTxt(K.batch(draftProfile(),{days:+d.batchDays||5,start:((+d.batchDay||0)+1)%7,sessions:0,checked:{}})); }catch(e){ return ''; } })()+' Compte environ '+gap(Math.round((40+16*d.batchDays)/5)*5)+' de cuisine pour '+d.batchDays+' jours.</span></div>'+
+      (()=>{ const f=frzOf(d), bo={days:+d.batchDays||5,start:((+d.batchDay||0)+1)%7,sessions:0,checked:{}}; let B=null, dp=null; try{ dp=draftProfile(); B=K.batch(dp,bo); }catch(e){}
+        return '<div class="field"><label>Ton congélateur</label>'+Object.keys(FRZ).map(k=>opt('freezer',k,FRZ[k].n,FRZ[k].d,f,'')).join('')+'<span class="hint">C\'est lui qui fixe la durée de ton batch : au-delà de 3 jours, les boîtes passent au congélateur.</span></div>'+
+          '<div class="field"><label>Jours couverts par batch</label>'+seg('batchDays',[[3,'3'],[4,'4'],[5,'5'],[6,'6'],[7,'7']],d.batchDays)+'<span class="hint"><b>Conseillé pour toi : '+(f==='none'?'3 jours, deux sessions par semaine':(f==='small'?'5 jours':'5 jours pour démarrer</b>, 7 quand ta routine est rodée<b>'))+'.</b> '+(B?storeTxt(B):'')+' Compte environ '+gap(Math.round((40+16*d.batchDays)/5)*5)+' de cuisine pour '+d.batchDays+' jours.</span>'+(B?freezerMsg(dp,B,bo):'')+'</div>'; })()+
       '<div class="field"><label>Jour de cuisine</label><select data-d="batchDay">'+K.DOW_FR.map((n,i)=>'<option value="'+i+'"'+(+d.batchDay===i?' selected':'')+'>'+n[0].toUpperCase()+n.slice(1)+'</option>').join('')+'</select><span class="hint"><b>Conseillé : le dimanche</b>, pour couvrir toute la semaine de travail.</span></div>';
   } else if(st==='result'){
     const p=draftProfile(), T=K.targets(p), W=K.week(p), pl=K.basePlan(p,1), t=K.total(pl);
@@ -749,6 +751,7 @@ function gearList(B){
   L.push({id:'cup',n:1,name:'Verre doseur',why:'l\'eau de cuisson, sans calcul',eur:5,conf:1});
   if(lunch) L.push({id:'egrater',n:1,name:'Râpe et éminceur électrique',why:'carottes râpées et concombre en rondelles en 30 secondes au lieu de 3 minutes · se rince sous l\'eau',eur:45,conf:1});
   L.push({id:'zip',n:1,name:'Sacs de congélation à zip',why:'les protéines crues, portionnées par jour',eur:4,conf:1});
+  if(frzOf(p)==='small') L.push({id:'bags',n:1,name:'Sachets congélation à zip, 1 L (lot)',why:'à plat, ils prennent moitié moins de place que les boîtes dans un petit compartiment',eur:4,conf:1});
   if(lunch) L.push({id:'jar',n:1,name:'Petit bocal à vinaigrette',why:'si tu emportes ton déjeuner : la sauce voyage à part',eur:3,conf:1});
   return L;
 }
@@ -785,10 +788,36 @@ function storeTxt(B){
   return 'Pour '+B.n+' jours, '+[one('dej','boîtes du midi'),one('din','boîtes du soir')].filter(Boolean).join(' ; ')+'.';
 }
 function storeRule(B){
-  const foods=[...new Set(B.boxes.flatMap(b=>b.content.map(c=>c.food)))], rice=foods.some(f=>f==='basmati'||f==='brownrice');
-  const g4=foods.filter(f=>K.KEEP[f]===4).map(f=>sn(f).toLowerCase()), g3=foods.filter(f=>!K.KEEP[f]).map(f=>sn(f).toLowerCase());
-  return 'Chaque boîte suit son aliment le plus fragile'+(g4.length?' : '+g4.join(', ')+' <b>4 jours</b> au frigo':'')+(g3.length?(g4.length?' ; ':' : ')+g3.join(', ')+' <b>3 jours</b>':'')+(rice?' ; riz <b>1 jour</b>':'')+'. Le reste part au congélateur le jour de cuisine. Dans tous les cas : boîtes fermées et au frais <b>dans les 2 heures</b> qui suivent la cuisson.'+
+  const rice=B.boxes.some(b=>b.content.some(c=>c.food==='basmati'||c.food==='brownrice'));
+  return 'Tout ce qui est cuit se garde <b>3 jours</b> au frigo'+(rice?', sauf le riz : <b>1 jour</b>':'')+'. Le reste part au congélateur le jour de cuisine. Dans tous les cas : boîtes fermées et au frais <b>dans les 2 heures</b> qui suivent la cuisson.'+
     (rice?'<br><b>Riz : le cas sensible.</b> Étale-le pour qu\'il refroidisse vite et mets-le au frais <b>dans l\'heure</b>. Un seul jour au frigo, le reste au congélateur. Réchauffe-le une seule fois, bien chaud à cœur.':'');
+}
+/* ---------- place au congélateur : ordres de grandeur (boîte en verre ≈ 1,1 L occupé, sachet à plat ≈ 0,6 L, portion de protéine ≈ 0,3 L) ---------- */
+const FRZ={full:{n:'Un vrai congélateur',d:'Tiroirs ou coffre. Tu as la place pour un batch de 5 à 7 jours.',cap:999,days:5},
+  small:{n:'Un petit compartiment',d:'Le compartiment de congélation intégré au frigo. Ça passe pour 5 jours, à condition de le réserver au batch.',cap:12,days:5},
+  none:{n:'Pas de congélateur',d:'Tout reste au frigo : batch de 3 jours, donc deux sessions courtes par semaine.',cap:0,days:3}};
+const frzOf=p=>FRZ[p.freezer]?p.freezer:'full';
+function freezerNeed(B){
+  const boxes=B.boxes.filter(b=>b.store!=='frigo').length+B.boost.length;
+  let prot=0; B.prot.forEach(x=>{ const k=K.PROT[x.food].keep; if(k==='congélateur') prot+=x.n; else if(k.indexOf('frais')>=0||k.indexOf('fraîche')>=0) prot+=x.days.filter(d=>B.days.findIndex(w=>K.DOW[w]===d.split(' ')[1])>=2).length; });
+  return {boxes,prot,L:Math.round(boxes*1.1+prot*0.3),Lbag:Math.round(boxes*0.6+prot*0.3)};
+}
+function freezerMsg(p,B,opt){
+  const f=frzOf(p), F=FRZ[f], nd=freezerNeed(B), what=(nd.boxes?nd.boxes+' boîte'+(nd.boxes>1?'s':''):'')+(nd.boxes&&nd.prot?' et ':'')+(nd.prot?nd.prot+' portion'+(nd.prot>1?'s':'')+' de protéines':'');
+  const fits=n=>{ try{ const b=K.batch(p,Object.assign({},opt,{days:n,sessions:Math.min(opt.sessions||0,n)})), x=freezerNeed(b); return f==='none'?x.boxes===0:x.Lbag<=F.cap; }catch(e){ return false; } };
+  const maxDays=()=>{ for(let n=B.n-1;n>=3;n--) if(fits(n)) return n; return 3; };
+  const ban=(warn,t)=>'<div class="banner'+(warn?' warn':'')+'"><span></span><div>'+t+'</div></div>';
+  if(f==='full') return (nd.boxes+nd.prot)?'<p class="sm muted" style="margin:8px 0 0">Au congélateur : '+what+', environ '+nd.L+' L.</p>':'';
+  if(f==='none'){
+    if(!nd.boxes&&!nd.prot) return ban(false,'<b>Sans congélateur, ce batch tient entièrement au frigo.</b> Achète viande et poisson frais, pour 2 jours au plus.');
+    if(!nd.boxes) return ban(false,'<b>Sans congélateur, tes boîtes tiennent au frigo sur ce batch.</b> Protéines : achète-les fraîches en deux fois, elles se gardent 2 jours, et évite le poisson et la viande vendus surgelés.');
+    return ban(true,'<b>Sans congélateur, ce batch ne tient pas.</b> '+(nd.boxes?nd.boxes+' boîte'+(nd.boxes>1?'s':'')+' dépasse'+(nd.boxes>1?'nt':'')+' la durée au frigo : limite-toi à <b>'+maxDays()+' jours</b> et cuisine deux fois par semaine. ':'')+(nd.prot?'Protéines : '+nd.prot+' portion'+(nd.prot>1?'s':'')+' devrai'+(nd.prot>1?'ent':'t')+' être congelée'+(nd.prot>1?'s':'')+'. Achète-les fraîches la veille ou le jour même, et évite le poisson et la viande vendus surgelés.':''));
+  }
+  const rule='<b>Petit compartiment : réserve-le entièrement au batch</b>, boîtes et protéines. Sors-en tout le reste (glaces, pain, surgelés) avant ta session.';
+  if(!nd.boxes&&!nd.prot) return ban(false,rule+' Ce batch n\'a rien à congeler.');
+  if(nd.L<=F.cap*0.85) return ban(false,rule+' À congeler : '+what+', environ '+nd.L+' L sur les '+F.cap+' L utiles d\'un compartiment courant : ça rentre.');
+  if(nd.Lbag<=F.cap) return ban(true,rule+' À congeler : '+what+'. <b>En boîtes, c\'est trop juste</b> (environ '+nd.L+' L pour '+F.cap+' L utiles). <b>En sachets à plat, oui</b> (environ '+nd.Lbag+' L) : congèle ces portions en sachets, et transvase dans une boîte la veille, au frigo.');
+  return ban(true,rule+' À congeler : '+what+', environ '+nd.Lbag+' L même en sachets à plat, pour '+F.cap+' L utiles. <b>Ça ne rentre pas : passe à '+maxDays()+' jours.</b>');
 }
 function keepTxt(x,B){
   const k=K.PROT[x.food].keep;
@@ -802,7 +831,7 @@ function renderBatch(){
   const p=S.profile, o=S.batch, B=K.batch(p,o);
   const startName=K.DOW_FR[o.start];
   let h='<div class="card"><h2>Ton batch</h2>'+
-    '<div class="field"><label>Jours couverts</label>'+seg('batch.days',[[3,'3'],[4,'4'],[5,'5'],[6,'6'],[7,'7']],o.days,'setn')+'</div>'+
+    '<div class="field"><label>Jours couverts</label>'+seg('batch.days',[[3,'3'],[4,'4'],[5,'5'],[6,'6'],[7,'7']],o.days,'setn')+(frzOf(p)!=='full'?freezerMsg(p,B,o):'')+'</div>'+
     '<div class="grid2"><div class="field"><label>Premier jour couvert</label><select data-b="batch.start" data-n="1">'+K.DOW_FR.map((n,i)=>'<option value="'+i+'"'+(o.start===i?' selected':'')+'>'+n[0].toUpperCase()+n.slice(1)+'</option>').join('')+'</select></div>'+
     '<div class="field"><label>Séances de sport prévues</label><div class="stepper"><button data-a="step|batch.sessions|-1">−</button><b>'+o.sessions+'</b><button data-a="step|batch.sessions|1">+</button></div></div></div>'+
     (o.sessions>0&&!p.sport?'<div class="banner warn"><span></span><div>Aucun sport principal dans ton profil : je ne peux pas calculer les boîtes BOOST. Ajoute-le dans Profil.</div></div>':'')+
@@ -836,7 +865,7 @@ function renderBatch(){
     steps.push('<b>Étiquette</b> chaque boîte (ex. '+B.boxes[0].label+') et range : '+B.fridgeDays+' premiers jours au frigo, le reste au congélateur.');
     const warnCook=B.cook.some(c=>c.food==='lentils'||c.food==='quinoa');
     h+='<details class="card tight" '+(S.start.cook?'':'open')+'><summary>Déroulé de cuisine</summary>'+(warnCook?'<div class="banner warn" style="margin-top:10px"><span></span><div><b>Lentilles et quinoa ne se cuisent pas comme des pâtes, et pas de la même façon l\'un et l\'autre.</b> Les lentilles cuisent en grande eau puis s\'égouttent. Le quinoa cuit à couvert dans une quantité d\'eau mesurée, qu\'il boit entièrement : jamais en pleine casserole, jamais oublié dans la passoire. Suis les deux modes ci-dessous à la lettre, minuteur lancé à l\'ébullition.</div></div><div class="banner" style="margin-top:8px"><span></span><div><b>Boîtes du midi : divise, ne vise pas.</b> Pèse le total cuit des lentilles, puis celui du quinoa, et divise chacun par le nombre de boîtes'+(B.boost.some(b=>b.label.indexOf('MIDI')>0)?' (les boîtes BOOST de quinoa d\'abord, puis le reste en parts égales)':'')+'. Leur poids cuit change d\'une cuisson à l\'autre selon l\'eau gardée, alors que la dose est fixée à sec : en parts égales, chaque boîte contient exactement la bonne dose, sans reste. Jamais de poids fixe par boîte, jamais de recuisson pour compléter.</div></div>':'')+'<ol class="steps">'+steps.map(s=>'<li>'+s+'</li>').join('')+'</ol><p class="sm muted" style="margin-bottom:0">'+(warnCook?'Une seule plaque : lentilles d\'abord, quinoa ensuite, pendant que les lentilles tiédissent dans les boîtes. Départ à l\'eau froide pour les deux.':'Lance d\'abord ce qui cuit le plus longtemps.')+' Les protéines ne se cuisent pas au batch : elles se cuisent à la minute, le jour même.</p></details>';
-    h+='<details class="card tight"><summary>Boîtes et stockage</summary><div class="banner" style="margin-top:10px"><span></span><div><b>'+storeTxt(B)+'</b><br>'+storeRule(B)+'</div></div><h3 style="margin:12px 0 0">Frigo (4 °C)</h3><div class="boxes">'+B.boxes.filter(b=>b.store==='frigo').map(b=>'<div class="box"><b>'+b.label+'</b>'+b.content.map(c=>'<span>'+sn(c.food)+' '+c.cooked+' g</span>').join('')+'</div>').join('')+'</div>'+
+    h+='<details class="card tight"><summary>Boîtes et stockage</summary><div class="banner" style="margin-top:10px"><span></span><div><b>'+storeTxt(B)+'</b><br>'+storeRule(B)+'</div></div>'+(frzOf(p)==='full'?freezerMsg(p,B,o):'')+'<h3 style="margin:12px 0 0">Frigo (4 °C)</h3><div class="boxes">'+B.boxes.filter(b=>b.store==='frigo').map(b=>'<div class="box"><b>'+b.label+'</b>'+b.content.map(c=>'<span>'+sn(c.food)+' '+c.cooked+' g</span>').join('')+'</div>').join('')+'</div>'+
       (B.boxes.some(b=>b.store!=='frigo')||B.boost.length?'<h3>Congélateur</h3><div class="boxes">'+B.boxes.filter(b=>b.store!=='frigo').map(b=>'<div class="box fz"><b>'+b.label+'</b>'+b.content.map(c=>'<span>'+sn(c.food)+' '+c.cooked+' g</span>').join('')+'</div>').join('')+B.boost.map(b=>'<div class="box fz"><b>'+b.label+'</b><span>'+sn(b.food)+' '+b.cooked+' g</span></div>').join('')+'</div><div class="banner"><span></span><div><b>Chaque soir</b> : sors du congélateur les boîtes du lendemain et mets-les au frigo. Jamais de décongélation à température ambiante.</div></div>':'')+
       '<p class="sm muted" style="margin-bottom:0">Poids cuits indicatifs par boîte. Réchauffage : micro-ondes 2 min à 2 min 30, couvercle retiré (une assiette posée dessus évite les projections), remue à mi-temps, ou poêle avec 1 c.s. d\'eau. Un plat décongelé ne se recongèle pas.</p></details>';
   }
@@ -900,7 +929,7 @@ function renderProfile(){
   const p=S.profile, T=K.targets(p);
   const cov={both:'Midi + soir',soir:'Soir seulement',midi:'Midi seulement'}, goal={perte:'Perdre du gras',maintien:'Maintenir',prise:'Prendre du muscle'};
   let h='<div class="card"><h2>'+(p.name?esc(p.name):'Ton profil')+'</h2><div class="grid3"><div class="kpi"><b>'+nf(T.kcal)+'</b><span>kcal par jour, hors sport</span></div><div class="kpi"><b>'+T.p+' g</b><span>protéines</span></div><div class="kpi"><b>'+T.ref+' kg</b><span>poids visé</span></div></div>'+
-    '<table style="margin-top:10px"><tr><td>Objectif</td><td class="n"><b>'+goal[p.goal]+'</b>'+(p.goal==='perte'?' · '+K.PACE[p.pace||'mod'].n.toLowerCase():'')+'</td></tr><tr><td>Cible</td><td class="n" style="white-space:normal">'+T.why+(p.kcalAdj?' · ajustement '+(p.kcalAdj>0?'+':'')+p.kcalAdj+' kcal':'')+'</td></tr><tr><td>Activité</td><td class="n">'+({assis:'Assise',actif:'Active',physique:'Physique'})[p.activity||'assis']+'</td></tr><tr><td>Corps</td><td class="n">'+p.age+' ans · '+p.height+' cm · '+p.weight+' kg actuels</td></tr><tr><td>Horaires</td><td class="n">réveil '+p.wake+' · coucher '+p.bed+'<br><span class="sm muted">retour au calme '+windOf(p)+' min avant</span>'+(p.recal?'<br><span class="sm muted">recalage en cours vers '+p.recal.wake+' · '+p.recal.bed+'</span>':'')+'</td></tr><tr><td>Formule</td><td class="n">'+cov[p.coverage]+'</td></tr><tr><td>Batch</td><td class="n">'+S.batch.days+' jours</td></tr></table>'+
+    '<table style="margin-top:10px"><tr><td>Objectif</td><td class="n"><b>'+goal[p.goal]+'</b>'+(p.goal==='perte'?' · '+K.PACE[p.pace||'mod'].n.toLowerCase():'')+'</td></tr><tr><td>Cible</td><td class="n" style="white-space:normal">'+T.why+(p.kcalAdj?' · ajustement '+(p.kcalAdj>0?'+':'')+p.kcalAdj+' kcal':'')+'</td></tr><tr><td>Activité</td><td class="n">'+({assis:'Assise',actif:'Active',physique:'Physique'})[p.activity||'assis']+'</td></tr><tr><td>Corps</td><td class="n">'+p.age+' ans · '+p.height+' cm · '+p.weight+' kg actuels</td></tr><tr><td>Horaires</td><td class="n">réveil '+p.wake+' · coucher '+p.bed+'<br><span class="sm muted">retour au calme '+windOf(p)+' min avant</span>'+(p.recal?'<br><span class="sm muted">recalage en cours vers '+p.recal.wake+' · '+p.recal.bed+'</span>':'')+'</td></tr><tr><td>Formule</td><td class="n">'+cov[p.coverage]+'</td></tr><tr><td>Batch</td><td class="n">'+S.batch.days+' jours</td></tr><tr><td>Congélateur</td><td class="n">'+FRZ[frzOf(p)].n.replace(/^Un /,'').replace(/^Pas de congélateur/,'aucun')+'</td></tr></table>'+
     '<div class="row" style="margin-top:12px"><button class="btn sm" data-a="edit|body">Modifier mon profil</button><button class="btn sm" data-a="edit|food">Aliments</button><button class="btn sm" data-a="weight">Mettre à jour mon poids</button></div></div>';
   h+='<div class="card tight"><h2>Ton système</h2>'+Object.keys(K.SYSTEMS).map(k=>{ const s=K.SYSTEMS[k]; return '<button class="opt'+(p.system===k?' on':'')+'" data-a="set|profile.system|'+k+'"><span class="tag">'+s.tag+'</span><b>'+s.em+' '+s.n+'</b><span>'+s.d+'</span></button>'; }).join('')+'<p class="sm muted" style="margin-bottom:0">Tu peux changer à chaque batch. Si tu te lasses, monte d\'un cran plutôt que d\'abandonner.</p></div>';
   h+='<div class="card tight"><h2>Bientôt</h2><p class="sm muted" style="margin-top:-4px">Aperçu de ce qui est en préparation. Dis ce qui t\'intéresse : rien n\'est envoyé, c\'est noté sur cet appareil.</p>'+
@@ -988,7 +1017,7 @@ document.addEventListener('click',ev=>{
     case 'sysnudge': S.sysNudge=today(); if(a[1]==='go'&&S.profile){ S.profile.system='equi'; S.day.swap={}; S.batch.checked={}; S.notice='Tu es passé en Équilibre : repas, batch et liste de courses sont à jour. Tu peux revenir en Focus dans ton profil.'; } break;
     case 'recal': if(S.profile&&S.profile.recal){ if(a[1]==='stop') S.profile.recal=null; else S.profile.recal.since=iso(new Date(logicalDate().getTime()+(RECAL_HOLD-recalEvery(S.profile.recal))*86400000)); } break;
     case 'code': checkCode(($('#codeIn')||{}).value).then(ok=>{ if(ok){ S.unlocked=true; save(); render(); } else { const m=$('#codeMsg'); if(m) m.textContent='Code non reconnu. Vérifie la saisie, majuscules et tirets compris.'; } }); return;
-    case 'ob': { const v=isNaN(+a[2])||a[2]===''?a[2]:+a[2]; if(a[1].indexOf('.')>0){ const k=a[1].split('.'); d[k[0]][k[1]]=v; } else d[a[1]]=v; if(a[1]==='goal') d.ref=''; break; }
+    case 'ob': { const v=isNaN(+a[2])||a[2]===''?a[2]:+a[2]; if(a[1].indexOf('.')>0){ const k=a[1].split('.'); d[k[0]][k[1]]=v; } else d[a[1]]=v; if(a[1]==='goal') d.ref=''; if(a[1]==='freezer') d.batchDays=FRZ[v]?FRZ[v].days:5; break; }
     case 'obtog': { const arr=d[a[1]], i=arr.indexOf(a[2]); if(i>=0) arr.splice(i,1); else arr.push(a[2]); break; }
     case 'obnext': if(el.disabled) return; if((OB_STEPS[S.ob.step]==='body'&&!bodyOK(d))||(OB_STEPS[S.ob.step]==='goal'&&!goalOK(d))) break; if(S.ob.step>=OB_STEPS.length-1) finishOB(); else S.ob.step++; window.scrollTo(0,0); break;
     case 'obprev': if(S.ob.step===0||(S.ob.editing&&S.ob.step<=OB_STEPS.indexOf('body'))){ if(S.profile){ S.ob.editing=false; S.ob.step=0; } } else S.ob.step--; window.scrollTo(0,0); break;
