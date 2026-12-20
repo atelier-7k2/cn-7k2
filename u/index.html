@@ -919,7 +919,7 @@ if(typeof module!=='undefined') module.exports=KS;
 (function(){
 "use strict";
 const K=KS, pm=K.pm, fm=K.fm, F=K.FOODS;
-const KEY='keystone_u_v1', VERSION='1.51';
+const KEY='keystone_u_v1', VERSION='1.52';
 /* ---------- réglages de mise sur le marché (vides = app ouverte à tous) ----------
    payUrl      : lien de paiement (ex. lien Stripe). Vide = aucun accès payant.
    price       : libellé du prix affiché, ex. « 9 € par mois ».
@@ -976,7 +976,8 @@ function rollover(s){
   if(!s.day||s.day.date!==today()){
     recalAdvance(s);
     if(s.day&&s.profile){ const n=['pd','dej','din'].filter(k=>s.day.T&&s.day.T[k]!=null).length; if(n||s.log[s.day.date]) s.log[s.day.date]=Object.assign({},s.log[s.day.date],{meals:n,off:s.day.ctx&&s.day.ctx.off?1:0,offSur:s.day.ctx&&s.day.ctx.off&&s.day.offSur!=null?s.day.offSur:null,sw:Object.keys(s.day.swap||{}).filter(k=>s.day.swap[k]).length}); }
-    s.day=newDay(s.profile); s.sim=null; s.mealDay=null;
+    const prevDay=s.day&&s.day.date; s.day=newDay(s.profile); s.sim=null; s.mealDay=null;
+    if(s.nextWake&&s.profile){ if(s.nextWake.on===prevDay) s.day.ctx.wake=s.nextWake.wake; delete s.nextWake; }   // le lever conseillé la veille devient l'heure proposée ce matin
   }
 }
 function save(){ try{ localStorage.setItem(KEY,JSON.stringify(S)); }catch(e){} }
@@ -1611,6 +1612,27 @@ function recalCard(p){
     '<p class="sm muted" style="margin:8px 0">Tiens ces heures aussi le week-end. Lumière du jour dès le réveil, écrans baissés la dernière heure : ce sont elles qui déplacent l\'horloge.</p>'+
     '<div class="row" style="gap:8px"><button class="btn sm" data-a="recal|hold">Pas encore prêt : rester '+RECAL_HOLD+' jours de plus</button><button class="btn sm ghost" data-a="recal|stop">Arrêter</button></div></div>';
 }
+/* chaque soir : l'heure de lever conseillée pour demain, d'après le coucher de ce soir */
+function wakeAdvice(C){
+  const p=C.p, bed=C.sc.bed, need=(+p.age>=65?450:480), MIN=420;
+  let habS=p.wake, recal=false;
+  if(p.recal&&recalLeft(p)&&recalDue(p)<=1){ habS=recalNext(p).wake; recal=true; }
+  let hab=pm(habS)+1440; while(hab-bed>1440) hab-=1440; while(hab<=bed) hab+=1440;
+  const sl=hab-bed, short=sl<MIN, wake=short?Math.ceil((bed+MIN)/5)*5:hab;
+  let bedTom=K.bedAbs(p.bed)+1440; while(bedTom-wake>1440) bedTom-=1440;
+  return {wake,hab,habS,recal,short,sleep:wake-bed,tight:!short&&sl<need,bedFull:hab-need,bedMin:hab-MIN,awake:bedTom-wake,late:wake-hab};
+}
+function wakeCard(C){
+  if(C.now<C.sc.bed-240) return '';
+  const a=wakeAdvice(C), w=fm(a.wake), lines=[];
+  if(a.short){ lines.push('Avec un coucher à <b>'+fm(C.sc.bed)+'</b>, ton lever habituel de '+a.habS+' te laisserait moins de 7 h de sommeil. Demain, la priorité est de dormir : lever à <b>'+w+'</b>, '+gap(a.late)+' plus tard que d\'habitude.');
+    if(C.now<a.bedMin-10) lines.push('Tu peux encore l\'éviter : au lit avant <b>'+fm(a.bedMin)+'</b>, et tu gardes ton lever de '+a.habS+'.'); }
+  else if(a.tight){ lines.push('Tu dormiras <b>'+gap(a.sleep)+'</b> : suffisant, un peu court.'+(C.now<a.bedFull-10?' Au lit vers <b>'+fm(a.bedFull)+'</b>, tu fais une nuit complète sans rien perdre de ta journée.':'')); }
+  else lines.push('Tu dormiras <b>'+gap(a.sleep)+'</b> en te couchant à '+fm(C.sc.bed)+' : une nuit complète.'+(a.recal?' C\'est le palier suivant de ton recalage.':''));
+  lines.push('Demain : <b>'+gap(a.awake)+' d\'éveil</b> si tu te couches à ton heure. Règle ton réveil maintenant, et lève-toi à la première sonnerie.');
+  if(!S.sim&&(!S.nextWake||S.nextWake.on!==today()||S.nextWake.wake!==w)){ S.nextWake={on:today(),wake:w}; save(); }
+  return vcard({tone:'sleep',over:'Demain',title:'Lever conseillé : '+w,when:a.short?'sommeil d\'abord':'ton rythme',lines:lines,why:'Un lever régulier, suivi de lumière du jour, est le repère qui cale le mieux ton horloge. C\'est lui qui te donne le plus d\'heures utiles.'});
+}
 function renderNow(){
   const C=compute(), p=C.p, sc=C.sc, d=logicalDate(), ctx=C.ctx, sp=ctx.sport;
   const hello=C.now<720?'Bonjour':(C.now<1080?'Bon après-midi':'Bonsoir');
@@ -1621,7 +1643,7 @@ function renderNow(){
     (S.day.rhOk?'<p class="rhythm-note">'+((ctx.wake!==p.wake||ctx.bed!==p.bed)?'Journée décalée : tes repas sont recalés sur ces heures. Retour à ton rythme habituel demain.':'Tes repas sont calés sur ces deux heures. Si l\'une change, corrige-la ici : tout se recale.')+'</p>'
       :'<div class="rhythm-ask"><p><b>Avant tout, ces deux heures sont-elles justes aujourd\'hui ?</b> Tes repas en dépendent. Corrige-les ci-dessus, ou confirme.</p><button class="btn sm" data-a="rhok">C\'est juste</button></div>')+
     '<div class="meta"><span class="chip"><i>Éveil aujourd\'hui</i>'+gap(sc.awake)+'</span><span class="chip"><i>Sommeil cette nuit</i>'+gap(slp)+'</span><span class="chip"><i>Énergie'+(C.boosted?' + sport':'')+'</i>'+nf(C.kcal)+' kcal</span><span class="chip"><i>Protéines min.</i>'+C.base.T.p+' g</span></div></div>';
-  h+=startCard(C)+(lenCard()||ideasCard())+driftCard()+recalCard(p)+decide(C).map(vcard).join('')+coachEntry();
+  h+=startCard(C)+(lenCard()||ideasCard())+driftCard()+recalCard(p)+decide(C).map(vcard).join('')+wakeCard(C)+coachEntry();
   h+='<div class="card tight"><h2 style="margin-bottom:2px">Tes horaires aujourd\'hui</h2><p class="sm muted" style="margin:0 0 4px">Touche le rond quand tu commences à manger, puis encore quand tu as fini : l\'app recale la suite de ta journée. Tu as oublié de pointer ? Saisis l\'heure réelle sous le repas.</p>'+
     schedRow(C,'pd','Petit-déj','')+schedRow(C,'dej','Déjeuner',p.coverage==='soir'?'repas libre':'')+schedRow(C,'snack',C.col?'Collation':'Snack','')+schedRow(C,'din','Dîner','')+
     '<p class="sm muted" style="margin:10px 0 0">Retour au calme à <b>'+fm(sc.bed-windOf(p))+'</b> · coucher à <b>'+fm(sc.bed)+'</b></p>'+
