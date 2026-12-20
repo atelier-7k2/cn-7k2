@@ -276,3 +276,8 @@ td b{font-weight:600}
 .rec-s{list-style:none;counter-reset:rs;margin:12px 0 0;padding:12px 0 0;border-top:1px solid var(--line)} .rec-s li{counter-increment:rs;position:relative;padding:0 0 8px 30px;font-size:14px;line-height:1.45} .rec-s li:last-child{padding-bottom:0}
 .rec-s li::before{content:counter(rs);position:absolute;left:0;top:-1px;font-family:var(--serif);font-size:17px;color:var(--primary);font-variant-numeric:lining-nums}
 .rec-tip{margin:10px 0 0;font-size:12.5px;line-height:1.45;color:var(--muted)} .rec-tip b{color:var(--ink);font-weight:600}
+
+.cfoot{display:flex;width:100%;align-items:center;justify-content:space-between;gap:12px;margin-top:14px;padding:12px 0 0;border:0;border-top:1px solid var(--line);background:none;text-align:left;cursor:pointer;font:inherit;font-size:12.5px;color:var(--muted)}
+.cfoot i{font-style:normal;color:var(--primary);font-size:16px}
+.cfoot.hot{margin-top:16px;padding:12px 14px;border:1px solid var(--ink);border-radius:12px;color:var(--ink);background:var(--surface)}
+.cfoot.hot b{display:block;font-size:14.5px} .cfoot.hot small{display:block;color:var(--muted);font-size:12.5px;margin-top:2px;line-height:1.4}

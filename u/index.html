@@ -294,6 +294,11 @@ td b{font-weight:600}
 .rec-s li::before{content:counter(rs);position:absolute;left:0;top:-1px;font-family:var(--serif);font-size:17px;color:var(--primary);font-variant-numeric:lining-nums}
 .rec-tip{margin:10px 0 0;font-size:12.5px;line-height:1.45;color:var(--muted)} .rec-tip b{color:var(--ink);font-weight:600}
 
+.cfoot{display:flex;width:100%;align-items:center;justify-content:space-between;gap:12px;margin-top:14px;padding:12px 0 0;border:0;border-top:1px solid var(--line);background:none;text-align:left;cursor:pointer;font:inherit;font-size:12.5px;color:var(--muted)}
+.cfoot i{font-style:normal;color:var(--primary);font-size:16px}
+.cfoot.hot{margin-top:16px;padding:12px 14px;border:1px solid var(--ink);border-radius:12px;color:var(--ink);background:var(--surface)}
+.cfoot.hot b{display:block;font-size:14.5px} .cfoot.hot small{display:block;color:var(--muted);font-size:12.5px;margin-top:2px;line-height:1.4}
+
 </style>
 </head>
 <body>
@@ -1372,7 +1377,7 @@ const OVER={go:'À table',wait:'Concentration',adjust:'Ajustement',sleep:'Sommei
 const TONE_IC={go:'<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3.2"/>',wait:'<path d="M7 4h10M7 20h10M8 4c0 4 8 4 8 8s-8 4-8 8M16 4c0 4-8 4-8 8s8 4 8 8"/>',adjust:'<path d="M5 8h9M18 8h1M5 16h1M10 16h9"/><circle cx="16" cy="8" r="2"/><circle cx="8" cy="16" r="2"/>',sleep:'<path d="M19 14.5A7.5 7.5 0 0 1 9.5 5a7.5 7.5 0 1 0 9.5 9.5z"/>',boost:'<path d="M13 3L6 13h5l-1 8 7-10h-5l1-8z"/>',stop:'<path d="M12 4l9 16H3L12 4z"/><path d="M12 10v5M12 17.5v.5"/>'};
 const toneIc=t=>TONE_IC[t]?'<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+TONE_IC[t]+'</svg>':'';
 function vcard(c){
-  return '<div class="vcard '+c.tone+(c.primary?' primary':'')+'"><div class="vh"><span class="over">'+toneIc(c.tone)+(c.over||OVER[c.tone]||'')+'</span>'+(c.when?'<span class="when">'+c.when+'</span>':'')+'</div><div class="vt">'+c.title+'</div>'+(c.lines||[]).map(l=>'<div class="l">'+l+'</div>').join('')+(c.html||'')+(c.btn?'<button class="btn pri block" style="margin-top:16px" data-a="'+c.btn[0]+'">'+c.btn[1]+'</button>':'')+(c.why?'<div class="why">'+c.why+'</div>':'')+'</div>';
+  return '<div class="vcard '+c.tone+(c.primary?' primary':'')+'"><div class="vh"><span class="over">'+toneIc(c.tone)+(c.over||OVER[c.tone]||'')+'</span>'+(c.when?'<span class="when">'+c.when+'</span>':'')+'</div><div class="vt">'+c.title+'</div>'+(c.lines||[]).map(l=>'<div class="l">'+l+'</div>').join('')+(c.html||'')+(c.btn?'<button class="btn pri block" style="margin-top:16px" data-a="'+c.btn[0]+'">'+c.btn[1]+'</button>':'')+(c.why?'<div class="why">'+c.why+'</div>':'')+(c.foot||'')+'</div>';
 }
 function ownGuide(p){
   const src=[]; const ok=id=>K.dietOK(id,p);
@@ -1628,6 +1633,16 @@ function renderCoach(){
 }
 function coachEntry(){ if(!coachUrl()) return ''; const n=Math.ceil((S.day.coach||[]).length/2);
   return '<button class="card tight coach-entry" data-a="tab|coach"><span><b>Un imprévu ? Demande au coach.</b><small>'+(n?n+' échange'+(n>1?'s':'')+' aujourd\'hui · reprendre la conversation':'Repas dehors, levé tard, sport décalé : il recale ta journée.')+'</small></span><i aria-hidden="true">→</i></button>'; }
+/* accès au coach au pied de la carte du moment : mis en avant quand la journée déraille, discret sinon */
+function coachFoot(C,cards){ if(!coachUrl()||!cards.length) return cards;
+  let ix=cards.findIndex(c=>c.primary); if(ix<0) ix=0; const c=cards[ix], sc=C.sc, T=S.day.T, nx=nextMeal(C);
+  const tm={pd:sc.pd,dej:sc.dej,din:sc.din}[nx];
+  const off=c.tone==='adjust'||(T.pd==null&&(sc.pdSkip||sc.pdGone))||(T.dej==null&&sc.dejGone)||C.mode==='light'||C.mode==='minimal'||C.mode==='skip'||(tm!=null&&C.now>tm+10);
+  const n=Math.ceil((S.day.coach||[]).length/2);
+  cards=cards.slice(); cards[ix]=Object.assign({},c,{foot:off?
+    '<button class="cfoot hot" data-a="tab|coach"><span><b>Un imprévu ? Demande au coach.</b><small>'+(n?'Reprendre la conversation du jour.':'Dis-lui ce qui s\'est passé : il recale ta journée.')+'</small></span><i aria-hidden="true">→</i></button>':
+    '<button class="cfoot" data-a="tab|coach"><span>Un imprévu ? Demande au coach</span><i aria-hidden="true">→</i></button>'});
+  return cards; }
 async function coachSend(){
   const msg=(_coachDraft||'').trim(); if(!msg||_coachBusy) return;
   if(!S.uid){ S.uid='u-'+Array.from(crypto.getRandomValues(new Uint8Array(12))).map(b=>b.toString(16).padStart(2,'0')).join(''); }
@@ -1698,7 +1713,7 @@ function renderNow(){
     (S.day.rhOk?'<p class="rhythm-note">'+((ctx.wake!==p.wake||ctx.bed!==p.bed)?'Journée décalée : tes repas sont recalés sur ces heures. Retour à ton rythme habituel demain.':'Tes repas sont calés sur ton levé et ton coucher prévu. Si une heure change, corrige-la ici : tout se recale.')+'</p>'
       :'<div class="rhythm-ask"><p><b>Avant tout, ces trois heures sont-elles justes ?</b> Tes repas et ton sommeil en dépendent. Corrige-les ci-dessus, ou confirme.</p><button class="btn sm" data-a="rhok">C\'est juste</button></div>')+
     '<div class="meta m3"><span class="chip'+(last<420?' low':'')+'"><i>Nuit dernière</i>'+gap(last)+'</span><span class="chip"><i>Éveil</i>'+gap(sc.awake)+'</span><span class="chip"><i>Nuit à venir</i>'+gap(slp)+'</span></div>'+(last<420?'<p class="rhythm-note" style="margin-top:8px">Nuit courte : moins de 7 h. Ce soir, tiens ton heure de coucher plutôt que de rattraper par une grasse matinée.</p>':'')+'<div class="meta m2"><span class="chip"><i>Énergie'+(C.boosted?' + sport':'')+'</i>'+nf(C.kcal)+' kcal</span><span class="chip"><i>Protéines min.</i>'+C.base.T.p+' g</span></div></div>';
-  h+=startCard(C)+(lenCard()||ideasCard())+driftCard()+recalCard(p)+decide(C).map(vcard).join('')+wakeCard(C)+coachEntry();
+  h+=startCard(C)+(lenCard()||ideasCard())+driftCard()+recalCard(p)+coachFoot(C,decide(C)).map(vcard).join('')+wakeCard(C);
   h+='<div class="card tight"><h2 style="margin-bottom:2px">Tes horaires aujourd\'hui</h2><p class="sm muted" style="margin:0 0 4px">Touche le rond quand tu commences à manger, puis encore quand tu as fini : l\'app recale la suite de ta journée. Tu as oublié de pointer ? Saisis l\'heure réelle sous le repas.</p>'+
     schedRow(C,'pd','Petit-déj','')+schedRow(C,'dej','Déjeuner',p.coverage==='soir'?'repas libre':'')+schedRow(C,'snack',C.col?'Collation':'Snack','')+schedRow(C,'din','Dîner','')+
     '<p class="sm muted" style="margin:10px 0 0">Retour au calme à <b>'+fm(sc.bed-windOf(p))+'</b> · coucher à <b>'+fm(sc.bed)+'</b></p>'+
