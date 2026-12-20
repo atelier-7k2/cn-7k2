@@ -1503,19 +1503,25 @@ function mealRunning(k){
 function runningCard(k,t){
   const sc=mealSchedule(), L=dinnerLimits(), s=S.times[k], d=Math.max(0,t-s);
   const NAMES={pd:'Petit-déjeuner',dej:'Déjeuner',diner:'Dîner'};
-  const endMax = k==='pd' ? sc.pdEndMax : k==='dej' ? sc.dejEndMax : ((sc.lateLunch || s>L.full || isTendu() || S.ctx.faim<=3) ? L.endLight : L.endFull);
+  /* 2026-12-20 : une limite de fin ne peut jamais précéder le début réel du repas.
+     Déjeuner commencé après dejStartMax : le dîner est déjà allégé, la limite « dîner complet » (dejEndMax)
+     n'a plus de sens → on vise 3 h de pause avant le dîner, et jamais moins de 25 min à table. */
+  const dejLate = k==='dej' && s>sc.dejStartMax;
+  const endMax0 = k==='pd' ? sc.pdEndMax : k==='dej' ? (dejLate ? sc.din-180 : sc.dejEndMax) : ((sc.lateLunch || s>L.full || isTendu() || S.ctx.faim<=3) ? L.endLight : L.endFull);
+  const endMax = Math.max(endMax0, s+25);
   const lines=['Commencé à <b>'+fm(s)+'</b> · à table depuis <b>'+(d<60?d+' min':humanGap(d))+'</b>.'];
   lines.push(d<15 ? 'Vise <b>15–20 min</b> : petites bouchées, mastication bilatérale'+(k==='dej'?', crudités d\'abord':'')+'.'
               : d<=25 ? 'Bon rythme : termine tranquillement.'
               : 'Plus de 25 min à table : finis et <b>note la fin</b>.');
-  if(t<=endMax) lines.push('⏳ À <b>terminer au plus tard à '+fm(endMax)+'</b>.');
+  if(t<=endMax) lines.push('⏳ À <b>terminer au plus tard à '+fm(endMax)+'</b>'+(dejLate?' pour garder 3 h avant le dîner allégé':'')+'.');
+  else if(dejLate) lines.push('⚠️ Moins de 3 h avant le dîner ('+fm(sc.din)+') : finis ton assiette sans traîner. Le dîner reste en <b>version allégée</b>, à l\'heure prévue.');
   else lines.push('⚠️ Limite de fin ('+fm(endMax)+') dépassée : termine maintenant'+(k==='dej'?', dîner en version allégée ce soir':'')+'.');
   if(k==='dej' && !S.eaten.mg17 && mgTimes().l1==='le déjeuner') lines.push('🧲 Magnésium : <b>2 gélules pendant ce déjeuner</b>.');
   if(k==='diner'){
     const ol=omegaLine(); if(ol) lines.push(ol);
     if(magnesiumPlan().dose21 && !S.eaten.mg21) lines.push('🧲 Magnésium : <b>+1 gélule pendant ce dîner</b> (jour tendu).');
   }
-  lines.push('✋ <b>Appuie sur ▶</b> dans « Tes horaires » quand tu as fini : '+(k==='diner'?'la routine du soir se cale dessus.':'le repas suivant se recale sur ta fin réelle.'));
+  lines.push('✋ <b>Appuie sur ▶</b> dans « Tes horaires » quand tu as fini : '+(k==='diner'?'la routine du soir se cale dessus.':(k==='dej' && !sc.snackRoom && !sc.snackMini)?'le dîner, lui, reste à l\'heure prévue pour protéger le sommeil.':'le repas suivant se recale sur ta fin réelle.'));
   const next = k==='pd' ? 'Prochain repas prévu : <b>Déjeuner vers '+fm(sc.dej)+'</b> (recalculé à la fin).'
              : k==='dej' ? 'Ensuite : '+(sc.snackRoom?'snack vers '+fm(sc.snack):sc.snackMini?'snack mini si faim réelle':'pas de snack')+' · dîner vers <b>'+fm(sc.din)+'</b>.'
              : 'Ensuite : retour au calme à <b>'+fm(L.routine)+'</b>.';
