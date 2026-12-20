@@ -5,7 +5,7 @@
 (function(){
 "use strict";
 const K=KS, pm=K.pm, fm=K.fm, F=K.FOODS;
-const KEY='keystone_u_v1', VERSION='1.45';
+const KEY='keystone_u_v1', VERSION='1.46';
 /* ---------- réglages de mise sur le marché (vides = app ouverte à tous) ----------
    payUrl      : lien de paiement (ex. lien Stripe). Vide = aucun accès payant.
    price       : libellé du prix affiché, ex. « 9 € par mois ».
@@ -411,8 +411,11 @@ function weekTable(p,W){
    MAINTENANT
 ============================================================ */
 const OVER={go:'À table',wait:'Concentration',adjust:'Ajustement',sleep:'Sommeil',boost:'Sport',stop:'Attention'};
+/* une icône au trait par état, pour que l'état se lise sans la couleur */
+const TONE_IC={go:'<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3.2"/>',wait:'<path d="M7 4h10M7 20h10M8 4c0 4 8 4 8 8s-8 4-8 8M16 4c0 4-8 4-8 8s8 4 8 8"/>',adjust:'<path d="M5 8h9M18 8h1M5 16h1M10 16h9"/><circle cx="16" cy="8" r="2"/><circle cx="8" cy="16" r="2"/>',sleep:'<path d="M19 14.5A7.5 7.5 0 0 1 9.5 5a7.5 7.5 0 1 0 9.5 9.5z"/>',boost:'<path d="M13 3L6 13h5l-1 8 7-10h-5l1-8z"/>',stop:'<path d="M12 4l9 16H3L12 4z"/><path d="M12 10v5M12 17.5v.5"/>'};
+const toneIc=t=>TONE_IC[t]?'<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+TONE_IC[t]+'</svg>':'';
 function vcard(c){
-  return '<div class="vcard '+c.tone+(c.primary?' primary':'')+'"><div class="vh"><span class="over">'+(c.over||OVER[c.tone]||'')+'</span>'+(c.when?'<span class="when">'+c.when+'</span>':'')+'</div><div class="vt">'+c.title+'</div>'+(c.lines||[]).map(l=>'<div class="l">'+l+'</div>').join('')+(c.html||'')+(c.btn?'<button class="btn pri block" style="margin-top:16px" data-a="'+c.btn[0]+'">'+c.btn[1]+'</button>':'')+(c.why?'<div class="why">'+c.why+'</div>':'')+'</div>';
+  return '<div class="vcard '+c.tone+(c.primary?' primary':'')+'"><div class="vh"><span class="over">'+toneIc(c.tone)+(c.over||OVER[c.tone]||'')+'</span>'+(c.when?'<span class="when">'+c.when+'</span>':'')+'</div><div class="vt">'+c.title+'</div>'+(c.lines||[]).map(l=>'<div class="l">'+l+'</div>').join('')+(c.html||'')+(c.btn?'<button class="btn pri block" style="margin-top:16px" data-a="'+c.btn[0]+'">'+c.btn[1]+'</button>':'')+(c.why?'<div class="why">'+c.why+'</div>':'')+'</div>';
 }
 function ownGuide(p){
   const src=[]; const ok=id=>K.dietOK(id,p);
@@ -497,6 +500,11 @@ function decide(C){
   if(p.caffeine&&now<sc.bed-540+120&&now>sc.wake) cards.push({tone:'sleep',over:'Caféine',ic:'',title:'Dernière caféine avant '+fm(sc.bed-540),lines:[now>sc.bed-540?'<b>C\'est passé.</b> À partir de maintenant : eau, tisane, décaféiné.':'Après, elle empiète sur ton sommeil même si tu t\'endors sans problème.'],why:'Repère prudent, calé sur ton coucher de ce soir. La sensibilité varie beaucoup d\'une personne à l\'autre.'});
   return cards;
 }
+/* prochain repas à prendre : le premier ni pris ni sauté ; aucun si un repas est en cours */
+function nextMeal(C){ const sc=C.sc, T=S.day.T, E=S.day.E;
+  if(['pd','dej','din'].some(k=>T[k]!=null&&E[k]==null)) return null;
+  const gone={pd:sc.pdSkip||sc.pdGone,dej:sc.dejGone,snack:!C.col,din:C.mode==='skip'||C.ctx.soiree};
+  return ['pd','dej','snack','din'].find(k=>T[k]==null&&!gone[k])||null; }
 function schedRow(C,k,label,sub){
   const sc=C.sc, T=S.day.T, E=S.day.E, now=C.now;
   const st=T[k]!=null?(E[k]!=null||k==='snack'?'done':'run'):'';
@@ -509,7 +517,9 @@ function schedRow(C,k,label,sub){
   if(st==='run') note='en cours depuis '+gap(now-T[k])+' · appuie à la fin';
   if(st==='done'&&k!=='snack'&&E[k]!=null) note=gap(E[k]-T[k])+' à table'+(E[k]-T[k]<10?' · trop vite : vise 15 à 20 min':'');
   if(st==='done'&&k==='snack') note='pris à '+fm(T[k]);
-  return '<div class="sched'+(gone?' gone':'')+'"><div class="t">'+fm(sc[k])+'</div><div class="d"><b>'+label+'</b><small>'+note+'</small></div><button class="chk '+st+'" data-a="tap|'+k+'" aria-label="'+label+'">'+(st==='done'?'<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>':'')+'</button></div>';
+  const nx=!st&&!gone&&nextMeal(C)===k, state=st==='done'?'done':(st==='run'?'run':(gone?'gone':(nx?(now>sc[k]+10?'late':'next'):'')));
+  const word={done:'pris',run:'en cours',gone:'sauté',next:'prochain',late:'en retard'}[state]||'';
+  return '<div class="sched'+(gone?' gone':'')+(state?' is-'+state:'')+'"><div class="t">'+fm(sc[k])+'</div><div class="d"><b>'+label+'</b>'+(word?'<i class="st '+state+'">'+word+'</i>':'')+'<small>'+note+'</small></div><button class="chk '+(st||(state==='late'||state==='next'?state:''))+'" data-a="tap|'+k+'" aria-label="'+label+(word?', '+word:'')+'">'+(st==='done'?'<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>':'')+'</button></div>';
 }
 /* ---------- coach en langage naturel : le message et le plan du jour partent vers le service intermédiaire, jamais de clé ici ---------- */
 let _coachDraft='', _coachBusy=false, _coachErr='';

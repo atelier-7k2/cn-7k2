@@ -19,8 +19,8 @@
 :root{
   --bg:#f6f2eb; --surface:#fbf9f5; --surface2:#f1ece3; --ink:#1c1d21; --muted:#726b61; --line:#ddd5c8; --line2:#c9bfaf;
   --primary:#7a2e2a; --primary-d:#5e211e; --accent:#7a2e2a;
-  --go:#4d6654; --go-bg:#fbf9f5; --adjust:#96691c; --adjust-bg:#fbf9f5; --wait:#45586a; --wait-bg:#fbf9f5;
-  --sleep:#5b4c70; --sleep-bg:#fbf9f5; --boost:#7a2e2a; --boost-bg:#f5ebe6; --rouge:#9b2c2c; --rouge-bg:#f7e9e6;
+  --go:#3f6a4c; --go-bg:#edf2ea; --adjust:#96691c; --adjust-bg:#f7efdd; --wait:#3f5870; --wait-bg:#e9eef2;
+  --sleep:#5b4c70; --sleep-bg:#eeeaf3; --boost:#7a2e2a; --boost-bg:#f5ebe6; --rouge:#9b2c2c; --rouge-bg:#f7e9e6;
   --serif:"Bodoni Moda","Didot","Bodoni 72","Playfair Display",Georgia,"Times New Roman",serif;
   --sans:-apple-system,BlinkMacSystemFont,"Helvetica Neue","Segoe UI",Roboto,Arial,sans-serif;
   --radius:10px; --safe-b:env(safe-area-inset-bottom,0px); --safe-t:env(safe-area-inset-top,0px);
@@ -28,8 +28,8 @@
 @media (prefers-color-scheme: dark){:root{
   --bg:#1c1d21; --surface:#232428; --surface2:#2a2b30; --ink:#f3eee5; --muted:#a49d92; --line:#3a3b40; --line2:#4a4b51;
   --primary:#c8695f; --primary-d:#d98479; --accent:#c8695f;
-  --go:#9db8a3; --go-bg:#232428; --adjust:#d6a85a; --adjust-bg:#232428; --wait:#9ab0c4; --wait-bg:#232428;
-  --sleep:#b3a3cb; --sleep-bg:#232428; --boost:#c8695f; --boost-bg:#2f2524; --rouge:#e08a80; --rouge-bg:#33211f;
+  --go:#9fc4a8; --go-bg:#212b25; --adjust:#d6a85a; --adjust-bg:#2e291e; --wait:#9ab6d0; --wait-bg:#20272f;
+  --sleep:#b9a6d6; --sleep-bg:#27232f; --boost:#c8695f; --boost-bg:#2f2524; --rouge:#e08a80; --rouge-bg:#33211f;
 }}
 *{box-sizing:border-box}
 html,body{margin:0;padding:0}
@@ -64,7 +64,9 @@ header.top{display:flex;flex-direction:column;align-items:center;gap:2px;padding
 .chip i{font-family:var(--sans);font-style:normal;font-size:9.5px;font-weight:600;letter-spacing:.16em;text-transform:uppercase;color:#a49d92}
 .simbtn{background:transparent;border:1px solid rgba(243,238,229,.3);color:#f3eee5;font-size:10px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;padding:8px 11px;border-radius:999px;cursor:pointer}
 .vcard{position:relative;border-radius:var(--radius);padding:18px 18px 18px 21px;margin:14px 0;border:1px solid var(--line);background:var(--surface);overflow:hidden}
-.vcard:before{content:"";position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--muted)}
+.vcard:before{content:"";position:absolute;left:0;top:0;bottom:0;width:4px;background:var(--muted)}
+.vcard.go{background:var(--go-bg)} .vcard.adjust{background:var(--adjust-bg)} .vcard.wait{background:var(--wait-bg)} .vcard.sleep{background:var(--sleep-bg)} .vcard.boost{background:var(--boost-bg)} .vcard.stop{background:var(--rouge-bg)}
+.vcard .over{display:inline-flex;align-items:center;gap:7px} .vcard .over svg{flex:none} .vcard.stop .over{color:var(--rouge)}
 .vcard.go:before{background:var(--go)} .vcard.adjust:before{background:var(--adjust)} .vcard.wait:before{background:var(--wait)}
 .vcard.sleep:before{background:var(--sleep)} .vcard.boost:before{background:var(--boost)} .vcard.stop:before{background:var(--rouge)}
 .vcard .vh{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:6px}
@@ -199,6 +201,26 @@ td b{font-weight:600}
 .ver{display:block;font-size:9.5px;letter-spacing:.16em;color:var(--muted);opacity:.75;margin-top:4px}
 #updbar{position:fixed;left:12px;right:12px;top:calc(10px + env(safe-area-inset-top));z-index:60;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 12px 10px 16px;border-radius:14px;background:var(--ink);color:var(--bg);font-size:13px;box-shadow:0 8px 28px rgba(0,0,0,.22)}
 #updbar button{border:0;border-radius:999px;padding:8px 14px;background:var(--primary);color:#fff;font-size:11px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;cursor:pointer}
+
+/* ---------- signaux d'état : une forme, un mot, une couleur (jamais la couleur seule) ---------- */
+.sched{position:relative}
+.sched .st{display:inline-flex;align-items:center;gap:5px;margin-left:8px;font-size:9.5px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;font-style:normal;color:var(--muted);white-space:nowrap}
+.sched .st:before{content:"";width:6px;height:6px;border-radius:50%;border:1px solid currentColor;flex:none}
+.sched .st.done{color:var(--go)} .sched .st.done:before{background:currentColor}
+.sched .st.run{color:var(--primary)} .sched .st.run:before{background:currentColor;animation:pulse 1.6s ease-in-out infinite}
+.sched .st.next{color:var(--wait)} .sched .st.next:before{border-radius:0;transform:rotate(45deg)}
+.sched .st.late{color:var(--rouge)} .sched .st.late:before{border-radius:0;background:currentColor}
+.sched .st.gone:before{border-style:dashed}
+.sched.is-next,.sched.is-run,.sched.is-late{margin:0 -12px;padding-left:12px;padding-right:12px;border-radius:8px}
+.sched.is-next{background:var(--wait-bg);box-shadow:inset 3px 0 0 var(--wait)}
+.sched.is-run{background:var(--boost-bg);box-shadow:inset 3px 0 0 var(--primary)}
+.sched.is-late{background:var(--rouge-bg);box-shadow:inset 3px 0 0 var(--rouge)} .sched.is-late .t{color:var(--rouge)}
+.sched.is-done .t{color:var(--go)}
+.chk.done{border-color:var(--go);background:var(--go)}
+.chk.late{border-color:var(--rouge);border-width:2px}
+.chk.next{border-color:var(--wait);border-width:2px}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.35}}
+@media (prefers-reduced-motion: reduce){.sched .st.run:before{animation:none}}
 
 </style>
 </head>
@@ -860,7 +882,7 @@ if(typeof module!=='undefined') module.exports=KS;
 (function(){
 "use strict";
 const K=KS, pm=K.pm, fm=K.fm, F=K.FOODS;
-const KEY='keystone_u_v1', VERSION='1.45';
+const KEY='keystone_u_v1', VERSION='1.46';
 /* ---------- réglages de mise sur le marché (vides = app ouverte à tous) ----------
    payUrl      : lien de paiement (ex. lien Stripe). Vide = aucun accès payant.
    price       : libellé du prix affiché, ex. « 9 € par mois ».
@@ -1266,8 +1288,11 @@ function weekTable(p,W){
    MAINTENANT
 ============================================================ */
 const OVER={go:'À table',wait:'Concentration',adjust:'Ajustement',sleep:'Sommeil',boost:'Sport',stop:'Attention'};
+/* une icône au trait par état, pour que l'état se lise sans la couleur */
+const TONE_IC={go:'<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3.2"/>',wait:'<path d="M7 4h10M7 20h10M8 4c0 4 8 4 8 8s-8 4-8 8M16 4c0 4-8 4-8 8s8 4 8 8"/>',adjust:'<path d="M5 8h9M18 8h1M5 16h1M10 16h9"/><circle cx="16" cy="8" r="2"/><circle cx="8" cy="16" r="2"/>',sleep:'<path d="M19 14.5A7.5 7.5 0 0 1 9.5 5a7.5 7.5 0 1 0 9.5 9.5z"/>',boost:'<path d="M13 3L6 13h5l-1 8 7-10h-5l1-8z"/>',stop:'<path d="M12 4l9 16H3L12 4z"/><path d="M12 10v5M12 17.5v.5"/>'};
+const toneIc=t=>TONE_IC[t]?'<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+TONE_IC[t]+'</svg>':'';
 function vcard(c){
-  return '<div class="vcard '+c.tone+(c.primary?' primary':'')+'"><div class="vh"><span class="over">'+(c.over||OVER[c.tone]||'')+'</span>'+(c.when?'<span class="when">'+c.when+'</span>':'')+'</div><div class="vt">'+c.title+'</div>'+(c.lines||[]).map(l=>'<div class="l">'+l+'</div>').join('')+(c.html||'')+(c.btn?'<button class="btn pri block" style="margin-top:16px" data-a="'+c.btn[0]+'">'+c.btn[1]+'</button>':'')+(c.why?'<div class="why">'+c.why+'</div>':'')+'</div>';
+  return '<div class="vcard '+c.tone+(c.primary?' primary':'')+'"><div class="vh"><span class="over">'+toneIc(c.tone)+(c.over||OVER[c.tone]||'')+'</span>'+(c.when?'<span class="when">'+c.when+'</span>':'')+'</div><div class="vt">'+c.title+'</div>'+(c.lines||[]).map(l=>'<div class="l">'+l+'</div>').join('')+(c.html||'')+(c.btn?'<button class="btn pri block" style="margin-top:16px" data-a="'+c.btn[0]+'">'+c.btn[1]+'</button>':'')+(c.why?'<div class="why">'+c.why+'</div>':'')+'</div>';
 }
 function ownGuide(p){
   const src=[]; const ok=id=>K.dietOK(id,p);
@@ -1352,6 +1377,11 @@ function decide(C){
   if(p.caffeine&&now<sc.bed-540+120&&now>sc.wake) cards.push({tone:'sleep',over:'Caféine',ic:'',title:'Dernière caféine avant '+fm(sc.bed-540),lines:[now>sc.bed-540?'<b>C\'est passé.</b> À partir de maintenant : eau, tisane, décaféiné.':'Après, elle empiète sur ton sommeil même si tu t\'endors sans problème.'],why:'Repère prudent, calé sur ton coucher de ce soir. La sensibilité varie beaucoup d\'une personne à l\'autre.'});
   return cards;
 }
+/* prochain repas à prendre : le premier ni pris ni sauté ; aucun si un repas est en cours */
+function nextMeal(C){ const sc=C.sc, T=S.day.T, E=S.day.E;
+  if(['pd','dej','din'].some(k=>T[k]!=null&&E[k]==null)) return null;
+  const gone={pd:sc.pdSkip||sc.pdGone,dej:sc.dejGone,snack:!C.col,din:C.mode==='skip'||C.ctx.soiree};
+  return ['pd','dej','snack','din'].find(k=>T[k]==null&&!gone[k])||null; }
 function schedRow(C,k,label,sub){
   const sc=C.sc, T=S.day.T, E=S.day.E, now=C.now;
   const st=T[k]!=null?(E[k]!=null||k==='snack'?'done':'run'):'';
@@ -1364,7 +1394,9 @@ function schedRow(C,k,label,sub){
   if(st==='run') note='en cours depuis '+gap(now-T[k])+' · appuie à la fin';
   if(st==='done'&&k!=='snack'&&E[k]!=null) note=gap(E[k]-T[k])+' à table'+(E[k]-T[k]<10?' · trop vite : vise 15 à 20 min':'');
   if(st==='done'&&k==='snack') note='pris à '+fm(T[k]);
-  return '<div class="sched'+(gone?' gone':'')+'"><div class="t">'+fm(sc[k])+'</div><div class="d"><b>'+label+'</b><small>'+note+'</small></div><button class="chk '+st+'" data-a="tap|'+k+'" aria-label="'+label+'">'+(st==='done'?'<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>':'')+'</button></div>';
+  const nx=!st&&!gone&&nextMeal(C)===k, state=st==='done'?'done':(st==='run'?'run':(gone?'gone':(nx?(now>sc[k]+10?'late':'next'):'')));
+  const word={done:'pris',run:'en cours',gone:'sauté',next:'prochain',late:'en retard'}[state]||'';
+  return '<div class="sched'+(gone?' gone':'')+(state?' is-'+state:'')+'"><div class="t">'+fm(sc[k])+'</div><div class="d"><b>'+label+'</b>'+(word?'<i class="st '+state+'">'+word+'</i>':'')+'<small>'+note+'</small></div><button class="chk '+(st||(state==='late'||state==='next'?state:''))+'" data-a="tap|'+k+'" aria-label="'+label+(word?', '+word:'')+'">'+(st==='done'?'<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>':'')+'</button></div>';
 }
 /* ---------- coach en langage naturel : le message et le plan du jour partent vers le service intermédiaire, jamais de clé ici ---------- */
 let _coachDraft='', _coachBusy=false, _coachErr='';

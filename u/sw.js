@@ -1,5 +1,5 @@
 /* Keystone universel : réseau d'abord, cache en secours (utilisable hors-ligne après une première ouverture). */
-const C='keystone-u-v57';
+const C='keystone-u-v58';
 self.addEventListener('install',e=>{ self.skipWaiting(); e.waitUntil(caches.open(C).then(c=>c.addAll(['./','manifest.webmanifest','icon-192.png','icon.png']).catch(()=>{}))); });
 self.addEventListener('activate',e=>{ e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==C).map(k=>caches.delete(k)))).then(()=>self.clients.claim())); });
 self.addEventListener('fetch',e=>{
