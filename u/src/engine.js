@@ -287,12 +287,12 @@ function collation(p,kcal){
 function ownMeal(T,sh,type){ const tk=T.kcal*sh[0], tp=T.p*sh[1]; return {type:type||'own',items:[],mac:{kcal:tk,p:tp,g:0,l:0,f:0},target:{kcal:tk,p:tp}}; }
 function mealOf(t,F,extra){ const items=tplBuild(t,F.ep,F.f), m=sum(items); return Object.assign({type:'ks',items,mac:m,target:{kcal:m.kcal,p:m.p}},extra||{}); }
 /* format vendu en magasin : si la tranche déclarée par l'utilisateur reste proche de sa portion, le repas s'y cale plutôt que de faire couper */
-const CUT_UNIT={beef:[100,125]};   // steaks hachés : vendus par pièces de 100 ou 125 g
+const CUT_UNIT={beef:[100,125,130]};   // steaks hachés : 100 g en surgelé, 125 à 130 g en frais
 const CUT_STD={chicken:150};   // format le plus courant en magasin : deux escalopes de 150 g par barquette
 function cutFit(meal,p){ const c=Object.assign({},CUT_STD,p.cut); if(!meal||meal.type!=='ks') return meal; let hit=false;
   const items=meal.items.map(i=>{ if(i.role!=='prot') return i; const w=+c[i.food]||0;
-    if(w&&w>=i.g*0.85&&w<=i.g*1.3){ if(w===i.g) return i; hit=true; return Object.assign({},i,{g:w,cutFrom:i.g}); }
-    const U=CUT_UNIT[i.food]; if(U&&c[i.food]==null){ let best=null; U.forEach(u=>{ for(let n=1;n<=4;n++){ const t=n*u; if(t>=i.g*0.85&&t<=i.g*1.3){ const d=Math.abs(t-i.g); if(!best||d<best.d) best={d,n,u,t}; } } });
+    if(w&&!CUT_UNIT[i.food]&&w>=i.g*0.85&&w<=i.g*1.3){ if(w===i.g) return i; hit=true; return Object.assign({},i,{g:w,cutFrom:i.g}); }
+    const U=CUT_UNIT[i.food]?(w?[w]:CUT_UNIT[i.food]):null; if(U&&(w||c[i.food]==null)){ let best=null; U.forEach(u=>{ for(let n=1;n<=4;n++){ const t=n*u; if(t>=i.g*0.85&&t<=i.g*1.3){ const d=Math.abs(t-i.g); if(!best||d<best.d) best={d,n,u,t}; } } });
       if(best){ if(best.t!==i.g) hit=true; return Object.assign({},i,{g:best.t,units:{n:best.n,u:best.u}},best.t!==i.g?{cutFrom:i.g}:{}); } }
     return i; });
   if(!hit) return items.some(i=>i.units)?Object.assign({},meal,{items}):meal; const m=sum(items); return Object.assign({},meal,{items,mac:m,target:{kcal:m.kcal,p:m.p}}); }
@@ -643,7 +643,7 @@ function trend(log,p){
 }
 
 return {pm,fm,clamp,rnd,DOW,DOW_FR,FOODS,PROT,PROT_ORDER,ORDER_L,ORDER_D,PROT_NOTE,STARCH_L,STARCH_D,VEGS,SYSTEMS,PAF,PACE,MET,SPORT_FR,INT_FR,OFF_SIZE,
-  CUT_STD,factors,mac,add,sum,has,bmi,suggestRef,targets,shares,breakfast,lunch,dinner,lighten,SNACK_STD,SNACK_SPORT,bridge,dietOK,allowed,starchOK,week,warnings,
+  CUT_STD,CUT_UNIT,factors,mac,add,sum,has,bmi,suggestRef,targets,shares,breakfast,lunch,dinner,lighten,SNACK_STD,SNACK_SPORT,bridge,dietOK,allowed,starchOK,week,warnings,
   KEEP,booster,applyBoost,mainStarch,cookedOf,collation,FCAP,offPlan,basePlan,total,bedAbs,schedule,dinnerMode,sleepRange,sleepPlanned,batch,trend};
 })();
 if(typeof module!=='undefined') module.exports=KS;

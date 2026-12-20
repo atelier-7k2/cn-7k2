@@ -5,7 +5,7 @@
 (function(){
 "use strict";
 const K=KS, pm=K.pm, fm=K.fm, F=K.FOODS;
-const KEY='keystone_u_v1', VERSION='1.75';
+const KEY='keystone_u_v1', VERSION='1.76';
 /* ---------- réglages de mise sur le marché (vides = app ouverte à tous) ----------
    payUrl      : lien de paiement (ex. lien Stripe). Vide = aucun accès payant.
    price       : libellé du prix affiché, ex. « 9 € par mois ».
@@ -969,7 +969,7 @@ const URG_STOCK=p=>{ const ok=id=>K.dietOK(id,p), gl=!K.has(p,'gluten'), o=[];
   if(ok('egg')){ o.push(['egg','Œufs','6']); if((!K.has(p,'milk')&&p.diet!=='vegan')) o.push(['skyr','Skyr nature','1 grand pot']); } else if(ok('tofu')) o.push(['tofu','Tofu ferme nature','2 blocs']); return o; };
 /* courses : viandes et poissons annoncés en portions prêtes, pour ne rien avoir à couper ni à peser au moment du repas */
 const PORTION_HOW={chicken:'en escalopes : demande ces tranches au boucher, ou prends la barquette la plus proche',turkey:'en escalopes : demande ces tranches au boucher, ou prends la barquette la plus proche',
-  beef:'en steaks hachés du commerce',salmon:'en pavés : demande ce poids au poissonnier, ou prends les pavés les plus proches',cod:'en filets ou portions surgelées : prends le sachet de portions le plus proche',
+  beef:'en steaks hachés',salmon:'en pavés : demande ce poids au poissonnier, ou prends les pavés les plus proches',cod:'en filets ou portions surgelées : prends le sachet de portions le plus proche',
   pork:'en filet mignon : demande ces portions au boucher, ou coupe et pèse une fois',tempeh:'en blocs : coupe et pèse une fois, une portion par boîte',seitan:'en tranches : coupe et pèse une fois, une portion par boîte',
   shrimp:'décortiquées, surgelées : pèse une fois, un sachet par repas',tofu:'en blocs : coupe et pèse une fois, une portion par boîte'};
 let _cut=null;
@@ -979,8 +979,9 @@ function portionTxt(B,id,basis){ const x=(B.prot||[]).find(q=>q.food===id); if(!
   const c=+(Object.assign({},K.CUT_STD,S.profile.cut)[id])||0, std=!(S.profile.cut&&S.profile.cut[id]!=null), pl=(x.plan||[]).map(g=>Math.round(g/5)*5).filter((v,i,a)=>a.indexOf(v)===i).sort((a,b)=>a-b);
   let fmt='', un='';
   if(x.units&&x.units.length===x.ps.length){ const u=x.units[0].u, same=x.units.every(q=>q.u===u&&q.n===x.units[0].n), tot=x.units.reduce((a,q)=>a+q.n,0);
-    if(x.units.every(q=>q.u===u)) un='<br><b style="font-family:inherit;font-size:inherit;font-weight:600;color:var(--ink)">Soit '+tot+' steak'+(tot>1?'s':'')+' de '+u+' g à acheter</b>'+(same?' : '+x.units[0].n+' par repas':'')+'.'; }
+    if(x.units.every(q=>q.u===u)) un='<br><b style="font-family:inherit;font-size:inherit;font-weight:600;color:var(--ink)">Soit '+tot+' steak'+(tot>1?'s':'')+' de '+u+' g à acheter</b>'+(same?' : '+x.units[0].n+' par repas':'')+'.'+(std?(u===100?' C\'est le format surgelé. En frais, les steaks font plutôt 125 à 130 g.':' C\'est le format frais courant. En surgelé, les steaks font plutôt 100 g.'):''); }
   if(_cut===id) fmt='<span class="cutf" data-stop="1"><label for="cutIn">Poids d\'une tranche, d\'un pavé ou d\'un steak en magasin</label><span class="row" style="gap:8px;align-items:center"><input id="cutIn" type="number" inputmode="numeric" min="50" max="400" step="5" value="'+(c||'')+'" placeholder="150"><span>g</span><button type="button" class="btn sm" data-a="cutsave|'+id+'">Enregistrer</button>'+(c?'<a href="#" data-a="cutdel|'+id+'">Revenir à la portion exacte</a>':'')+'</span></span>';
+  else if(K.CUT_UNIT[id]) fmt=c&&!std?(x.units?'<br><span class="cutok">Calé sur tes steaks de '+nf(c)+' g (plan : '+pl.map(nf).join(' ou ')+' g). <a href="#" data-a="cut|'+id+'">Modifier</a></span>':'<br>Avec des steaks de '+nf(c)+' g, on s\'éloigne trop de ta portion de '+pl.map(nf).join(' ou ')+' g : pèse-la une fois en rentrant. <a href="#" data-a="cut|'+id+'">Modifier</a>'):'<br><a href="#" data-a="cut|'+id+'">Tes steaks font un autre poids ?</a>';
   else if(c&&x.fit) fmt='<br><span class="cutok">Calé sur '+(std?'le format courant en magasin, ':'ton format de ')+nf(c)+' g'+(x.fit<x.ps.length?' quand il est proche de ta portion':'')+' (plan : '+pl.map(nf).join(' ou ')+' g). Rien à couper. <a href="#" data-a="cut|'+id+'">Modifier</a></span>';
   else if(c&&!std) fmt='<br>Ton format de '+nf(c)+' g est trop éloigné de ta portion : garde '+pl.map(nf).join(' ou ')+' g, coupe une fois en rentrant. <a href="#" data-a="cut|'+id+'">Modifier</a>';
   else fmt='<br><a href="#" data-a="cut|'+id+'">Autre format en magasin ?</a>';
