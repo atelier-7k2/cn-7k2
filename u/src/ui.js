@@ -5,7 +5,7 @@
 (function(){
 "use strict";
 const K=KS, pm=K.pm, fm=K.fm, F=K.FOODS;
-const KEY='keystone_u_v1', VERSION='1.61';
+const KEY='keystone_u_v1', VERSION='1.62';
 /* ---------- réglages de mise sur le marché (vides = app ouverte à tous) ----------
    payUrl      : lien de paiement (ex. lien Stripe). Vide = aucun accès payant.
    price       : libellé du prix affiché, ex. « 9 € par mois ».
@@ -542,12 +542,13 @@ function schedRow(C,k,label,sub){
   if(k==='dej'){ if(sc.dejGone&&!st){ gone=true; note='heure limite dépassée : mieux vaut le sauter. Un pont, puis dîner complet.'; } else if(!st) note=(sub?sub+' · ':'')+'à finir avant <b>'+fm(sc.dejHardMax+MEAL_D)+'</b>'+startBy(C,'dej',sc.dejHardMax+MEAL_D)+' · passé cette heure, on le saute'+(sc.dejStartMax+MEAL_D<sc.dejHardMax?' · fini après '+fm(sc.dejStartMax+MEAL_D)+' : dîner allégé':''); }
   if(k==='snack'&&C.col&&!st){ note='comprise dans ton plan'; }
   else if(k==='snack'){ if(!sc.snackRoom&&!sc.snackMini&&!st){ gone=true; note='dîner trop proche : sauté'; } else if(!st) note=(sc.snackMini?'version mini':'optionnel')+' · jusqu\'à '+fm(sc.snackMax); }
-  if(k==='din'){ if(!st){ if(C.ctx.soiree) note='soirée : compte comme dîner'; else if(C.mode==='skip'){ gone=true; note='heure limite dépassée : mieux vaut le sauter, ton sommeil passe avant.'; } else note=({base:'',boost:'récupération · ',light:'allégé · ',minimal:'minimal · '}[C.mode]||'')+(C.mode==='base'||C.mode==='boost'?'complet si fini avant <b>'+fm(sc.L.endFull)+'</b> · ':'')+'à finir au plus tard à <b>'+fm(sc.L.skip+MEAL_D)+'</b>'+startBy(C,'din',C.mode==='base'||C.mode==='boost'?sc.L.endFull:sc.L.skip+MEAL_D)+', sinon on le saute'; } }
+  if(k==='din'){ if(!st){ if(C.ctx.soiree) note='soirée : compte comme dîner'; else if(C.mode==='skip'){ gone=true; note='heure limite dépassée : mieux vaut le sauter, ton sommeil passe avant.'; } else note=({base:'',boost:'récupération · ',light:'allégé · ',minimal:'minimal · '}[C.mode]||'')+(C.mode==='base'||C.mode==='boost'?'complet si fini avant <b>'+fm(sc.L.endFull)+'</b>'+startBy(C,'din',sc.L.endFull)+' · dernière limite <b>'+fm(sc.L.skip+MEAL_D)+'</b>, en version réduite':(C.mode==='light'?'à finir avant <b>'+fm(sc.L.light+MEAL_D)+'</b>'+startBy(C,'din',sc.L.light+MEAL_D)+' · plus tard, version minimale jusqu\'à <b>'+fm(sc.L.skip+MEAL_D)+'</b>, puis on le saute':'à finir avant <b>'+fm(sc.L.skip+MEAL_D)+'</b>'+startBy(C,'din',sc.L.skip+MEAL_D)+', sinon on le saute')); } }
   if(st==='run'){ const lim=k==='pd'?sc.pdStartMax+MEAL_D:(k==='dej'?sc.dejHardMax+MEAL_D:(k==='din'?sc.L.skip+MEAL_D:null)); note='en cours depuis '+gap(now-T[k])+' · appuie à la fin'+(lim!=null?(now>lim?' · heure limite dépassée, termine maintenant':' · à finir avant <b>'+fm(lim)+'</b>'):''); }
   if(st==='done'&&k!=='snack'&&E[k]!=null) note=gap(E[k]-T[k])+' à table'+(E[k]-T[k]<10?' · trop vite : vise 15 à 20 min':'');
   if(st==='done'&&k==='snack') note='pris à '+fm(T[k]);
   /* ce que pèse le repas dans la journée : dit en clair quand il saute, rappelé tant qu'il reste à prendre */
-  const mk=(k==='pd'&&sc.noPd)?null:(k==='snack'?C.col:(k==='pd'?C.base.pd:(k==='dej'?C.dej:C.dinShown))), mkc=mk?((mk.target&&mk.target.kcal)||(mk.mac&&mk.mac.kcal)||0):0, kc=Math.round(mkc/10)*10, pc=kc&&C.kcal?Math.round(kc/C.kcal*100):0;
+  const mk=(k==='pd'&&sc.noPd)?null:(k==='snack'?C.col:(k==='pd'?C.base.pd:(k==='dej'?C.dej:C.dinShown))), mkc=mk?((mk.mode&&!gone&&mk.mac&&mk.mac.kcal)||(mk.target&&mk.target.kcal)||(mk.mac&&mk.mac.kcal)||0):0,   // dîner allégé ou minimal : on affiche ce qui est réellement servi
+  kc=Math.round(mkc/10)*10, pc=kc&&C.kcal?Math.round(kc/C.kcal*100):0;
   let cost='';
   if(kc&&pc){ if(gone) cost='<span class="cost lost">−'+nf(kc)+' kcal, soit '+pc+' % de l\'énergie de ta journée. On ne compense pas.</span>';
     else if(!(k==='dej'&&C.off&&C.off.meal==='dej')&&!(k==='din'&&C.off&&C.off.meal==='din')) cost='<span class="cost'+(st==='done'?' got':'')+'">'+nf(kc)+' kcal · '+pc+' % de ta journée</span>'; }
