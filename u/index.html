@@ -299,6 +299,8 @@ td b{font-weight:600}
 .cfoot.hot{margin-top:16px;padding:12px 14px;border:1px solid var(--ink);border-radius:12px;color:var(--ink);background:var(--surface)}
 .cfoot.hot b{display:block;font-size:14.5px} .cfoot.hot small{display:block;color:var(--muted);font-size:12.5px;margin-top:2px;line-height:1.4}
 
+.hero.hero2{padding-top:18px;padding-bottom:18px} .hero.hero2 .sub{margin-bottom:12px} .hero.hero2 .meta:first-of-type{margin-top:0}
+
 </style>
 </head>
 <body>
@@ -961,7 +963,7 @@ if(typeof module!=='undefined') module.exports=KS;
 (function(){
 "use strict";
 const K=KS, pm=K.pm, fm=K.fm, F=K.FOODS;
-const KEY='keystone_u_v1', VERSION='1.65';
+const KEY='keystone_u_v1', VERSION='1.68';
 /* ---------- réglages de mise sur le marché (vides = app ouverte à tous) ----------
    payUrl      : lien de paiement (ex. lien Stripe). Vide = aucun accès payant.
    price       : libellé du prix affiché, ex. « 9 € par mois ».
@@ -1710,14 +1712,21 @@ function renderNow(){
   let h=(S.notice?'<div class="banner"><span></span><div>'+S.notice+' <a href="#" data-a="notice">Compris</a></div></div>':'')+(S.sim?'<div class="banner warn"><span></span><div><b>Heure simulée : '+S.sim+'.</b> Ce que tu vois n\'est pas calé sur l\'heure réelle. <a href="#" data-a="sim">Revenir à l\'heure réelle</a></div></div>':'')+
     '<div class="card hero"><div class="sub">'+hello+(p.name?' '+esc(p.name):'')+', '+K.DOW_FR[d.getDay()]+' '+d.getDate()+' '+FR_MON[d.getMonth()]+'</div><div class="clock">'+fm(C.now)+'</div>'+
     '<div class="rhythm r3"><div class="field"><label for="hPrev">Couché hier</label><input id="hPrev" type="time" data-b="day.ctx.bedPrev" value="'+(ctx.bedPrev||p.bed)+'"></div><div class="field"><label for="hWake">Levé ce matin</label><input id="hWake" type="time" data-b="day.ctx.wake" value="'+ctx.wake+'"></div><div class="field"><label for="hBed">Coucher prévu</label><input id="hBed" type="time" data-b="day.ctx.bed" value="'+ctx.bed+'"></div></div>'+
-    (S.day.rhOk?'<p class="rhythm-note">'+((ctx.wake!==p.wake||ctx.bed!==p.bed)?'Journée décalée : tes repas sont recalés sur ces heures. Retour à ton rythme habituel demain.':'Tes repas sont calés sur ton levé et ton coucher prévu. Si une heure change, corrige-la ici : tout se recale.')+'</p>'
+    (S.day.rhOk?((ctx.wake!==p.wake||ctx.bed!==p.bed)?'<p class="rhythm-note">Journée décalée : tes repas sont recalés sur ces heures. Retour à ton rythme habituel demain.</p>':'')
       :'<div class="rhythm-ask"><p><b>Avant tout, ces trois heures sont-elles justes ?</b> Tes repas et ton sommeil en dépendent. Corrige-les ci-dessus, ou confirme.</p><button class="btn sm" data-a="rhok">C\'est juste</button></div>')+
+'';
+  h+='</div>';
+  const stats='<div class="card hero hero2"><div class="sub">Ton sommeil et ton énergie du jour</div>'+
     '<div class="meta m3"><span class="chip'+(last<420?' low':'')+'"><i>Nuit dernière</i>'+gap(last)+'</span><span class="chip"><i>Éveil</i>'+gap(sc.awake)+'</span><span class="chip"><i>Nuit à venir</i>'+gap(slp)+'</span></div>'+(last<420?'<p class="rhythm-note" style="margin-top:8px">Nuit courte : moins de 7 h. Ce soir, tiens ton heure de coucher plutôt que de rattraper par une grasse matinée.</p>':'')+'<div class="meta m2"><span class="chip"><i>Énergie'+(C.boosted?' + sport':'')+'</i>'+nf(C.kcal)+' kcal</span><span class="chip"><i>Protéines min.</i>'+C.base.T.p+' g</span></div></div>';
-  h+=startCard(C)+(lenCard()||ideasCard())+driftCard()+recalCard(p)+coachFoot(C,decide(C)).map(vcard).join('')+wakeCard(C);
+  h+=startCard(C)+(lenCard()||ideasCard())+driftCard()+recalCard(p)+coachFoot(C,decide(C)).map(vcard).join('');
+  const mealsLeft=nextMeal(C)!=null||['pd','dej','din'].some(k=>S.day.T[k]!=null&&S.day.E[k]==null);
+  if(!mealsLeft) h+=wakeCard(C);
   h+='<div class="card tight"><h2 style="margin-bottom:2px">Tes horaires aujourd\'hui</h2><p class="sm muted" style="margin:0 0 4px">Touche le rond quand tu commences à manger, puis encore quand tu as fini : l\'app recale la suite de ta journée. Tu as oublié de pointer ? Saisis l\'heure réelle sous le repas.</p>'+
     schedRow(C,'pd','Petit-déj','')+schedRow(C,'dej','Déjeuner',p.coverage==='soir'?'repas libre':'')+schedRow(C,'snack',C.col?'Collation':'Snack','')+schedRow(C,'din','Dîner','')+
     '<p class="sm muted" style="margin:10px 0 0">Retour au calme à <b>'+fm(sc.bed-windOf(p))+'</b> · coucher à <b>'+fm(sc.bed)+'</b></p>'+
     '<details style="margin-top:8px"><summary class="sm">Comment ces heures sont calculées</summary><div class="sm muted" style="margin-top:8px"><p><b>Par ordre d\'impact :</b> 1. le contenu et la quantité des repas, extras compris · 2. un rythme régulier · 3. un dîner terminé bien avant le coucher · 4. de vraies pauses entre les repas.</p><p>Le petit-déj suit ton réveil, le déjeuner garde ses distances avec lui, le snack n\'apparaît que s\'il reste assez de temps avant le dîner, et le dîner se cale sur ton coucher de ce soir.</p><p>Solide : la marge entre dîner et coucher, la régularité. Les minutes exactes sont une convention du système : un quart d\'heure d\'écart ne change rien.</p></div></details></div>';
+  if(mealsLeft) h+=wakeCard(C);
+  h+=stats;
   h+='<details class="card tight" '+(S.ctxOpen?'open':'')+' data-keep="ctxOpen"><summary><span>Aujourd\'hui est différent ?</span><span class="muted sm" style="font-weight:400;margin-left:auto;margin-right:8px">'+([sp?'sport':'',ctx.soiree?'soirée':'',ctx.off?'hors plan':'',ctx.faim!=='n'?'faim '+ctx.faim:''].filter(Boolean).join(' · ')||'sport, horaires, sortie')+'</span></summary>'+
     '<p class="sm muted">Signale ce qui change aujourd\'hui : l\'app adapte tes repas et tes horaires. Tout revient à la normale demain.</p>'+
 

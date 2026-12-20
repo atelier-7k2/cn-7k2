@@ -281,3 +281,5 @@ td b{font-weight:600}
 .cfoot i{font-style:normal;color:var(--primary);font-size:16px}
 .cfoot.hot{margin-top:16px;padding:12px 14px;border:1px solid var(--ink);border-radius:12px;color:var(--ink);background:var(--surface)}
 .cfoot.hot b{display:block;font-size:14.5px} .cfoot.hot small{display:block;color:var(--muted);font-size:12.5px;margin-top:2px;line-height:1.4}
+
+.hero.hero2{padding-top:18px;padding-bottom:18px} .hero.hero2 .sub{margin-bottom:12px} .hero.hero2 .meta:first-of-type{margin-top:0}
