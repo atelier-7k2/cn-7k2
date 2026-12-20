@@ -5,7 +5,7 @@
 (function(){
 "use strict";
 const K=KS, pm=K.pm, fm=K.fm, F=K.FOODS;
-const KEY='keystone_u_v1', VERSION='1.54';
+const KEY='keystone_u_v1', VERSION='1.55';
 /* ---------- réglages de mise sur le marché (vides = app ouverte à tous) ----------
    payUrl      : lien de paiement (ex. lien Stripe). Vide = aucun accès payant.
    price       : libellé du prix affiché, ex. « 9 € par mois ».
@@ -61,8 +61,9 @@ function recalAdvance(s){
 function rollover(s){
   if(!s.day||s.day.date!==today()){
     recalAdvance(s);
-    if(s.day&&s.profile){ const n=['pd','dej','din'].filter(k=>s.day.T&&s.day.T[k]!=null).length; if(n||s.log[s.day.date]) s.log[s.day.date]=Object.assign({},s.log[s.day.date],{meals:n,off:s.day.ctx&&s.day.ctx.off?1:0,offSur:s.day.ctx&&s.day.ctx.off&&s.day.offSur!=null?s.day.offSur:null,sw:Object.keys(s.day.swap||{}).filter(k=>s.day.swap[k]).length}); }
-    const prevDay=s.day&&s.day.date; s.day=newDay(s.profile); s.sim=null; s.mealDay=null;
+    if(s.day&&s.profile){ const n=['pd','dej','din'].filter(k=>s.day.T&&s.day.T[k]!=null).length; if(n||s.log[s.day.date]) s.log[s.day.date]=Object.assign({},s.log[s.day.date],{meals:n,off:s.day.ctx&&s.day.ctx.off?1:0,offSur:s.day.ctx&&s.day.ctx.off&&s.day.offSur!=null?s.day.offSur:null,slept:s.day.rhOk&&s.day.slept?s.day.slept:null,sw:Object.keys(s.day.swap||{}).filter(k=>s.day.swap[k]).length}); }
+    const prevDay=s.day&&s.day.date, prevBed=s.day&&s.day.ctx&&s.day.ctx.bed; s.day=newDay(s.profile); if(prevBed&&s.profile) s.day.ctx.bedPrev=prevBed;   // le coucher prévu hier soir devient le « couché hier » proposé ce matin
+    s.sim=null; s.mealDay=null;
     if(s.nextWake&&s.profile){ if(s.nextWake.on===prevDay) s.day.ctx.wake=s.nextWake.wake; delete s.nextWake; }   // le lever conseillé la veille devient l'heure proposée ce matin
   }
 }
@@ -723,12 +724,14 @@ function renderNow(){
   const C=compute(), p=C.p, sc=C.sc, d=logicalDate(), ctx=C.ctx, sp=ctx.sport;
   const hello=C.now<720?'Bonjour':(C.now<1080?'Bon après-midi':'Bonsoir');
   const slp=K.sleepPlanned(ctx,p);
+  const last=(()=>{ let b=pm(ctx.bedPrev||p.bed); if(b>=720) b-=1440; let d=pm(ctx.wake)-b; while(d<=0) d+=1440; while(d>1440) d-=1440; return d; })();   // nuit dernière : du coucher réel d'hier au levé de ce matin
+  S.day.slept=last;
   let h=(S.notice?'<div class="banner"><span></span><div>'+S.notice+' <a href="#" data-a="notice">Compris</a></div></div>':'')+(S.sim?'<div class="banner warn"><span></span><div><b>Heure simulée : '+S.sim+'.</b> Ce que tu vois n\'est pas calé sur l\'heure réelle. <a href="#" data-a="sim">Revenir à l\'heure réelle</a></div></div>':'')+
     '<div class="card hero"><div class="sub">'+hello+(p.name?' '+esc(p.name):'')+', '+K.DOW_FR[d.getDay()]+' '+d.getDate()+' '+FR_MON[d.getMonth()]+'</div><div class="clock">'+fm(C.now)+'</div>'+
-    '<div class="rhythm"><div class="field"><label for="hWake">Levé aujourd\'hui</label><input id="hWake" type="time" data-b="day.ctx.wake" value="'+ctx.wake+'"></div><div class="field"><label for="hBed">Coucher ce soir</label><input id="hBed" type="time" data-b="day.ctx.bed" value="'+ctx.bed+'"></div></div>'+
-    (S.day.rhOk?'<p class="rhythm-note">'+((ctx.wake!==p.wake||ctx.bed!==p.bed)?'Journée décalée : tes repas sont recalés sur ces heures. Retour à ton rythme habituel demain.':'Tes repas sont calés sur ces deux heures. Si l\'une change, corrige-la ici : tout se recale.')+'</p>'
-      :'<div class="rhythm-ask"><p><b>Avant tout, ces deux heures sont-elles justes aujourd\'hui ?</b> Tes repas en dépendent. Corrige-les ci-dessus, ou confirme.</p><button class="btn sm" data-a="rhok">C\'est juste</button></div>')+
-    '<div class="meta"><span class="chip"><i>Éveil aujourd\'hui</i>'+gap(sc.awake)+'</span><span class="chip"><i>Nuit à venir</i>'+gap(slp)+'</span><span class="chip"><i>Énergie'+(C.boosted?' + sport':'')+'</i>'+nf(C.kcal)+' kcal</span><span class="chip"><i>Protéines min.</i>'+C.base.T.p+' g</span></div></div>';
+    '<div class="rhythm r3"><div class="field"><label for="hPrev">Couché hier</label><input id="hPrev" type="time" data-b="day.ctx.bedPrev" value="'+(ctx.bedPrev||p.bed)+'"></div><div class="field"><label for="hWake">Levé ce matin</label><input id="hWake" type="time" data-b="day.ctx.wake" value="'+ctx.wake+'"></div><div class="field"><label for="hBed">Coucher prévu</label><input id="hBed" type="time" data-b="day.ctx.bed" value="'+ctx.bed+'"></div></div>'+
+    (S.day.rhOk?'<p class="rhythm-note">'+((ctx.wake!==p.wake||ctx.bed!==p.bed)?'Journée décalée : tes repas sont recalés sur ces heures. Retour à ton rythme habituel demain.':'Tes repas sont calés sur ton levé et ton coucher prévu. Si une heure change, corrige-la ici : tout se recale.')+'</p>'
+      :'<div class="rhythm-ask"><p><b>Avant tout, ces trois heures sont-elles justes ?</b> Tes repas et ton sommeil en dépendent. Corrige-les ci-dessus, ou confirme.</p><button class="btn sm" data-a="rhok">C\'est juste</button></div>')+
+    '<div class="meta m3"><span class="chip'+(last<420?' low':'')+'"><i>Nuit dernière</i>'+gap(last)+'</span><span class="chip"><i>Éveil</i>'+gap(sc.awake)+'</span><span class="chip"><i>Nuit à venir</i>'+gap(slp)+'</span></div>'+(last<420?'<p class="rhythm-note" style="margin-top:8px">Nuit courte : moins de 7 h. Ce soir, tiens ton heure de coucher plutôt que de rattraper par une grasse matinée.</p>':'')+'<div class="meta m2"><span class="chip"><i>Énergie'+(C.boosted?' + sport':'')+'</i>'+nf(C.kcal)+' kcal</span><span class="chip"><i>Protéines min.</i>'+C.base.T.p+' g</span></div></div>';
   h+=startCard(C)+(lenCard()||ideasCard())+driftCard()+recalCard(p)+decide(C).map(vcard).join('')+wakeCard(C)+coachEntry();
   h+='<div class="card tight"><h2 style="margin-bottom:2px">Tes horaires aujourd\'hui</h2><p class="sm muted" style="margin:0 0 4px">Touche le rond quand tu commences à manger, puis encore quand tu as fini : l\'app recale la suite de ta journée. Tu as oublié de pointer ? Saisis l\'heure réelle sous le repas.</p>'+
     schedRow(C,'pd','Petit-déj','')+schedRow(C,'dej','Déjeuner',p.coverage==='soir'?'repas libre':'')+schedRow(C,'snack',C.col?'Collation':'Snack','')+schedRow(C,'din','Dîner','')+
@@ -1321,7 +1324,7 @@ document.addEventListener('change',ev=>{
     else if(k==='sporttype'){ const hab=S.profile.sport||{}; S.day.ctx.sport=v?{type:v,dur:(S.day.ctx.sport&&S.day.ctx.sport.dur)||hab.dur||60,int:(S.day.ctx.sport&&S.day.ctx.sport.int)||hab.int||'mod',time:(S.day.ctx.sport&&S.day.ctx.sport.time)||'18:00'}:null; }
     else if(k.indexOf('swap.')===0){ S.day.swap[k.slice(5)]=v; }
     else if(k.indexOf('log.')===0){ const t=today(); S.log[t]=S.log[t]||{}; const x=parseFloat(String(v).replace(',','.')); S.log[t][k.slice(4)]=isNaN(x)?null:x; }
-    else { if(el.type==='time'&&!v) return; setPath(k,el.dataset.n?+v:v); if(k==='day.ctx.wake'||k==='day.ctx.bed') S.day.rhOk=1; }
+    else { if(el.type==='time'&&!v) return; setPath(k,el.dataset.n?+v:v); if(k==='day.ctx.wake'||k==='day.ctx.bed'||k==='day.ctx.bedPrev') S.day.rhOk=1; }
     save(); if(el.tagName==='SELECT'||el.type==='checkbox') render(); else later();
   }
 });
