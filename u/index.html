@@ -990,7 +990,7 @@ if(typeof module!=='undefined') module.exports=KS;
 (function(){
 "use strict";
 const K=KS, pm=K.pm, fm=K.fm, F=K.FOODS;
-const KEY='keystone_u_v1', VERSION='1.80';
+const KEY='keystone_u_v1', VERSION='1.81';
 /* ---------- réglages de mise sur le marché (vides = app ouverte à tous) ----------
    payUrl      : lien de paiement (ex. lien Stripe). Vide = aucun accès payant.
    price       : libellé du prix affiché, ex. « 9 € par mois ».
@@ -1713,6 +1713,28 @@ function coachFoot(C,cards){ if(!coachUrl()||!cards.length) return cards;
     '<button class="cfoot hot" data-a="tab|coach"><span><b>Un imprévu ? Demande au coach.</b><small>'+(n?'Reprendre la conversation du jour.':'Dis-lui ce qui s\'est passé : il recale ta journée.')+'</small></span><i aria-hidden="true">→</i></button>':
     '<button class="cfoot" data-a="tab|coach"><span>Un imprévu ? Demande au coach</span><i aria-hidden="true">→</i></button>'});
   return cards; }
+/* ---------- compléments personnels : module vide dans le code publié.
+   Contenu importé une fois par un lien privé (#mes-complements=…), gardé dans cet appareil seulement, jamais envoyé au coach.
+   Keystone ne conseille aucun complément : ce module ne fait que rappeler ce que l'utilisateur a lui-même saisi. ---------- */
+function suppImport(){ try{ const h=location.hash||''; const m=/[#&]mes-complements=([^&]+)/.exec(h); if(!m) return;
+    if(m[1]==='off'){ delete S.supp; S.notice='Tes compléments sont retirés de cet appareil.'; }
+    else { const j=JSON.parse(decodeURIComponent(escape(atob(decodeURIComponent(m[1]).replace(/-/g,'+').replace(/_/g,'/')))));
+      const ok=x=>x&&typeof x.name==='string'&&typeof x.dose==='string'&&['anchor','dej','snack','din'].indexOf(x.when)>=0;
+      const items=(Array.isArray(j.items)?j.items:[]).filter(ok).slice(0,8).map((x,i)=>({id:'s'+i,name:x.name.slice(0,60),dose:x.dose.slice(0,60),when:x.when,extra:!!x.extra,noFish:!!x.noFish,note:typeof x.note==='string'?x.note.slice(0,240):''}));
+      if(items.length){ S.supp={items,extraLabel:typeof j.extraLabel==='string'?j.extraLabel.slice(0,40):'Jour tendu',extraHint:typeof j.extraHint==='string'?j.extraHint.slice(0,160):''}; S.notice='Tes compléments sont enregistrés sur cet appareil seulement.'; } }
+    history.replaceState(null,'',location.pathname+location.search); save(); }catch(e){} }
+function suppCard(C){ const P=S.supp; if(!P||!P.items||!P.items.length) return '';
+  const sc=C.sc, T=S.day.T, D=S.day.supp=S.day.supp||{}, tense=!!S.day.suppTense;
+  const fish=[C.dej,C.din].some(m=>m&&m.items&&m.items.some(i=>i.role==='prot'&&K.PROT[i.food]&&K.PROT[i.food].t.indexOf('fatty')>=0));
+  const snackOk=sc.snack!=null&&sc.snackRoom&&!(T.snack==null&&C.now>sc.din-75);
+  const anchor=snackOk?'snack':((T.dej==null&&!sc.dejGone)||(T.dej!=null&&S.day.E.dej==null)?'dej':'din');
+  const NM={snack:'le snack',dej:'le déjeuner',din:'le dîner'}, AT={snack:sc.snack,dej:sc.dej,din:sc.din};
+  const rows=P.items.filter(x=>(!x.extra||tense)).map(x=>{ const k=x.when==='anchor'?anchor:x.when, off=x.noFish&&fish, done=D[x.id];
+    return '<label class="check'+(done?' on':'')+'"><input type="checkbox" data-a="supp|'+x.id+'" '+(done?'checked':'')+(off?' disabled':'')+'><span>'+esc(x.name)+'<small>'+(off?'Pas aujourd\'hui : poisson gras au menu.':esc(x.dose)+' pendant '+NM[k]+(AT[k]!=null?', vers '+fm(AT[k]):'')+(done?' · pris à '+fm(done):''))+(x.note?'<br>'+esc(x.note):'')+'</small></span></label>'; }).join('');
+  const hasExtra=P.items.some(x=>x.extra);
+  return '<details class="card tight" '+(S.suppOpen!==false?'open':'')+' data-keep="suppOpen"><summary><span class="sum2"><span>Mes compléments</span><small>'+P.items.filter(x=>(!x.extra||tense)&&D[x.id]).length+' / '+P.items.filter(x=>(!x.extra||tense)&&!(x.noFish&&fish)).length+' pris · visibles sur cet appareil seulement</small></span></summary>'+
+    '<div style="margin-top:8px">'+rows+(hasExtra?'<div class="field" style="margin-top:12px"><label>'+esc(P.extraLabel)+'</label><div class="seg"><button data-a="supptense|0" class="'+(tense?'':'on')+'">Non</button><button data-a="supptense|1" class="'+(tense?'on':'')+'">Oui</button></div>'+(P.extraHint?'<span class="hint">'+esc(P.extraHint)+'</span>':'')+'</div>':'')+
+    '<p class="sm muted" style="margin:10px 0 0">Ta liste, saisie par toi : Keystone n\'en conseille aucun. Pour toute question de dose, vois ton médecin.</p></div></details>'; }
 async function coachSend(){
   const msg=(_coachDraft||'').trim(); if(!msg||_coachBusy) return;
   if(!S.uid){ S.uid='u-'+Array.from(crypto.getRandomValues(new Uint8Array(12))).map(b=>b.toString(16).padStart(2,'0')).join(''); }
@@ -1793,6 +1815,7 @@ function renderNow(){
     schedRow(C,'pd','Petit-déj','')+schedRow(C,'dej','Déjeuner',p.coverage==='soir'?'repas libre':'')+schedRow(C,'snack',C.col?'Collation':'Snack','')+schedRow(C,'din','Dîner','')+
     '<p class="sm muted" style="margin:10px 0 0">Retour au calme à <b>'+fm(sc.bed-windOf(p))+'</b> · coucher à <b>'+fm(sc.bed)+'</b></p>'+
     '<details style="margin-top:8px"><summary class="sm">Comment ces heures sont calculées</summary><div class="sm muted" style="margin-top:8px"><p><b>Par ordre d\'impact :</b> 1. le contenu et la quantité des repas, extras compris · 2. un rythme régulier · 3. un dîner terminé bien avant le coucher · 4. de vraies pauses entre les repas.</p><p>Le petit-déj suit ton réveil, le déjeuner garde ses distances avec lui, le snack n\'apparaît que s\'il reste assez de temps avant le dîner, et le dîner se cale sur ton coucher de ce soir.</p><p>Solide : la marge entre dîner et coucher, la régularité. Les minutes exactes sont une convention du système : un quart d\'heure d\'écart ne change rien.</p></div></details></div>';
+  h+=suppCard(C);
   if(mealsLeft) h+=wakeCard(C);
   h+=stats;
   h+='<details class="card tight" '+(S.ctxOpen?'open':'')+' data-keep="ctxOpen"><summary><span class="sum2"><span>Aujourd\'hui est différent ?</span><small>'+([sp?'sport':'',ctx.soiree?'soirée':'',ctx.off?'hors plan':'',ctx.faim!=='n'?'faim '+(ctx.faim==='peu'?'faible':'forte'):''].filter(Boolean).join(' · ')||'Faim, sport, sortie, repas hors plan')+'</small></span></summary>'+
@@ -2420,6 +2443,7 @@ document.addEventListener('click',ev=>{
     case 'ideas': S.ideasSeen=today(); break;
     case 'rhok': S.day.rhOk=1; break;
     case 'soiree': S.day.ctx.soiree=a[1]==='1'; break;
+    case 'supptense': S.day.suppTense=a[1]==='1'; break;
     case 'cut': _cut=_cut===a[1]?null:a[1]; break;
     case 'cutsave': { const v=Math.round(+(document.getElementById('cutIn')||{}).value||0); if(v>=50&&v<=400){ S.profile.cut=Object.assign({},S.profile.cut,{[a[1]]:v}); S.day.swap=S.day.swap||{}; _cut=null; } else if(!v){ _cut=null; } break; }
     case 'cutdel': S.profile.cut=Object.assign({},S.profile.cut,{[a[1]]:0}); _cut=null; break;
@@ -2453,6 +2477,7 @@ document.addEventListener('change',ev=>{
   const el=ev.target;
   if(el.id==='impFile'){ const f=el.files[0]; if(!f) return; const r=new FileReader(); r.onload=()=>{ try{ const s=JSON.parse(r.result); if(!s||!s.profile||!s.profile.height) throw 0; S=Object.assign(DEF(),s); rollover(S); save(); render(); }catch(e){ alert('Ce fichier n\'est pas un export Keystone valide.'); } }; r.readAsText(f); return; }
   if(el.dataset.a&&(el.dataset.a.indexOf('gear|')===0||el.dataset.a.indexOf('start|')===0)){ const q=el.dataset.a.split('|'), o=q[0]==='gear'?S.gear:S.start; if(el.checked) o[q[1]]=1; else delete o[q[1]]; if(q[0]==='gear'&&gearAll()) S.start.gear=1; save(); render(); return; }
+  if(el.dataset.a&&el.dataset.a.indexOf('supp|')===0){ const id=el.dataset.a.split('|')[1], D=S.day.supp=S.day.supp||{}; if(el.checked) D[id]=nowMin(); else delete D[id]; save(); render(); return; }
   if(el.dataset.a&&el.dataset.a.indexOf('urg|')===0){ const id=el.dataset.a.split('|')[1]; S.urg=S.urg||{}; if(el.checked) S.urg[id]=1; else delete S.urg[id]; save(); render(); return; }
   if(el.dataset.a&&el.dataset.a.indexOf('shop|')===0){ const id=el.dataset.a.split('|')[1]; if(el.checked) S.batch.checked[id]=1; else delete S.batch.checked[id]; save(); render(); return; }
   if(el.dataset.d){
@@ -2481,6 +2506,7 @@ document.addEventListener('input',ev=>{
 document.addEventListener('toggle',ev=>{ const el=ev.target; if(el.dataset&&el.dataset.keep){ S[el.dataset.keep]=el.open; save(); } },true);
 setInterval(()=>{ if(S.profile&&!S.ob.editing&&S.tab==='now'&&!document.querySelector('input:focus,select:focus,textarea:focus')&&!_coachBusy&&!_mt) render(); },30000);
 document.addEventListener('visibilitychange',()=>{ if(!document.hidden) render(); });
+suppImport();
 coachSetup();
 $('#logoTop').innerHTML=ARCH(66,2.4);
 render();
