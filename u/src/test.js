@@ -1,5 +1,5 @@
 const KS=require('./engine.js');
-const base={sex:'h',age:25,height:176,weight:87,goal:'perte',ref:80,pace:'cible',activity:'assis',wake:'08:40',bed:'00:40',lunch:'13:00',
+const base={sex:'h',age:29,height:176,weight:87,goal:'perte',ref:80,pace:'cible',activity:'assis',wake:'08:40',bed:'00:40',lunch:'13:00',
  coverage:'both',breakfast:'ks',system:'focus',diet:'omni',allergies:[],dislikes:[],budget:'std',starchL:'quinoa',starchD:'sweetpotato',sport:{type:'raquette',dur:90,int:'mod'}};
 const show=(p,dow)=>{const pl=KS.basePlan(p,dow);const t=KS.total(pl);
  const f=m=>m?(m.type==='ks'?m.items.map(i=>KS.FOODS[i.food].n.slice(0,14)+' '+i.g).join(' | ')+` => ${Math.round(m.mac.kcal)}/${Math.round(m.target.kcal)} kcal P${Math.round(m.mac.p)}/${Math.round(m.target.p)}`:m.type):'-';

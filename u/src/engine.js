@@ -225,7 +225,7 @@ function weekSums(p,W){
   }
   return o;
 }
-const REFP={sex:'h',age:25,height:176,weight:87,ref:80,goal:'perte',pace:'cible',activity:'assis',system:'focus',breakfast:'ks',coverage:'both',allergies:[],diet:'omni'};
+const REFP={sex:'h',age:29,height:176,weight:87,ref:80,goal:'perte',pace:'cible',activity:'assis',system:'focus',breakfast:'ks',coverage:'both',allergies:[],diet:'omni'};
 let _cal=null;
 function calib(){
   if(_cal) return _cal;
