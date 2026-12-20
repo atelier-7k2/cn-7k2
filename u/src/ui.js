@@ -5,7 +5,7 @@
 (function(){
 "use strict";
 const K=KS, pm=K.pm, fm=K.fm, F=K.FOODS;
-const KEY='keystone_u_v1', VERSION='1.64';
+const KEY='keystone_u_v1', VERSION='1.65';
 /* ---------- réglages de mise sur le marché (vides = app ouverte à tous) ----------
    payUrl      : lien de paiement (ex. lien Stripe). Vide = aucun accès payant.
    price       : libellé du prix affiché, ex. « 9 € par mois ».
@@ -870,22 +870,62 @@ function microCard(p,pl,W){
     '<p class="muted" style="margin-top:10px">Références : apports conseillés pour un adulte (ANSES). Ce sont des repères, pas un bilan : au-dessus de la référence, aucun bénéfice démontré. « À surveiller » ne veut pas dire « à complémenter ». Un doute se tranche avec ton médecin, par une prise de sang (ferritine, B12, vitamine D).</p></div></details>';
   return h;
 }
-/* ---------- repas d'urgence : 5 minutes, sans boîte du batch ---------- */
+/* ---------- repas d'urgence : 5 minutes, sans boîte du batch ----------
+   Chaque repas est recalculé pour tenir l'énergie et les protéines du repas qu'il remplace.
+   Produits du placard : valeurs moyennes d'étiquette, pour 100 g. */
+const UF={tortilla:{n:'Tortilla complète',m:[300,9,50,6],u:62,ul:'tortilla'},gftortilla:{n:'Tortilla sans gluten',m:[290,5,52,6],u:62,ul:'tortilla'},
+  hummus:{n:'Houmous',m:[300,7,10,25]},pouch:{n:'Céréales et légumineuses, sachet micro-ondes',m:[150,6,24,3]},gfpouch:{n:'Quinoa ou riz aux lentilles, sachet micro-ondes sans gluten',m:[150,5,25,3]},
+  ricepouch:{n:'Riz basmati cuit, sachet micro-ondes',m:[140,3,30,1.5]},spinach:{n:'Épinards surgelés',m:[25,3,1,0.5]},rocket:{n:'Roquette',m:[25,2.5,2,0.5]}};
+const uMac=(id,g)=>{ const f=UF[id], m=f?f.m:[F[id].m.kcal,F[id].m.p,F[id].m.g,F[id].m.l]; return {kcal:m[0]*g/100,p:m[1]*g/100}; };
+const uName=id=>(UF[id]?UF[id].n:F[id].n).replace(/ \(boîte, égoutté(e?s?)\)/,', égoutté$1');
+function urgQty(id,g){ if(id==='egg') return Math.round(g/55)+' œuf'+(g>55?'s':''); const f=UF[id]; if(f&&f.u){ const n=Math.round(g/f.u*2)/2; return String(n).replace('.5',',5').replace(/^0,5$/,'½')+' '+f.ul+(n>1?'s':''); }
+  if(id==='hummus') return Math.round(g/20)+' c.s.'; if(id==='oil') return g<=5?'1 c.c.':'1 c.s.'; return g+' g'; }
+/* cherche, parmi des quantités réalistes, celles qui serrent le mieux la cible du repas remplacé */
+function urgFit(def,T){ let best=null;
+  const ex=def.extra?def.extra.opts:[0];
+  def.starch.opts.forEach(sg=>def.prot.opts.forEach(pg=>ex.forEach(eg=>{ const xt=eg?[[def.extra.id,eg]]:[]; const items=def.fix.concat([[def.starch.id,sg],[def.prot.id,pg]],xt); let k=0,pr=0; items.forEach(i=>{ const m=uMac(i[0],i[1]); k+=m.kcal; pr+=m.p; });
+    const sc=Math.abs(k-T.kcal)/T.kcal+Math.abs(pr-T.p)/T.p*0.8+(pr<T.p*0.9?0.15:0)+(eg?0.02:0); if(!best||sc<best.sc) best={sc,k,pr,items:[[def.prot.id,pg],[def.starch.id,sg]].concat(def.fix,xt)}; })));
+  return best; }
+const range=(a,b,st)=>{ const o=[]; for(let x=a;x<=b+1e-9;x+=st) o.push(x); return o; };
+function urgentMeals(p,forK){
+  const ok=id=>K.dietOK(id,p), gl=!K.has(p,'gluten');
+  const can=['tuna','sardine','mackerel'].filter(ok), fat=['sardine','mackerel'].filter(ok);
+  const protOpt=id=>id==='egg'?range(110,330,55):(id==='chickpeas'?range(100,350,50):range(60,280,20));
+  const p1=ok('tuna')?'tuna':(can[0]||(ok('egg')?'egg':(ok('tofu')?'tofu':'chickpeas')));
+  const p2=fat[0]||(ok('tuna')?'tuna':(ok('egg')?'egg':(ok('tofu')?'tofu':'chickpeas')));
+  const p3=ok('egg')?'egg':(ok('tofu')?'tofu':(ok('cod')?'cod':'chicken'));
+  const tor=gl?'tortilla':'gftortilla';
+  const defs={wrap:{name:'Wrap complet',min:3,how:'Tartine le houmous, garnis, roule. Aucune cuisson.',why:'Aucune cuisson, se prépare et se mange partout.',fix:[['hummus',40],['rocket',30],['cucumber',100]],starch:{id:tor,opts:[62,93,124,155,186,217,248]},prot:{id:p1,opts:protOpt(p1)}},
+    bowl:{name:'Bol express',min:3,how:'Sachet 2 min au micro-ondes, protéine dessus, huile, citron, persil.',why:'Un vrai bol chaud en 3 minutes, riche en fibres.',fix:[['oil',5]],starch:{id:gl?'pouch':'gfpouch',opts:[125,190,250,315,375]},prot:{id:p2,opts:protOpt(p2)}},
+    hot:{name:({egg:'Œufs, riz, épinards',tofu:'Tofu, riz, épinards',cod:'Poisson blanc, riz, épinards',chicken:'Poulet, riz, épinards'})[p3],min:p3==='egg'?5:8,how:(p3==='egg'?'Omelette ou œufs brouillés':(p3==='tofu'?'Tofu en dés à la poêle':(p3==='cod'?'Filet surgelé à la poêle':'Filet aplati à la poêle')))+', épinards réchauffés, riz 2 min au micro-ondes.',why:'Chaud, digeste, peu de gras : le plus proche d\'un dîner du plan.',fix:[['spinach',150],['oil',5]],starch:{id:'ricepouch',opts:range(75,350,25)},prot:{id:p3,opts:p3==='egg'?range(110,275,55):range(100,280,20)},extra:p3==='egg'&&(!K.has(p,'milk')&&p.diet!=='vegan')?{id:'skyr',opts:[0,150,200,250,300]}:null}};
+  const order=forK==='din'?['hot','bowl','wrap']:['wrap','bowl','hot'];
+  return {order,defs,can};
+}
+const URG_STOCK=p=>{ const ok=id=>K.dietOK(id,p), gl=!K.has(p,'gluten'), o=[];
+  ['tuna','sardine','mackerel'].filter(ok).forEach(x=>o.push([x,({tuna:'Thon au naturel',sardine:'Sardines',mackerel:'Maquereau au naturel'})[x],'2 boîtes']));
+  o.push(['tortilla',gl?'Tortillas complètes':'Tortillas sans gluten','1 paquet'],['pouch',gl?'Céréales et légumineuses, sachets micro-ondes':'Quinoa ou riz aux lentilles, sachets sans gluten','2 sachets'],['ricepouch','Riz basmati, sachets micro-ondes','2 sachets'],['hummus','Houmous','1 pot'],['spinach','Épinards surgelés','1 sac']);
+  if(ok('egg')){ o.push(['egg','Œufs','6']); if((!K.has(p,'milk')&&p.diet!=='vegan')) o.push(['skyr','Skyr nature','1 grand pot']); } else if(ok('tofu')) o.push(['tofu','Tofu ferme nature','2 blocs']); return o; };
 function urgentCard(p){
-  const ok=id=>K.dietOK(id,p), gl=!K.has(p,'gluten'), o=[];
-  const can=['tuna','sardine','mackerel'].filter(ok), canTxt=can.map(x=>({tuna:'thon au naturel',sardine:'sardines',mackerel:'maquereau'})[x]);
-  const veg=['egg','tofu'].filter(ok).map(x=>x==='egg'?'2 œufs durs':'150 g de tofu');
-  const prot1=can.length?'1 boîte de '+canTxt[0]:(veg[0]||'1 petit bocal de pois chiches égouttés');
-  o.push('<p><b>Wrap, 3 min.</b> '+(gl?'1 tortilla complète':'1 galette sans gluten ou 2 galettes de riz')+' + '+prot1+' + 2 c.s. de houmous + roquette + concombre.</p>');
-  const prot2=(can.length>1?'1 boîte de '+canTxt.slice(1).join(' ou de ')+', sinon ':'')+(can.length===1?'1 boîte de '+canTxt[0]+', sinon ':'')+(ok('egg')?'3 œufs':(ok('chicken')?'un reste de poulet':'150 g de tofu'));
-  o.push('<p><b>Bol express, 3 min.</b> '+(gl?'1 sachet micro-ondes de céréales et légumineuses':'1 sachet micro-ondes de quinoa ou de riz aux lentilles, étiqueté sans gluten,')+' (≈ 250 g, sans sauce) + '+prot2+' + citron, persil, 1 c.c. d\'huile d\'olive.</p>');
-  if(ok('egg')) o.push('<p><b>Dîner express, 5 min.</b> 3 œufs (omelette ou brouillés) + 150 g de riz basmati cuit (sachet micro-ondes) + épinards surgelés + 1 c.c. d\'huile d\'olive.</p>');
-  else o.push('<p><b>Dîner express, 5 min.</b> '+(ok('tofu')?'200 g de tofu en dés à la poêle':(ok('cod')?'1 filet de poisson blanc surgelé à la poêle':'1 filet de poulet aplati à la poêle'))+' + 150 g de riz basmati cuit (sachet micro-ondes) + épinards surgelés + 1 c.c. d\'huile d\'olive.</p>');
-  return '<details class="card tight"><summary>Repas d\'urgence, 5 minutes</summary><div class="sm" style="margin-top:10px">'+
-    '<p class="muted">Pas de boîte prête, pas le temps, pas chez toi : un de ces repas remplace celui du plan. Ils tiennent à peu près la même énergie et les mêmes protéines.</p>'+o.join('')+
-    '<p><b>La règle.</b> L\'urgence remplace un repas, elle ne le décale pas : le repas suivant reste à l\'heure prévue, en version normale. On ne saute pas, on ne compense pas.</p>'+
-    '<div class="over" style="margin-top:14px">Le placard d\'urgence</div><p>'+[can.length?'2 ou 3 boîtes de '+canTxt.join(', '):'',gl?'tortillas complètes':'galettes de riz',gl?'2 sachets micro-ondes de céréales et légumineuses':'2 sachets micro-ondes de quinoa ou de riz aux lentilles (sans gluten)','2 sachets de riz basmati','houmous','épinards surgelés',ok('egg')?'œufs':''].filter(Boolean).join(' · ')+'. À racheter dès qu\'un élément est utilisé.</p>'+
-    (can.length?'<p class="muted">Conserves de poisson : au naturel ou à l\'huile d\'olive, sel inférieur à 1,2 g pour 100 g. Maquereau : 95 à 120 g égoutté. Sardines : grand format si possible. Petits poissons gras : en dépannage, à la place du poisson gras de la semaine, pas en plus.</p>':'')+
+  const b=K.basePlan(p,dow()), tg={dej:b.dej&&b.dej.target,din:b.din&&b.din.target}, avail=['dej','din'].filter(k=>tg[k]&&tg[k].kcal);
+  if(!avail.length) return '';
+  let forK=S.urgFor&&avail.includes(S.urgFor)?S.urgFor:(avail.includes('dej')&&(nowMin()<K.bedAbs(S.day.ctx.bed)-420||!avail.includes('din'))?'dej':avail[avail.length-1]);
+  const T=tg[forK], U=urgentMeals(p,forK), nm={dej:'déjeuner',din:'dîner'};
+  const cards=U.order.map((id,ix)=>{ const d=U.defs[id], f=urgFit(d,T);
+    return '<div class="urg'+(ix===0?' on':'')+'">'+(ix===0?'<span class="tag">Conseillé</span>':'')+'<div class="urg-h"><b>'+d.name+'</b><i>'+d.min+' min</i></div>'+
+      '<p class="urg-w">'+(ix===0?d.why:d.why)+'</p>'+
+      '<table class="urg-t">'+f.items.map(i=>'<tr><td>'+uName(i[0])+(i[0]==='skyr'?', en dessert':'')+'</td><td class="n">'+urgQty(i[0],i[1])+(UF[i[0]]&&UF[i[0]].u?' <small>'+Math.round(i[1])+' g</small>':(i[0]==='egg'||i[0]==='hummus'||i[0]==='oil'?'':''))+'</td></tr>').join('')+'</table>'+
+      '<div class="urg-m"><span><b>'+nf(Math.round(f.k/10)*10)+'</b> kcal</span><span><b>'+Math.round(f.pr)+' g</b> de protéines</span></div>'+
+      '<p class="urg-how">'+d.how+'</p></div>'; }).join('');
+  const st=URG_STOCK(p), S_=S.urg||{}, miss=st.filter(x=>!S_[x[0]]).length;
+  return '<details class="card tight" '+(S.urgOpen?'open':'')+' data-keep="urgOpen"><summary>Repas d\'urgence, 5 minutes</summary><div style="margin-top:10px">'+
+    '<p class="sm muted">Pas de boîte prête, pas le temps, pas chez toi : un de ces repas remplace celui du plan. Les quantités sont calculées pour toi, pour tenir l\'énergie et les protéines du repas remplacé.</p>'+
+    (avail.length>1?'<div class="field" style="margin:12px 0 4px"><label>Je remplace</label>'+seg('urgFor',[['dej','Mon déjeuner'],['din','Mon dîner']],forK,'set')+'</div>':'')+
+    '<p class="sm" style="margin:10px 0 4px">Ton '+nm[forK]+' du plan : <b>'+nf(Math.round(T.kcal/10)*10)+' kcal</b>, <b>'+Math.round(T.p)+' g</b> de protéines.</p>'+cards+
+    '<p class="sm"><b>La règle.</b> L\'urgence remplace le repas, à son heure : le suivant reste à l\'heure prévue, en version normale. Si l\'heure limite du repas est déjà dépassée, on ne le rattrape pas : on le saute. On ne compense pas.</p>'+
+    '<div class="over" style="margin-top:16px">Le placard d\'urgence</div><p class="sm muted" style="margin:4px 0 2px">Coche ce que tu as. '+(miss?'Ce qui manque s\'ajoute à tes courses, onglet Batch.':'Tout y est : tu es couvert.')+' Rachète dès qu\'un élément est utilisé.</p>'+
+    st.map(x=>'<label class="check'+(S_[x[0]]?' on':'')+'"><input type="checkbox" data-a="urg|'+x[0]+'" '+(S_[x[0]]?'checked':'')+'><span>'+x[1]+'</span><b>'+x[2]+'</b></label>').join('')+
+    (U.can.length?'<p class="sm muted" style="margin-top:12px">Conserves de poisson : au naturel ou à l\'huile d\'olive, sel inférieur à 1,2 g pour 100 g. Petits poissons gras : en dépannage, à la place du poisson gras de la semaine, pas en plus. Thon : pas tous les jours.</p>':'')+
+    '<p class="sm muted">Kcal et protéines calculées sur des valeurs moyennes d\'étiquette : compte une marge de 10 % selon les marques.</p>'+
     '</div></details>';
 }
 function renderMeals(){
@@ -1080,7 +1120,7 @@ function renderBatch(){
   /* courses */
   const all=[].concat.apply([],B.shop.map(s=>s.items)), done=all.filter(i=>o.checked[i.id]).length;
   h+='<details class="card tight" id="sec-shop" style="scroll-margin-top:72px" open><summary><span>Courses</span><span class="sm muted" style="font-weight:400;margin-left:auto;margin-right:8px">'+done+' / '+all.length+'</span></summary>'+
-    B.shop.map(s=>'<h3 style="margin:14px 0 4px">'+s.aisle+'</h3>'+s.items.map(i=>'<label class="check'+(o.checked[i.id]?' on':'')+'"><input type="checkbox" data-a="shop|'+i.id+'" '+(o.checked[i.id]?'checked':'')+'><span>'+esc(fname(i.id))+(i.basis?' <small>('+i.basis+')</small>':'')+'</span><b>'+i.qty+'</b></label>').join('')).join('')+
+    (()=>{ const m=URG_STOCK(S.profile).filter(x=>!(S.urg||{})[x[0]]); return m.length&&(S.urg||S.urgOpen)?'<h3 style="margin:14px 0 4px">Placard d\'urgence</h3>'+m.map(x=>'<label class="check"><input type="checkbox" data-a="urg|'+x[0]+'"><span>'+x[1]+'</span><b>'+x[2]+'</b></label>').join(''):''; })()+B.shop.map(s=>'<h3 style="margin:14px 0 4px">'+s.aisle+'</h3>'+s.items.map(i=>'<label class="check'+(o.checked[i.id]?' on':'')+'"><input type="checkbox" data-a="shop|'+i.id+'" '+(o.checked[i.id]?'checked':'')+'><span>'+esc(fname(i.id))+(i.basis?' <small>('+i.basis+')</small>':'')+'</span><b>'+i.qty+'</b></label>').join('')).join('')+
     '<p class="sm muted">Citron, herbes fraîches (aneth, persil, ciboulette, coriandre), câpres et sel iodé : à avoir sous la main.'+(true?' <b>Épices, à acheter une fois</b> (pures, sans sel ni sucre ajoutés) : '+[].concat.apply([],SPICE.map(x=>x.buy)).filter((v,i,a)=>a.indexOf(v)===i).join(', ')+', poivre noir.':' Épices au choix.')+' Pain au levain : complet, vérifie l\'étiquette.</p><button class="btn sm" data-a="shopreset">Tout décocher</button></details>';
   /* à cuire */
   if(B.cook.length){
@@ -1324,6 +1364,7 @@ document.addEventListener('change',ev=>{
   const el=ev.target;
   if(el.id==='impFile'){ const f=el.files[0]; if(!f) return; const r=new FileReader(); r.onload=()=>{ try{ const s=JSON.parse(r.result); if(!s||!s.profile||!s.profile.height) throw 0; S=Object.assign(DEF(),s); rollover(S); save(); render(); }catch(e){ alert('Ce fichier n\'est pas un export Keystone valide.'); } }; r.readAsText(f); return; }
   if(el.dataset.a&&(el.dataset.a.indexOf('gear|')===0||el.dataset.a.indexOf('start|')===0)){ const q=el.dataset.a.split('|'), o=q[0]==='gear'?S.gear:S.start; if(el.checked) o[q[1]]=1; else delete o[q[1]]; if(q[0]==='gear'&&gearAll()) S.start.gear=1; save(); render(); return; }
+  if(el.dataset.a&&el.dataset.a.indexOf('urg|')===0){ const id=el.dataset.a.split('|')[1]; S.urg=S.urg||{}; if(el.checked) S.urg[id]=1; else delete S.urg[id]; save(); render(); return; }
   if(el.dataset.a&&el.dataset.a.indexOf('shop|')===0){ const id=el.dataset.a.split('|')[1]; if(el.checked) S.batch.checked[id]=1; else delete S.batch.checked[id]; save(); render(); return; }
   if(el.dataset.d){
     const k=el.dataset.d, v=el.type==='checkbox'?el.checked:el.value, d=S.ob.d;
