@@ -5,7 +5,7 @@
 (function(){
 "use strict";
 const K=KS, pm=K.pm, fm=K.fm, F=K.FOODS;
-const KEY='keystone_u_v1', VERSION='1.72';
+const KEY='keystone_u_v1', VERSION='1.73';
 /* ---------- réglages de mise sur le marché (vides = app ouverte à tous) ----------
    payUrl      : lien de paiement (ex. lien Stripe). Vide = aucun accès payant.
    price       : libellé du prix affiché, ex. « 9 € par mois ».
@@ -967,6 +967,15 @@ const URG_STOCK=p=>{ const ok=id=>K.dietOK(id,p), gl=!K.has(p,'gluten'), o=[];
   ['tuna','sardine','mackerel'].filter(ok).forEach(x=>o.push([x,({tuna:'Thon au naturel',sardine:'Sardines',mackerel:'Maquereau au naturel'})[x],'2 boîtes']));
   o.push(['tortilla',gl?'Tortillas complètes':'Tortillas sans gluten','1 paquet'],['pouch',gl?'Céréales et légumineuses, sachets micro-ondes':'Quinoa ou riz aux lentilles, sachets sans gluten','2 sachets'],['ricepouch','Riz basmati, sachets micro-ondes','2 sachets'],['hummus','Houmous','1 pot'],['spinach','Épinards surgelés','1 sac']);
   if(ok('egg')){ o.push(['egg','Œufs','6']); if((!K.has(p,'milk')&&p.diet!=='vegan')) o.push(['skyr','Skyr nature','1 grand pot']); } else if(ok('tofu')) o.push(['tofu','Tofu ferme nature','2 blocs']); return o; };
+/* courses : viandes et poissons annoncés en portions prêtes, pour ne rien avoir à couper ni à peser au moment du repas */
+const PORTION_HOW={chicken:'en escalopes : demande ces tranches au boucher, ou prends la barquette la plus proche',turkey:'en escalopes : demande ces tranches au boucher, ou prends la barquette la plus proche',
+  beef:'en steaks hachés : prends les steaks les plus proches de ce poids',salmon:'en pavés : demande ce poids au poissonnier, ou prends les pavés les plus proches',cod:'en filets ou portions surgelées : prends le sachet de portions le plus proche',
+  pork:'en filet mignon : demande ces portions au boucher, ou coupe et pèse une fois',tempeh:'en blocs : coupe et pèse une fois, une portion par boîte',seitan:'en tranches : coupe et pèse une fois, une portion par boîte',
+  shrimp:'décortiquées, surgelées : pèse une fois, un sachet par repas',tofu:'en blocs : coupe et pèse une fois, une portion par boîte'};
+function portionTxt(B,id,basis){ const x=(B.prot||[]).find(q=>q.food===id); if(!x||!PORTION_HOW[id]||!x.ps||!x.ps.length) return '';
+  const by={}; x.ps.forEach(g=>{ const r=Math.round(g/10)*10; by[r]=(by[r]||0)+1; });
+  const parts=Object.keys(by).map(Number).sort((a,b)=>b-a).map(g=>by[g]+' × '+nf(g)+' g');
+  return ' <small>'+(basis?'('+basis+') · ':'')+'<b style="font-family:inherit;font-size:inherit;font-weight:600;color:var(--ink)">'+x.ps.length+' portion'+(x.ps.length>1?'s':'')+(parts.length===1?' de '+nf(+Object.keys(by)[0])+' g':' : '+parts.join(' + '))+'</b><br>'+PORTION_HOW[id][0].toUpperCase()+PORTION_HOW[id].slice(1)+'.'+(/boîte|sachet/.test(PORTION_HOW[id])?'':' En rentrant : une portion par sachet.')+'</small>'; }
 function urgentCard(p){
   const b=K.basePlan(p,dow()), tg={dej:b.dej&&b.dej.target,din:b.din&&b.din.target}, avail=['dej','din'].filter(k=>tg[k]&&tg[k].kcal);
   if(!avail.length) return '';
@@ -1189,7 +1198,7 @@ function renderBatch(){
   /* courses */
   const all=[].concat.apply([],B.shop.map(s=>s.items)), done=all.filter(i=>o.checked[i.id]).length;
   h+='<details class="card tight" id="sec-shop" style="scroll-margin-top:72px" open><summary><span>Courses</span><span class="sm muted" style="font-weight:400;margin-left:auto;margin-right:8px">'+done+' / '+all.length+'</span></summary>'+
-    (()=>{ const m=URG_STOCK(S.profile).filter(x=>!(S.urg||{})[x[0]]); return m.length&&(S.urg||S.urgOpen)?'<h3 style="margin:14px 0 4px">Placard d\'urgence</h3>'+m.map(x=>'<label class="check"><input type="checkbox" data-a="urg|'+x[0]+'"><span>'+x[1]+'</span><b>'+x[2]+'</b></label>').join(''):''; })()+B.shop.map(s=>'<h3 style="margin:14px 0 4px">'+s.aisle+'</h3>'+s.items.map(i=>'<label class="check'+(o.checked[i.id]?' on':'')+'"><input type="checkbox" data-a="shop|'+i.id+'" '+(o.checked[i.id]?'checked':'')+'><span>'+esc(fname(i.id))+(i.basis?' <small>('+i.basis+')</small>':'')+'</span><b>'+i.qty+'</b></label>').join('')).join('')+
+    (()=>{ const m=URG_STOCK(S.profile).filter(x=>!(S.urg||{})[x[0]]); return m.length&&(S.urg||S.urgOpen)?'<h3 style="margin:14px 0 4px">Placard d\'urgence</h3>'+m.map(x=>'<label class="check"><input type="checkbox" data-a="urg|'+x[0]+'"><span>'+x[1]+'</span><b>'+x[2]+'</b></label>').join(''):''; })()+B.shop.map(s=>'<h3 style="margin:14px 0 4px">'+s.aisle+'</h3>'+s.items.map(i=>'<label class="check'+(o.checked[i.id]?' on':'')+'"><input type="checkbox" data-a="shop|'+i.id+'" '+(o.checked[i.id]?'checked':'')+'><span>'+esc(fname(i.id))+(portionTxt(B,i.id,i.basis)||(i.basis?' <small>('+i.basis+')</small>':''))+'</span><b>'+i.qty+'</b></label>').join('')).join('')+
     '<p class="sm muted">Citron, herbes fraîches (aneth, persil, ciboulette, coriandre), câpres et sel iodé : à avoir sous la main.'+(true?' <b>Épices, à acheter une fois</b> (pures, sans sel ni sucre ajoutés) : '+[].concat.apply([],SPICE.map(x=>x.buy)).filter((v,i,a)=>a.indexOf(v)===i).join(', ')+', poivre noir.':' Épices au choix.')+' Pain au levain : complet, vérifie l\'étiquette.</p><button class="btn sm" data-a="shopreset">Tout décocher</button></details>';
   /* à cuire */
   if(B.cook.length){

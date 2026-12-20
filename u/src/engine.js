@@ -562,7 +562,7 @@ function batch(p,opt){
         push(it.food,it.g);
         const batchable=(it.role==='legume'||it.role==='starch'||(it.role==='veg'&&k==='din')) && k!=='pd';
         if(batchable){ if(!cook[it.food]) cook[it.food]={food:it.food,raw:0,n:0,meal:k}; cook[it.food].raw+=it.g; cook[it.food].n++; }
-        if(it.role==='prot'&&PROT[it.food]&&k!=='pd'){ const id=it.food; if(!prot[id]) prot[id]={food:id,g:0,n:0,days:[]}; prot[id].g+=it.g; prot[id].n++; prot[id].days.push((k==='dej'?'midi ':'soir ')+DOW[dow]); }
+        if(it.role==='prot'&&PROT[it.food]&&k!=='pd'){ const id=it.food; if(!prot[id]) prot[id]={food:id,g:0,n:0,days:[],ps:[]}; prot[id].g+=it.g; prot[id].n++; prot[id].ps.push(it.g); prot[id].days.push((k==='dej'?'midi ':'soir ')+DOW[dow]); }
       });
       if(k!=='pd'){ const content=m.items.filter(it=>it.role==='legume'||it.role==='starch'||(it.role==='veg'&&k==='din')).map(it=>({food:it.food,g:it.g,cooked:cookedOf(it.food,it.g)})), keep=keepOf(content);
         boxes.push({label:(k==='dej'?'DEJ':'DIN')+'-'+DOW[dow],meal:k,dow,keep,store:i<keep?'frigo':'congélo',content}); }
