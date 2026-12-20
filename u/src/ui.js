@@ -5,7 +5,7 @@
 (function(){
 "use strict";
 const K=KS, pm=K.pm, fm=K.fm, F=K.FOODS;
-const KEY='keystone_u_v1', VERSION='1.68';
+const KEY='keystone_u_v1', VERSION='1.69';
 /* ---------- réglages de mise sur le marché (vides = app ouverte à tous) ----------
    payUrl      : lien de paiement (ex. lien Stripe). Vide = aucun accès payant.
    price       : libellé du prix affiché, ex. « 9 € par mois ».
@@ -756,10 +756,10 @@ function renderNow(){
     '<div class="rhythm r3"><div class="field"><label for="hPrev">Couché hier</label><input id="hPrev" type="time" data-b="day.ctx.bedPrev" value="'+(ctx.bedPrev||p.bed)+'"></div><div class="field"><label for="hWake">Levé ce matin</label><input id="hWake" type="time" data-b="day.ctx.wake" value="'+ctx.wake+'"></div><div class="field"><label for="hBed">Coucher prévu</label><input id="hBed" type="time" data-b="day.ctx.bed" value="'+ctx.bed+'"></div></div>'+
     (S.day.rhOk?((ctx.wake!==p.wake||ctx.bed!==p.bed)?'<p class="rhythm-note">Journée décalée : tes repas sont recalés sur ces heures. Retour à ton rythme habituel demain.</p>':'')
       :'<div class="rhythm-ask"><p><b>Avant tout, ces trois heures sont-elles justes ?</b> Tes repas et ton sommeil en dépendent. Corrige-les ci-dessus, ou confirme.</p><button class="btn sm" data-a="rhok">C\'est juste</button></div>')+
-'';
+(last<420?'<p class="rhythm-note short"><b>Nuit courte : '+gap(last)+'.</b> Ce soir, tiens ton heure de coucher plutôt que de rattraper par une grasse matinée.</p>':'');
   h+='</div>';
   const stats='<div class="card hero hero2"><div class="sub">Ton sommeil et ton énergie du jour</div>'+
-    '<div class="meta m3"><span class="chip'+(last<420?' low':'')+'"><i>Nuit dernière</i>'+gap(last)+'</span><span class="chip"><i>Éveil</i>'+gap(sc.awake)+'</span><span class="chip"><i>Nuit à venir</i>'+gap(slp)+'</span></div>'+(last<420?'<p class="rhythm-note" style="margin-top:8px">Nuit courte : moins de 7 h. Ce soir, tiens ton heure de coucher plutôt que de rattraper par une grasse matinée.</p>':'')+'<div class="meta m2"><span class="chip"><i>Énergie'+(C.boosted?' + sport':'')+'</i>'+nf(C.kcal)+' kcal</span><span class="chip"><i>Protéines min.</i>'+C.base.T.p+' g</span></div></div>';
+    '<div class="meta m3"><span class="chip'+(last<420?' low':'')+'"><i>Nuit dernière</i>'+gap(last)+'</span><span class="chip"><i>Éveil</i>'+gap(sc.awake)+'</span><span class="chip"><i>Nuit à venir</i>'+gap(slp)+'</span></div>'+'<div class="meta m2"><span class="chip"><i>Énergie'+(C.boosted?' + sport':'')+'</i>'+nf(C.kcal)+' kcal</span><span class="chip"><i>Protéines min.</i>'+C.base.T.p+' g</span></div></div>';
   h+=startCard(C)+(lenCard()||ideasCard())+driftCard()+recalCard(p)+coachFoot(C,decide(C)).map(vcard).join('');
   const mealsLeft=nextMeal(C)!=null||['pd','dej','din'].some(k=>S.day.T[k]!=null&&S.day.E[k]==null);
   if(!mealsLeft) h+=wakeCard(C);

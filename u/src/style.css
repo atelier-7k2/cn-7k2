@@ -283,3 +283,5 @@ td b{font-weight:600}
 .cfoot.hot b{display:block;font-size:14.5px} .cfoot.hot small{display:block;color:var(--muted);font-size:12.5px;margin-top:2px;line-height:1.4}
 
 .hero.hero2{padding-top:18px;padding-bottom:18px} .hero.hero2 .sub{margin-bottom:12px} .hero.hero2 .meta:first-of-type{margin-top:0}
+
+.rhythm-note.short{margin-top:12px;padding-left:10px;border-left:2px solid var(--primary)} .rhythm-note.short b{color:inherit;font-weight:600}
