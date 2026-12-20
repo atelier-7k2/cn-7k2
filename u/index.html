@@ -439,7 +439,7 @@ const STARCH_D=['sweetpotato','potato','basmati'];   // jamais le féculent du m
 const VEGS=['zucchini','broccoli','greenbeans'];
 const SAUCES=['aneth + citron','curry doux + citron','paprika doux + persil'];
 const SYSTEMS={
-  focus:{n:'Focus',em:'',tag:'Conseillé · zéro décision',d:'1 protéine le midi, rotation courte le soir, mêmes bases toute la semaine. Le plus simple à cuisiner et à suivre.',lunch:1,din:2,veg:1},
+  focus:{n:'Focus',em:'',tag:'Conseillé · zéro décision',d:'Une seule protéine le midi, relevée d\'épices différentes chaque jour. Rotation courte le soir, mêmes bases toute la semaine. Le plus simple à cuisiner et à suivre.',lunch:1,din:2,veg:1},
   equi:{n:'Équilibre',em:'',tag:'Si tu te lasses vite',d:'2 protéines le midi, rotation plus large le soir, 2 légumes et 2 sauces en alternance.',lunch:2,din:3,veg:2},
   vari:{n:'Variété',em:'',tag:'Anti-monotonie',d:'3 protéines le midi, bases et légumes qui alternent, 1 repas libre cadré le samedi soir.',lunch:3,din:5,veg:3}
 };
@@ -990,7 +990,7 @@ if(typeof module!=='undefined') module.exports=KS;
 (function(){
 "use strict";
 const K=KS, pm=K.pm, fm=K.fm, F=K.FOODS;
-const KEY='keystone_u_v1', VERSION='1.79';
+const KEY='keystone_u_v1', VERSION='1.80';
 /* ---------- réglages de mise sur le marché (vides = app ouverte à tous) ----------
    payUrl      : lien de paiement (ex. lien Stripe). Vide = aucun accès payant.
    price       : libellé du prix affiché, ex. « 9 € par mois ».
