@@ -252,3 +252,4 @@ td b{font-weight:600}
 .hero .rhythm.r3 input[type=time]{font-size:20px}
 .hero .meta.m2{border-top:none;padding-top:0;margin-top:14px}
 .hero .chip.low{color:#e7b3a8}
+.sched .cost.got{color:var(--go)}

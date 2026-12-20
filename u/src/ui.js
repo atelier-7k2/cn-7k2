@@ -5,7 +5,7 @@
 (function(){
 "use strict";
 const K=KS, pm=K.pm, fm=K.fm, F=K.FOODS;
-const KEY='keystone_u_v1', VERSION='1.55';
+const KEY='keystone_u_v1', VERSION='1.56';
 /* ---------- réglages de mise sur le marché (vides = app ouverte à tous) ----------
    payUrl      : lien de paiement (ex. lien Stripe). Vide = aucun accès payant.
    price       : libellé du prix affiché, ex. « 9 € par mois ».
@@ -534,10 +534,11 @@ function schedRow(C,k,label,sub){
   if(st==='done'&&k!=='snack'&&E[k]!=null) note=gap(E[k]-T[k])+' à table'+(E[k]-T[k]<10?' · trop vite : vise 15 à 20 min':'');
   if(st==='done'&&k==='snack') note='pris à '+fm(T[k]);
   /* ce que pèse le repas dans la journée : dit en clair quand il saute, rappelé tant qu'il reste à prendre */
-  const mk=k==='snack'||(k==='pd'&&sc.noPd)?null:(k==='pd'?C.base.pd:(k==='dej'?C.dej:C.dinShown)), kc=mk&&mk.target?Math.round(mk.target.kcal/10)*10:0, pc=kc&&C.kcal?Math.round(kc/C.kcal*100):0;
+  const mk=(k==='pd'&&sc.noPd)?null:(k==='snack'?C.col:(k==='pd'?C.base.pd:(k==='dej'?C.dej:C.dinShown))), mkc=mk?((mk.target&&mk.target.kcal)||(mk.mac&&mk.mac.kcal)||0):0, kc=Math.round(mkc/10)*10, pc=kc&&C.kcal?Math.round(kc/C.kcal*100):0;
   let cost='';
   if(kc&&pc){ if(gone) cost='<span class="cost lost">−'+nf(kc)+' kcal, soit '+pc+' % de l\'énergie de ta journée. On ne compense pas.</span>';
-    else if(!st) cost='<span class="cost">'+nf(kc)+' kcal · '+pc+' % de ta journée</span>'; }
+    else if(!(k==='dej'&&C.off&&C.off.meal==='dej')&&!(k==='din'&&C.off&&C.off.meal==='din')) cost='<span class="cost'+(st==='done'?' got':'')+'">'+nf(kc)+' kcal · '+pc+' % de ta journée</span>'; }
+  if(k==='snack'&&!C.col&&!gone) cost='<span class="cost">en option, en plus des repas de ton plan</span>';
   const nx=!st&&!gone&&nextMeal(C)===k, state=st==='done'?'done':(st==='run'?'run':(gone?'gone':(nx?(now>sc[k]+10?'late':'next'):'')));
   const word={done:'pris',run:'en cours',gone:'sauté',next:'prochain',late:'en retard'}[state]||'';
   return '<div class="sched'+(gone?' gone':'')+(state?' is-'+state:'')+'"><div class="t">'+fm(sc[k])+'</div><div class="d"><b>'+label+'</b>'+(word?'<i class="st '+state+'">'+word+'</i>':'')+'<small>'+note+'</small>'+cost+'</div><button class="chk '+(st||(state==='late'||state==='next'?state:''))+'" data-a="tap|'+k+'" aria-label="'+label+(word?', '+word:'')+'">'+(st==='done'?'<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>':'')+'</button>'+
