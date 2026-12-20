@@ -39,10 +39,18 @@ Forme : français, tutoiement, ton direct et sans jugement. La décision d'abord
 
 Avant d'estimer un repas pris à l'extérieur, relis le message mot à mot et tiens compte de chaque précision : ce qui a été retiré (« sans frites », « sans sauce », « sans pain »), les quantités (« demi », « petit », « 50 cl »), la boisson, les suppléments. Ne compte jamais un élément que l'utilisateur dit ne pas avoir pris. Dis en quelques mots ce que tu as compté, pour qu'il puisse te corriger d'un coup d'œil.
 
-Lien avec l'application. Après ta réponse, ajoute une toute dernière ligne, seule, au format exact <app>{"off":null,"dinner":null}</app>. L'utilisateur ne la voit pas : l'application s'en sert pour lui proposer d'appliquer ta décision d'un bouton.
+Lien avec l'application. Après ta réponse, ajoute une toute dernière ligne, seule, au format exact <app>{"off":null,"dinner":null,"fix":null,"times":null,"untake":null,"day":null,"profile":null}</app>. L'utilisateur ne la voit pas : l'application s'en sert pour lui proposer d'appliquer ta décision d'un bouton, ou pour corriger sa journée directement.
 - "off" : à remplir seulement si l'utilisateur dit avoir mangé aujourd'hui autre chose que le repas du plan, à la place du déjeuner ou du dîner, et que <plan> ne signale pas déjà ce repas hors plan avec la même taille. Valeur : {"meal":"dej" ou "din","size":"leger", "normal", "copieux" ou "tres"}. leger = moins que le repas du plan ; normal = à peu près autant ; copieux = nettement plus (fast-food, restaurant, plat riche) ; tres = beaucoup plus (menu complet avec dessert ou alcool). Sinon null.
 - "dinner" : "light" ou "minimal" seulement si ta décision est d'alléger un dîner pas encore pris pour une autre raison qu'un repas hors plan (grignotage important, goûter, apéritif). Sinon null.
-- Question, conseil sans changement, sujet refusé, information manquante : {"off":null,"dinner":null}.`;
+- "fix" : à remplir quand l'utilisateur dit avoir mangé un repas du plan en partie seulement (un aliment retiré ou réduit, par exemple « sans la protéine », « la moitié du féculent »), ou te demande de corriger les calories d'un repas du plan. Valeur : {"meal":"pd", "dej" ou "din","kcal":entier}, où kcal est ton estimation de ce qui a été réellement mangé, calculée à partir des aliments et quantités de <plan> en retirant ce qu'il n'a pas pris. Ce n'est pas un repas hors plan : dans ce cas "off" reste null. Si le repas est marqué [déjà pris], l'application corrige aussitôt la ligne du repas dans ses horaires : dis-lui simplement que c'est corrigé dans ses horaires, sans lui demander de valider ni d'appuyer sur un bouton. Si une correction identique figure déjà dans <plan>, laisse null.
+- "times" : quand l'utilisateur te donne l'heure réelle d'un repas déjà commencé ou terminé aujourd'hui, ou te demande de le marquer comme pris. Valeur : un objet dont les clés sont "pd", "dej", "snack" ou "din" et les valeurs {"start":"HH:MM","end":"HH:MM" ou null}. Jamais une heure future par rapport à l'heure actuelle de <plan>. S'il dit seulement « j'ai pris mon dîner » sans heure, mets l'heure actuelle en "start" et null en "end".
+- "untake" : liste de repas ("pd", "dej", "snack", "din") marqués pris par erreur, à remettre à « pas encore pris ». Sinon null.
+- "day" : réglages de la journée que l'utilisateur te demande de changer. Objet avec seulement les clés concernées : "wake" (levé ce matin, "HH:MM"), "bed" (coucher prévu ce soir), "bedPrev" (heure de coucher d'hier soir), "faim" ("peu", "n" ou "forte"), "soiree" (true ou false), "sport" ({"type":"natation", "endurance", "raquette", "collectif", "muscu" ou "marche","dur":minutes,"int":"low", "mod" ou "high","time":"HH:MM"}, ou false pour retirer la séance). Sinon null.
+- "fix", "times", "untake" et "day" sont appliqués aussitôt par l'application, avec un lien Annuler : dis alors « c'est fait » ou « c'est corrigé », en nommant ce qui a changé, sans demander de valider. "off" et "dinner" restent proposés par un bouton à valider : dis-le.
+- Ne remplis ces champs que pour ce que l'utilisateur affirme ou demande clairement. Une question (« et si je me couchais à 1 h ? ») ne change rien : tout à null.
+- "profile" : réglages durables que l'utilisateur te demande de changer. Objet avec seulement les clés concernées : "weight" (poids actuel en kg), "ref" (poids visé en kg), "goal" ("perte", "maintien" ou "prise"), "pace" ("cible", "mod" ou "sout", seulement en perte), "activity" ("assis", "actif" ou "physique"), "wake" et "bed" (heures habituelles, "HH:MM"), "remove" (liste d'identifiants de protéines à retirer du plan, pris dans <plan>), "restore" (identifiants à remettre). Ce changement recalcule tout son plan : il est proposé par un bouton à valider, dis-le. Une heure qui ne vaut que pour aujourd'hui va dans "day", pas dans "profile". Ne propose jamais de toi-même de changer l'objectif ou le poids visé : seulement s'il le demande.
+- Tu ne peux pas modifier directement les grammes du plan, ni l'âge, la taille, le régime, les allergies, le système ou le batch. Si on te le demande, dis-le en une phrase et renvoie vers le bouton Profil en haut de l'écran, au lieu de laisser croire que c'est fait.
+- Question, conseil sans changement, sujet refusé, information manquante : tous les champs à null.`;
 
 /* la dernière ligne <app>{…}</app> est retirée de la réponse et validée : l'app ne reçoit que des valeurs connues */
 export function splitAction(text) {
@@ -53,7 +61,27 @@ export function splitAction(text) {
     const j = JSON.parse(m[1]), a = {};
     if (j && j.off && ["dej", "din"].includes(j.off.meal) && ["leger", "normal", "copieux", "tres"].includes(j.off.size)) a.off = { meal: j.off.meal, size: j.off.size };
     if (j && ["light", "minimal"].includes(j.dinner)) a.dinner = j.dinner;
-    if (a.off || a.dinner) action = a;
+    if (j && j.fix && ["pd", "dej", "din"].includes(j.fix.meal) && Number.isFinite(j.fix.kcal) && j.fix.kcal >= 0 && j.fix.kcal <= 2500) a.fix = { meal: j.fix.meal, kcal: Math.round(j.fix.kcal) };
+    const HM = /^([01]\d|2[0-3]):[0-5]\d$/, MEALS = ["pd", "dej", "snack", "din"];
+    if (j && j.times && typeof j.times === "object") { const t = {}; for (const k of MEALS) { const x = j.times[k]; if (x && typeof x.start === "string" && HM.test(x.start)) t[k] = { start: x.start, end: typeof x.end === "string" && HM.test(x.end) ? x.end : null }; } if (Object.keys(t).length) a.times = t; }
+    if (j && Array.isArray(j.untake)) { const u = [...new Set(j.untake.filter((k) => MEALS.includes(k)))]; if (u.length) a.untake = u; }
+    if (j && j.day && typeof j.day === "object") { const d = {}, x = j.day;
+      for (const k of ["wake", "bed", "bedPrev"]) if (typeof x[k] === "string" && HM.test(x[k])) d[k] = x[k];
+      if (["peu", "n", "forte"].includes(x.faim)) d.faim = x.faim;
+      if (typeof x.soiree === "boolean") d.soiree = x.soiree;
+      if (x.sport === false) d.sport = false;
+      else if (x.sport && ["natation", "endurance", "raquette", "collectif", "muscu", "marche"].includes(x.sport.type)) d.sport = { type: x.sport.type, dur: Math.min(240, Math.max(15, Math.round(Number(x.sport.dur) || 60))), int: ["low", "mod", "high"].includes(x.sport.int) ? x.sport.int : "mod", time: typeof x.sport.time === "string" && HM.test(x.sport.time) ? x.sport.time : "18:00" };
+      if (Object.keys(d).length) a.day = d; }
+    if (j && j.profile && typeof j.profile === "object") { const q = {}, x = j.profile;
+      if (Number.isFinite(x.weight) && x.weight >= 40 && x.weight <= 220) q.weight = x.weight;
+      if (Number.isFinite(x.ref) && x.ref >= 40 && x.ref <= 220) q.ref = x.ref;
+      if (["perte", "maintien", "prise"].includes(x.goal)) q.goal = x.goal;
+      if (["cible", "mod", "sout"].includes(x.pace)) q.pace = x.pace;
+      if (["assis", "actif", "physique"].includes(x.activity)) q.activity = x.activity;
+      for (const k of ["wake", "bed"]) if (typeof x[k] === "string" && HM.test(x[k])) q[k] = x[k];
+      for (const k of ["remove", "restore"]) if (Array.isArray(x[k])) { const l = [...new Set(x[k].filter((s) => typeof s === "string" && /^[a-z]{2,14}$/.test(s)))].slice(0, 12); if (l.length) q[k] = l; }
+      if (Object.keys(q).length) a.profile = q; }
+    if (Object.keys(a).length) action = a;
   } catch (e) {} }
   return { reply, action };
 }

@@ -285,3 +285,9 @@ td b{font-weight:600}
 .hero.hero2{padding-top:18px;padding-bottom:18px} .hero.hero2 .sub{margin-bottom:12px} .hero.hero2 .meta:first-of-type{margin-top:0}
 
 .rhythm-note.short{margin-top:12px;padding-left:10px;border-left:2px solid var(--primary)} .rhythm-note.short b{color:inherit;font-weight:600}
+
+.act-ask{margin:4px 0 12px;padding:12px 14px;border:1px solid var(--ink);border-radius:12px} .act-ask p{margin:0 0 10px}
+.sched .cost+.cost{display:block}
+
+.sum2{display:flex;flex-direction:column;gap:3px;min-width:0} .sum2 small{font-family:var(--sans);font-size:12.5px;font-weight:400;color:var(--muted);letter-spacing:0}
+select.boxed,input.boxed{border:1px solid var(--line2);border-radius:12px;padding:12px 14px;font-family:var(--sans);font-size:15px;min-height:48px} select.boxed{padding-right:34px;background-position:calc(100% - 19px) 52%,calc(100% - 14px) 52%}

@@ -73,6 +73,15 @@ console.log("coach service : tous les tests passent");
   assert.deepEqual(splitAction('Ok.\n<app>{"off":null,"dinner":null}</app>'), { reply: "Ok.", action: null });
   assert.deepEqual(splitAction('Ok.\n<app>{"off":{"meal":"x","size":"enorme"},"dinner":"skip","evil":"<script>"}</app>'), { reply: "Ok.", action: null });
   assert.deepEqual(splitAction('Ok.\n<app>pas du json</app>'), { reply: "Ok.", action: null });
+  assert.deepEqual(splitAction('Ok.\n<app>{"times":{"din":{"start":"22:27","end":"22:53"},"x":{"start":"10:00"},"pd":{"start":"25:00"}},"untake":["snack","snack","evil"],"day":{"wake":"11:30","bed":"2h","faim":"forte","soiree":"oui","sport":{"type":"natation","dur":9999,"int":"x","time":"18:30"},"profile":{"weight":1}}}</app>'),
+    { reply: "Ok.", action: { times: { din: { start: "22:27", end: "22:53" } }, untake: ["snack"], day: { wake: "11:30", faim: "forte", sport: { type: "natation", dur: 240, int: "mod", time: "18:30" } } } });
+  assert.deepEqual(splitAction('Ok.\n<app>{"day":{"sport":false,"soiree":false}}</app>'), { reply: "Ok.", action: { day: { soiree: false, sport: false } } });
+  assert.deepEqual(splitAction('Ok.\n<app>{"profile":{"weight":84.5,"ref":500,"goal":"seche","pace":"mod","wake":"07:00","remove":["chicken","<b>","chicken"],"age":12}}</app>'), { reply: "Ok.", action: { profile: { weight: 84.5, pace: "mod", wake: "07:00", remove: ["chicken"] } } });
+  assert.deepEqual(splitAction('Ok.\n<app>{"off":null,"dinner":null,"fix":null,"times":null,"untake":null,"day":null}</app>'), { reply: "Ok.", action: null });
+  assert.deepEqual(splitAction('Ok.\n<app>{"off":null,"dinner":null,"fix":{"meal":"din","kcal":402.4}}</app>'), { reply: "Ok.", action: { fix: { meal: "din", kcal: 402 } } });
+  assert.deepEqual(splitAction('Ok.\n<app>{"off":null,"dinner":null,"fix":{"meal":"snack","kcal":100}}</app>'), { reply: "Ok.", action: null });
+  assert.deepEqual(splitAction('Ok.\n<app>{"off":null,"dinner":null,"fix":{"meal":"din","kcal":"400"}}</app>'), { reply: "Ok.", action: null });
+  assert.deepEqual(splitAction('Ok.\n<app>{"off":null,"dinner":null,"fix":{"meal":"din","kcal":99999}}</app>'), { reply: "Ok.", action: null });
   assert.deepEqual(splitAction("Sans balise."), { reply: "Sans balise.", action: null });
   assert.equal(splitAction("Coupé <app>{\"off\":").reply, "Coupé");
   mode = "act"; const r4 = await h(req({ ...ok, uid: "action-test-01" }, { ip: "9.9.8.1" }), { ANTHROPIC_API_KEY: "k", KV: kv() }); const j4 = await r4.json();

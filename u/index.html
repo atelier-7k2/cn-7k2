@@ -303,6 +303,12 @@ td b{font-weight:600}
 
 .rhythm-note.short{margin-top:12px;padding-left:10px;border-left:2px solid var(--primary)} .rhythm-note.short b{color:inherit;font-weight:600}
 
+.act-ask{margin:4px 0 12px;padding:12px 14px;border:1px solid var(--ink);border-radius:12px} .act-ask p{margin:0 0 10px}
+.sched .cost+.cost{display:block}
+
+.sum2{display:flex;flex-direction:column;gap:3px;min-width:0} .sum2 small{font-family:var(--sans);font-size:12.5px;font-weight:400;color:var(--muted);letter-spacing:0}
+select.boxed,input.boxed{border:1px solid var(--line2);border-radius:12px;padding:12px 14px;font-family:var(--sans);font-size:15px;min-height:48px} select.boxed{padding-right:34px;background-position:calc(100% - 19px) 52%,calc(100% - 14px) 52%}
+
 </style>
 </head>
 <body>
@@ -965,7 +971,7 @@ if(typeof module!=='undefined') module.exports=KS;
 (function(){
 "use strict";
 const K=KS, pm=K.pm, fm=K.fm, F=K.FOODS;
-const KEY='keystone_u_v1', VERSION='1.69';
+const KEY='keystone_u_v1', VERSION='1.70';
 /* ---------- réglages de mise sur le marché (vides = app ouverte à tous) ----------
    payUrl      : lien de paiement (ex. lien Stripe). Vide = aucun accès payant.
    price       : libellé du prix affiché, ex. « 9 € par mois ».
@@ -1511,7 +1517,9 @@ function schedRow(C,k,label,sub){
   kc=Math.round(mkc/10)*10, pc=kc&&C.kcal?Math.round(kc/C.kcal*100):0;
   let cost='';
   if(kc&&pc){ if(gone) cost='<span class="cost lost">−'+nf(kc)+' kcal, soit '+pc+' % de l\'énergie de ta journée. On ne compense pas.</span>';
-    else if(!(k==='dej'&&C.off&&C.off.meal==='dej')&&!(k==='din'&&C.off&&C.off.meal==='din')) cost='<span class="cost'+(st==='done'?' got':'')+'">'+nf(kc)+' kcal · '+pc+' % de ta journée</span>'; }
+    else if(!(k==='dej'&&C.off&&C.off.meal==='dej')&&!(k==='din'&&C.off&&C.off.meal==='din')){ const ad=(S.day.adj||{})[k];
+      cost=ad!=null&&S.day.T[k]!=null?'<span class="cost got">environ '+nf(ad)+' kcal · '+Math.round(ad/C.kcal*100)+' % de ta journée</span><span class="cost">au lieu de '+nf(kc)+' kcal prévues · corrigé avec le coach. On ne compense pas.</span>'
+        :'<span class="cost'+(st==='done'?' got':'')+'">'+nf(kc)+' kcal · '+pc+' % de ta journée</span>'; } }
   if(k==='snack'&&!C.col&&!gone) cost='<span class="cost">en option, en plus des repas de ton plan</span>';
   const nx=!st&&!gone&&nextMeal(C)===k, state=st==='done'?'done':(st==='run'?'run':(gone?'gone':(nx?(now>sc[k]+10?'late':'next'):'')));
   const word={done:'pris',run:'en cours',gone:'sauté',next:'prochain',late:'en retard'}[state]||'';
@@ -1584,32 +1592,70 @@ function coachContext(C){
   if(!C.col) L.push('Snack optionnel : ½ pomme + 5 amandes'+(t.snack!=null?' [pris]':'')+'.');
   const sp=C.ctx.sport; L.push(sp?'Sport déclaré aujourd\'hui : '+K.SPORT_FR[sp.type]+', '+sp.dur+' min, intensité '+K.INT_FR[sp.int]+', à '+sp.time+(C.boosted?'. Booster : +'+nf(C.b.extra)+' kcal.':'. Séance légère, pas de booster.'):'Aucun sport déclaré aujourd\'hui.');
   if(C.ctx.off) L.push('Repas hors plan déjà déclaré : '+(C.ctx.off.meal==='dej'?'ce midi':'ce soir')+', taille '+K.OFF_SIZE[C.ctx.off.size].n.toLowerCase()+'.');
+  Object.keys(S.day.adj||{}).forEach(k=>{ if(MEAL_FR[k]) L.push('Correction déjà enregistrée : '+MEAL_FR[k]+' pris en partie, environ '+nf(S.day.adj[k])+' kcal réellement mangées.'); });
   if(C.ctx.soiree) L.push('Soirée ou repas social prévu ce soir.');
+  L.push('Réglages du profil : objectif '+p.goal+(p.goal==='perte'?', rythme '+(p.pace||'cible'):'')+', journées '+(p.activity||'assis')+', réveil habituel '+p.wake+', coucher habituel '+p.bed+'. Protéines du plan (identifiants) : '+Object.keys(K.PROT).filter(id=>K.dietOK(id,Object.assign({},p,{dislikes:[]}))).join(', ')+'. Retirées par l\'utilisateur : '+((p.dislikes||[]).join(', ')||'aucune')+'.');
   if(C.ctx.dinForce) L.push('Dîner déjà passé en version '+(C.ctx.dinForce==='light'?'allégée':'minimale')+' sur décision du coach.');
   L.push('Système : '+K.SYSTEMS[p.system].n+'. Batch de '+S.batch.days+' jours.');
   try{ const ds=Object.keys(S.log||{}).filter(d=>d<S.day.date).sort().slice(-7); if(ds.length) L.push('Jours précédents (date : repas du plan pris, repas hors plan, repas remplacés) : '+ds.map(d=>{ const x=S.log[d]||{}; return d.slice(5)+' : '+(x.meals||0)+', '+(x.off||0)+', '+(x.sw||0); }).join(' ; ')+'.'); }catch(e){}
   return L.join('\n').slice(0,6500);
 }
 /* ---------- décision du coach applicable d'un bouton : seules des valeurs connues passent ---------- */
+const HHMM=/^([01]\d|2[0-3]):[0-5]\d$/;
 function coachAct(a){ if(!a||typeof a!=='object') return null; const o={};
   if(a.off&&(a.off.meal==='dej'||a.off.meal==='din')&&K.OFF_SIZE[a.off.size]) o.off={meal:a.off.meal,size:a.off.size};
   if(a.dinner==='light'||a.dinner==='minimal') o.dinner=a.dinner;
-  return o.off||o.dinner?o:null; }
-function actLabel(a){ const t=[]; if(a.off) t.push((a.off.meal==='dej'?'déjeuner':'dîner')+' hors plan, '+K.OFF_SIZE[a.off.size].n.toLowerCase()); if(a.dinner) t.push('dîner '+(a.dinner==='light'?'allégé':'minimal')+' ce soir'); return t.join(' · '); }
-function actCurrent(a){ const c=S.day.ctx; return (!a.off||(c.off&&c.off.meal===a.off.meal&&c.off.size===a.off.size))&&(!a.dinner||c.dinForce===a.dinner); }
+  if(a.fix&&['pd','dej','din'].indexOf(a.fix.meal)>=0&&Number.isFinite(a.fix.kcal)&&a.fix.kcal>=0&&a.fix.kcal<=2500) o.fix={meal:a.fix.meal,kcal:Math.round(a.fix.kcal/10)*10};
+  if(a.times&&typeof a.times==='object'){ const t={}; ['pd','dej','snack','din'].forEach(k=>{ const x=a.times[k]; if(x&&HHMM.test(x.start||'')) t[k]={start:x.start,end:k!=='snack'&&HHMM.test(x.end||'')?x.end:null}; }); if(Object.keys(t).length) o.times=t; }
+  if(Array.isArray(a.untake)){ const u=a.untake.filter(k=>['pd','dej','snack','din'].indexOf(k)>=0&&!(o.times&&o.times[k])); if(u.length) o.untake=u; }
+  if(a.day&&typeof a.day==='object'){ const d={}, x=a.day; ['wake','bed','bedPrev'].forEach(k=>{ if(HHMM.test(x[k]||'')) d[k]=x[k]; });
+    if(['peu','n','forte'].indexOf(x.faim)>=0) d.faim=x.faim; if(typeof x.soiree==='boolean') d.soiree=x.soiree;
+    if(x.sport===false) d.sport=false; else if(x.sport&&K.SPORT_FR[x.sport.type]) d.sport={type:x.sport.type,dur:Math.min(240,Math.max(15,Math.round(+x.sport.dur||60))),int:K.INT_FR[x.sport.int]?x.sport.int:'mod',time:HHMM.test(x.sport.time||'')?x.sport.time:'18:00'};
+    if(Object.keys(d).length) o.day=d; }
+  if(a.profile&&typeof a.profile==='object'){ const q={}, x=a.profile;
+    if(Number.isFinite(x.weight)&&x.weight>=40&&x.weight<=220) q.weight=Math.round(x.weight*10)/10; if(Number.isFinite(x.ref)&&x.ref>=40&&x.ref<=220) q.ref=Math.round(x.ref*10)/10;
+    if(['perte','maintien','prise'].indexOf(x.goal)>=0) q.goal=x.goal; if(K.PACE[x.pace]) q.pace=x.pace; if(['assis','actif','physique'].indexOf(x.activity)>=0) q.activity=x.activity;
+    if(HHMM.test(x.wake||'')) q.wake=x.wake; if(HHMM.test(x.bed||'')) q.bed=x.bed;
+    ['remove','restore'].forEach(k=>{ if(Array.isArray(x[k])){ const l=x[k].filter(id=>K.PROT[id]); if(l.length) q[k]=l; } });
+    if(Object.keys(q).length) o.profile=q; }
+  return Object.keys(o).length?o:null; }
+const MEAL_FR={pd:'petit-déjeuner',dej:'déjeuner',snack:'snack',din:'dîner'};
+function actLabel(a){ const t=[]; if(a.off) t.push((a.off.meal==='dej'?'déjeuner':'dîner')+' hors plan, '+K.OFF_SIZE[a.off.size].n.toLowerCase()); if(a.dinner) t.push('dîner '+(a.dinner==='light'?'allégé':'minimal')+' ce soir'); if(a.fix) t.push(MEAL_FR[a.fix.meal]+' corrigé à environ '+nf(a.fix.kcal)+' kcal');
+  if(a.times) Object.keys(a.times).forEach(k=>t.push(MEAL_FR[k]+' pris à '+a.times[k].start+(a.times[k].end?', fini à '+a.times[k].end:'')));
+  if(a.untake) a.untake.forEach(k=>t.push(MEAL_FR[k]+' remis à « pas encore pris »'));
+  if(a.day){ const d=a.day; if(d.bedPrev) t.push('couché hier à '+d.bedPrev); if(d.wake) t.push('levé à '+d.wake); if(d.bed) t.push('coucher prévu à '+d.bed); if(d.faim) t.push('faim '+({peu:'faible',n:'normale',forte:'forte'})[d.faim]); if(d.soiree!=null) t.push(d.soiree?'soirée ce soir':'pas de soirée ce soir'); if(d.sport===false) t.push('pas de sport aujourd\'hui'); else if(d.sport) t.push(K.SPORT_FR[d.sport.type].split(' (')[0].toLowerCase()+' '+gap(d.sport.dur)+' à '+d.sport.time); }
+  if(a.profile){ const q=a.profile; if(q.weight) t.push('profil : poids '+String(q.weight).replace('.',',')+' kg'); if(q.goal) t.push('profil : objectif « '+({perte:'perdre du gras',maintien:'maintenir',prise:'prendre du muscle'})[q.goal]+' »'); if(q.ref) t.push('profil : poids visé '+String(q.ref).replace('.',',')+' kg'); if(q.pace) t.push('profil : rythme « '+K.PACE[q.pace].n.toLowerCase()+' »'); if(q.activity) t.push('profil : journées '+({assis:'assises',actif:'actives',physique:'physiques'})[q.activity]); if(q.wake) t.push('profil : réveil habituel '+q.wake); if(q.bed) t.push('profil : coucher habituel '+q.bed); if(q.remove) t.push('profil : sans '+q.remove.map(id=>F[id].n.toLowerCase()).join(', ')); if(q.restore) t.push('profil : de nouveau '+q.restore.map(id=>F[id].n.toLowerCase()).join(', ')); }
+  return t.join(' · '); }
+function profAfter(q){ const d=Object.assign(obDefaults(),JSON.parse(JSON.stringify(S.profile)),{batchDays:S.batch.days,batchDay:(S.batch.start+6)%7}); if(!d.sport) d.sport={type:'',dur:60,int:'mod',n:0}; { const r=S.profile.recal; d.recalOn=!!r; d.recalWake=r?r.wake:''; d.recalEvery=r?recalEvery(r):1; delete d.recal; }
+  ['weight','goal','pace','activity','wake','bed'].forEach(k=>{ if(q[k]!=null) d[k]=q[k]; }); if(q.ref!=null) d.ref=q.ref; else if(q.goal&&q.goal!==S.profile.goal) d.ref='';
+  d.dislikes=(d.dislikes||[]).filter(id=>!(q.restore||[]).includes(id)).concat((q.remove||[]).filter(id=>!(d.dislikes||[]).includes(id)));
+  const keep=S.ob.d; S.ob.d=d; let p=null, err=''; try{ if(!bodyOK(d)) err='ce poids sort des bornes de l\'app'; else if(!goalOK(d)) err='le poids visé ne colle pas avec cet objectif'; else { p=draftProfile(); if(p.coverage!=='soir'&&!K.allowed(p,'lunch').length||p.coverage!=='midi'&&!K.allowed(p,'dinner').length){ p=null; err='il ne resterait plus de protéine pour un de tes repas'; } } }catch(e){ err='réglage impossible'; p=null; } S.ob.d=keep; return {p,err}; }
+function actCurrent(a){ const c=S.day.ctx, T=S.day.T, E=S.day.E; return (!a.off||(c.off&&c.off.meal===a.off.meal&&c.off.size===a.off.size))&&(!a.dinner||c.dinForce===a.dinner)&&(!a.fix||(S.day.adj||{})[a.fix.meal]===a.fix.kcal)
+  &&(!a.times||Object.keys(a.times).every(k=>T[k]===dayMin(pm(a.times[k].start))&&(a.times[k].end==null||E[k]===dayMin(pm(a.times[k].end)))))&&(!a.untake||a.untake.every(k=>T[k]==null))
+  &&(!a.day||Object.keys(a.day).every(k=>k==='sport'?(a.day.sport===false?!c.sport:JSON.stringify(c.sport)===JSON.stringify(a.day.sport)):c[k]===a.day[k]))
+  &&(!a.profile||(['weight','ref','goal','pace','activity','wake','bed'].every(k=>a.profile[k]==null||S.profile[k]===a.profile[k])&&(a.profile.remove||[]).every(id=>(S.profile.dislikes||[]).includes(id))&&(a.profile.restore||[]).every(id=>!(S.profile.dislikes||[]).includes(id)))); }
+/* ce qui s'applique sans bouton : les faits et réglages du jour dits par l'utilisateur. Les décisions du coach sur la suite (hors plan, dîner allégé) restent à valider. */
+const actAuto=a=>!a.off&&!a.dinner&&!a.profile&&(!a.fix||S.day.T[a.fix.meal]!=null);
 function coachApply(i,undo){
-  const m=(S.day.coach||[])[i], c=S.day.ctx; if(!m||!m.act) return; const a=m.act;
-  if(undo){ if(!m.prev) return; c.off=m.prev.off; c.dinForce=m.prev.dinForce; if(m.prev.k){ if(m.prev.T==null){ delete S.day.T[m.prev.k]; delete S.day.E[m.prev.k]; } else { S.day.T[m.prev.k]=m.prev.T; S.day.E[m.prev.k]=m.prev.E; } } delete m.prev; m.done=0; S.notice=null; return; }
-  const k=a.off?a.off.meal:null; m.prev={off:c.off?Object.assign({},c.off):null,dinForce:c.dinForce||null,k,T:k?S.day.T[k]:null,E:k?S.day.E[k]:null};
-  if(a.off){ c.off={meal:a.off.meal,size:a.off.size}; if(S.day.T[k]==null){ S.day.T[k]=nowMin(); S.day.E[k]=nowMin()+15; } }
+  const m=(S.day.coach||[])[i], D=S.day; if(!m||!m.act) return; const a=m.act;
+  if(undo){ if(!m.prev) return; const P=JSON.parse(m.prev); D.T=P.T; D.E=P.E; D.ctx=P.ctx; D.adj=P.adj; D.lb=P.lb; D.rhOk=P.rhOk; if(P.profile){ S.profile=P.profile; D.swap=P.swap; } delete m.prev; m.done=0; S.notice=null; return; }
+  if(a.times){ const fut=Object.keys(a.times).filter(k=>dayMin(pm(a.times[k].start))>nowMin()+5); if(fut.length){ S.notice='Rien n\'a été modifié : '+fut.map(k=>MEAL_FR[k]+' à '+a.times[k].start).join(', ')+', cette heure n\'est pas encore passée.'; m.act=null; return; } }
+  let np=null; if(a.profile){ const r=profAfter(a.profile); if(!r.p){ S.notice='Changement de profil non appliqué : '+r.err+'. Rien n\'a été modifié.'; return; } np=r.p; }
+  m.prev=JSON.stringify(Object.assign({T:D.T,E:D.E,ctx:D.ctx,adj:D.adj||{},lb:D.lb,rhOk:D.rhOk},np?{profile:S.profile,swap:D.swap||{}}:{})); const c=D.ctx, now=nowMin();
+  if(np){ const old=S.profile; S.profile=np; if(old.wake!==np.wake&&c.wake===old.wake) c.wake=np.wake; if(old.bed!==np.bed&&c.bed===old.bed) c.bed=np.bed; if(a.profile.remove||a.profile.restore) D.swap={}; }
+  if(a.off){ const k=a.off.meal; c.off={meal:k,size:a.off.size}; if(D.T[k]==null){ D.T[k]=now; D.E[k]=now+15; } }
   if(a.dinner) c.dinForce=a.dinner;
-  (S.day.coach||[]).forEach((x,j)=>{ if(j!==i&&x.done){ x.done=0; delete x.prev; } });
-  m.done=1; S.notice='Ta journée est à jour : '+actLabel(a)+'. '+(a.off?'L\'écart est compté dans ton Suivi.':'');
+  if(a.fix){ D.adj=D.adj||{}; D.adj[a.fix.meal]=a.fix.kcal; }
+  if(a.day){ const d=a.day; ['wake','bed','bedPrev','faim','soiree'].forEach(k=>{ if(d[k]!=null) c[k]=d[k]; }); if(d.sport===false) c.sport=null; else if(d.sport) c.sport=Object.assign({},d.sport); if(d.wake||d.bed||d.bedPrev) D.rhOk=1; }
+  if(a.untake) a.untake.forEach(k=>{ delete D.T[k]; delete D.E[k]; if(D.adj) delete D.adj[k]; });
+  if(a.times) Object.keys(a.times).forEach(k=>{ const x=a.times[k], st=dayMin(pm(x.start)), en=x.end?dayMin(pm(x.end)):null; if(st>now+5) return; D.T[k]=st; if(k!=='snack'){ if(en!=null&&en>st&&en<=now+5) D.E[k]=en; else if(en==null&&D.E[k]!=null&&D.E[k]>st){} else delete D.E[k]; if(k==='dej') D.lb=!!c.sport; } });
+  (D.coach||[]).forEach((x,j)=>{ if(j!==i&&x.done){ x.done=0; delete x.prev; } });
+  m.done=1; S.notice=(a.profile?'C\'est appliqué : ':'Ta journée est à jour : ')+actLabel(a)+'. '+(a.off?'L\'écart est compté dans ton Suivi.':'')+(a.profile?'Ton plan est recalculé'+(a.profile.goal&&S.profile.goal!=='maintien'?', poids visé '+String(S.profile.ref).replace('.',',')+' kg':'')+'.':'');
 }
 function actHTML(m,i){ if(!m.act) return ''; const a=m.act;
   if(m.done) return '<p class="sm" style="margin:-2px 0 8px"><b>Appliqué à ta journée</b> <span class="muted">· '+actLabel(a)+'</span> · <a href="#" data-a="coachapply|'+i+'|undo">Annuler</a></p>';
   if(actCurrent(a)) return '<p class="sm muted" style="margin:-2px 0 8px">Déjà pris en compte dans ta journée.</p>';
-  return '<p style="margin:0 0 10px"><button class="btn sm" data-a="coachapply|'+i+'">Appliquer à ma journée</button> <span class="sm muted">'+actLabel(a)+'</span></p>'; }
+  return '<div class="act-ask"><p class="sm"><b>À valider.</b> '+actLabel(a)[0].toUpperCase()+actLabel(a).slice(1)+'. Rien n\'est changé tant que tu n\'as pas validé.</p><button class="btn pri block" data-a="coachapply|'+i+'">'+(a.profile?'Appliquer à mon profil':'Appliquer à ma journée')+'</button></div>'; }
 function coachCard(C){
   if(!coachUrl()) return '';
   const th=S.day.coach||[], left=S.day.coachLeft, cm=S.coachMonth&&S.coachMonth.m===new Date().toISOString().slice(0,7)?S.coachMonth.left:null;
@@ -1655,7 +1701,7 @@ async function coachSend(){
   try{
     const r=await fetch(coachUrl()+'/coach',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({uid:S.uid,message:msg,context:coachContext(compute()),history:th.slice(-6).map(m=>({role:m.role,content:m.content.slice(0,1900)}))})});
     const j=await r.json().catch(()=>({}));
-    if(r.ok&&j.reply){ th.push({role:'user',content:msg},Object.assign({role:'assistant',content:j.reply},coachAct(j.action)?{act:coachAct(j.action)}:{})); if(th.length>20) th.splice(0,th.length-20); _coachDraft=''; S.day.coachView='last'; if(j.left!=null) S.day.coachLeft=j.left; }
+    if(r.ok&&j.reply){ th.push({role:'user',content:msg},Object.assign({role:'assistant',content:j.reply},coachAct(j.action)?{act:coachAct(j.action)}:{})); if(th.length>20) th.splice(0,th.length-20); _coachDraft=''; { const li=th.length-1, la=th[li].act; if(la&&actAuto(la)&&!actCurrent(la)) coachApply(li); } S.day.coachView='last'; if(j.left!=null) S.day.coachLeft=j.left; }
     if(j.monthLeft!=null) S.coachMonth={m:new Date().toISOString().slice(0,7),left:j.monthLeft};
     else { _coachErr=j.message||'Le coach n\'a pas pu répondre. Réessaie dans un instant.'; if(j.error==='limit'||j.error==='month') S.day.coachLeft=0; }
   }catch(e){ _coachErr='Pas de connexion au coach. Ton plan reste valable : vérifie ta connexion et réessaie.'; }
@@ -1729,13 +1775,13 @@ function renderNow(){
     '<details style="margin-top:8px"><summary class="sm">Comment ces heures sont calculées</summary><div class="sm muted" style="margin-top:8px"><p><b>Par ordre d\'impact :</b> 1. le contenu et la quantité des repas, extras compris · 2. un rythme régulier · 3. un dîner terminé bien avant le coucher · 4. de vraies pauses entre les repas.</p><p>Le petit-déj suit ton réveil, le déjeuner garde ses distances avec lui, le snack n\'apparaît que s\'il reste assez de temps avant le dîner, et le dîner se cale sur ton coucher de ce soir.</p><p>Solide : la marge entre dîner et coucher, la régularité. Les minutes exactes sont une convention du système : un quart d\'heure d\'écart ne change rien.</p></div></details></div>';
   if(mealsLeft) h+=wakeCard(C);
   h+=stats;
-  h+='<details class="card tight" '+(S.ctxOpen?'open':'')+' data-keep="ctxOpen"><summary><span>Aujourd\'hui est différent ?</span><span class="muted sm" style="font-weight:400;margin-left:auto;margin-right:8px">'+([sp?'sport':'',ctx.soiree?'soirée':'',ctx.off?'hors plan':'',ctx.faim!=='n'?'faim '+ctx.faim:''].filter(Boolean).join(' · ')||'sport, horaires, sortie')+'</span></summary>'+
-    '<p class="sm muted">Signale ce qui change aujourd\'hui : l\'app adapte tes repas et tes horaires. Tout revient à la normale demain.</p>'+
+  h+='<details class="card tight" '+(S.ctxOpen?'open':'')+' data-keep="ctxOpen"><summary><span class="sum2"><span>Aujourd\'hui est différent ?</span><small>'+([sp?'sport':'',ctx.soiree?'soirée':'',ctx.off?'hors plan':'',ctx.faim!=='n'?'faim '+(ctx.faim==='peu'?'faible':'forte'):''].filter(Boolean).join(' · ')||'Faim, sport, sortie, repas hors plan')+'</small></span></summary>'+
+    '<p class="sm muted">Signale ce qui change aujourd\'hui : l\'app adapte tes repas. Tout revient à la normale demain.</p>'+
 
     '<div class="field"><label>Faim aujourd\'hui</label>'+seg('day.ctx.faim',[['peu','Peu'],['n','Normale'],['forte','Forte']],ctx.faim,'set')+'<span class="hint">Peu : dîner allégé. Forte : plus de protéine au déjeuner.</span></div>'+
-    '<div class="field"><label>Sport aujourd\'hui <span class="muted" style="font-weight:400">déclenche le booster : du féculent en plus autour de la séance</span></label><select data-b="sporttype"><option value="">Aucun</option>'+Object.keys(K.SPORT_FR).map(k=>'<option value="'+k+'"'+(sp&&sp.type===k?' selected':'')+'>'+K.SPORT_FR[k]+'</option>').join('')+'</select></div>'+
-    (sp?'<div class="field"><label>Durée</label>'+seg('day.ctx.sport.dur',[[30,'30 min'],[60,'1 h'],[90,'1 h 30'],[120,'2 h']],sp.dur,'setn')+'</div><div class="field"><label>Intensité</label>'+seg('day.ctx.sport.int',[['low','Faible'],['mod','Modérée'],['high','Forte']],sp.int,'set')+'</div><div class="field"><label>Heure de début</label><input type="time" data-b="day.ctx.sport.time" value="'+sp.time+'"></div>':'')+
-    '<div class="toggle"><div><b style="font-size:14px">Soirée ou repas social ce soir</b><div class="muted sm">Sortie, restaurant, apéro.</div></div><label class="switch"><input type="checkbox" data-b="day.ctx.soiree" '+(ctx.soiree?'checked':'')+'><i></i></label></div>'+
+    '<div class="field"><label>Sport aujourd\'hui</label><select class="boxed" data-b="sporttype"><option value="">Aucun</option>'+Object.keys(K.SPORT_FR).map(k=>'<option value="'+k+'"'+(sp&&sp.type===k?' selected':'')+'>'+K.SPORT_FR[k]+'</option>').join('')+'</select><span class="hint">Une séance déclenche le booster : du féculent en plus autour de l\'effort.</span></div>'+
+    (sp?'<div class="field"><label>Durée</label>'+seg('day.ctx.sport.dur',[[30,'30 min'],[60,'1 h'],[90,'1 h 30'],[120,'2 h']],sp.dur,'setn')+'</div><div class="field"><label>Intensité</label>'+seg('day.ctx.sport.int',[['low','Faible'],['mod','Modérée'],['high','Forte']],sp.int,'set')+'</div><div class="field"><label>Heure de début</label><input class="boxed" type="time" data-b="day.ctx.sport.time" value="'+sp.time+'"></div>':'')+
+    '<div class="field"><label>Soirée ou repas social ce soir</label><div class="seg"><button data-a="soiree|0" class="'+(ctx.soiree?'':'on')+'">Non</button><button data-a="soiree|1" class="'+(ctx.soiree?'on':'')+'">Oui</button></div><span class="hint">Sortie, restaurant, apéro : la soirée compte comme ton dîner.</span></div>'+
     '<div class="field"><label>J\'ai mangé hors plan</label>'+seg('offmeal',[['','Non'],['dej','Ce midi'],['din','Ce soir']],ctx.off?ctx.off.meal:'','off')+
     (ctx.off?'<div style="margin-top:8px">'+seg('offsize',Object.keys(K.OFF_SIZE).map(k=>[k,K.OFF_SIZE[k].n]),ctx.off.size,'off')+'</div><span class="hint">Léger : salade, soupe, sandwich simple. Normal : plat du jour. Copieux : plat + dessert, burger-frites, plat en sauce avec riz. Très copieux : menu complet, pizza entière + dessert, alcool.</span>':'')+'</div></details>';
   h+='<p class="foot">Keystone est réservé aux adultes (18 ans et plus) et ne remplace pas un avis médical.</p>';
@@ -2319,6 +2365,7 @@ document.addEventListener('click',ev=>{
     case 'coachmic': coachMic(); return;
     case 'ideas': S.ideasSeen=today(); break;
     case 'rhok': S.day.rhOk=1; break;
+    case 'soiree': S.day.ctx.soiree=a[1]==='1'; break;
     case 'coachapply': coachApply(+a[1],a[2]==='undo'); break;
     case 'coachview': S.day.coachView=a[1]; break;
     case 'coachq': _coachDraft=COACH_Q[+a[1]]||''; render(); { const t=document.getElementById('coachIn'); if(t){ t.focus(); t.setSelectionRange(t.value.length,t.value.length); } } return;
