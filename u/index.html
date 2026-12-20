@@ -254,6 +254,10 @@ td b{font-weight:600}
 .sched .mt input[type=time]{width:100%;min-width:0;box-sizing:border-box;font-family:var(--serif);font-size:22px}
 .sched .mt,.sched .mt *{text-decoration:none}
 
+/* ---------- poids d'un repas dans la journée ---------- */
+.sched .cost{display:block;font-size:11.5px;line-height:1.4;margin-top:3px;color:var(--muted);font-variant-numeric:lining-nums tabular-nums}
+.sched .cost.lost{color:var(--rouge);font-weight:500}
+
 </style>
 </head>
 <body>
@@ -915,7 +919,7 @@ if(typeof module!=='undefined') module.exports=KS;
 (function(){
 "use strict";
 const K=KS, pm=K.pm, fm=K.fm, F=K.FOODS;
-const KEY='keystone_u_v1', VERSION='1.49';
+const KEY='keystone_u_v1', VERSION='1.50';
 /* ---------- réglages de mise sur le marché (vides = app ouverte à tous) ----------
    payUrl      : lien de paiement (ex. lien Stripe). Vide = aucun accès payant.
    price       : libellé du prix affiché, ex. « 9 € par mois ».
@@ -1441,9 +1445,14 @@ function schedRow(C,k,label,sub){
   if(st==='run') note='en cours depuis '+gap(now-T[k])+' · appuie à la fin';
   if(st==='done'&&k!=='snack'&&E[k]!=null) note=gap(E[k]-T[k])+' à table'+(E[k]-T[k]<10?' · trop vite : vise 15 à 20 min':'');
   if(st==='done'&&k==='snack') note='pris à '+fm(T[k]);
+  /* ce que pèse le repas dans la journée : dit en clair quand il saute, rappelé tant qu'il reste à prendre */
+  const mk=k==='snack'||(k==='pd'&&sc.noPd)?null:(k==='pd'?C.base.pd:(k==='dej'?C.dej:C.dinShown)), kc=mk&&mk.target?Math.round(mk.target.kcal/10)*10:0, pc=kc&&C.kcal?Math.round(kc/C.kcal*100):0;
+  let cost='';
+  if(kc&&pc){ if(gone) cost='<span class="cost lost">−'+nf(kc)+' kcal, soit '+pc+' % de l\'énergie de ta journée. On ne compense pas.</span>';
+    else if(!st) cost='<span class="cost">'+nf(kc)+' kcal · '+pc+' % de ta journée</span>'; }
   const nx=!st&&!gone&&nextMeal(C)===k, state=st==='done'?'done':(st==='run'?'run':(gone?'gone':(nx?(now>sc[k]+10?'late':'next'):'')));
   const word={done:'pris',run:'en cours',gone:'sauté',next:'prochain',late:'en retard'}[state]||'';
-  return '<div class="sched'+(gone?' gone':'')+(state?' is-'+state:'')+'"><div class="t">'+fm(sc[k])+'</div><div class="d"><b>'+label+'</b>'+(word?'<i class="st '+state+'">'+word+'</i>':'')+'<small>'+note+'</small></div><button class="chk '+(st||(state==='late'||state==='next'?state:''))+'" data-a="tap|'+k+'" aria-label="'+label+(word?', '+word:'')+'">'+(st==='done'?'<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>':'')+'</button>'+
+  return '<div class="sched'+(gone?' gone':'')+(state?' is-'+state:'')+'"><div class="t">'+fm(sc[k])+'</div><div class="d"><b>'+label+'</b>'+(word?'<i class="st '+state+'">'+word+'</i>':'')+'<small>'+note+'</small>'+cost+'</div><button class="chk '+(st||(state==='late'||state==='next'?state:''))+'" data-a="tap|'+k+'" aria-label="'+label+(word?', '+word:'')+'">'+(st==='done'?'<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>':'')+'</button>'+
     ((k==='pd'&&sc.noPd)||(k==='din'&&C.ctx.soiree)||(!st&&!gone&&_mt!==k&&sc[k]>now+60)?'':(_mt===k?mtForm(k):'<a href="#" class="mt-l" data-a="mt|'+k+'">'+(st?'Modifier l\'heure':(k==='snack'?'Déjà pris ? Saisir l\'heure':'Déjà mangé ? Saisir l\'heure'))+'</a>'))+'</div>';
 }
 /* ---------- coach en langage naturel : le message et le plan du jour partent vers le service intermédiaire, jamais de clé ici ---------- */
