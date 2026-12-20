@@ -971,7 +971,7 @@ if(typeof module!=='undefined') module.exports=KS;
 (function(){
 "use strict";
 const K=KS, pm=K.pm, fm=K.fm, F=K.FOODS;
-const KEY='keystone_u_v1', VERSION='1.70';
+const KEY='keystone_u_v1', VERSION='1.71';
 /* ---------- réglages de mise sur le marché (vides = app ouverte à tous) ----------
    payUrl      : lien de paiement (ex. lien Stripe). Vide = aucun accès payant.
    price       : libellé du prix affiché, ex. « 9 € par mois ».
@@ -1517,7 +1517,8 @@ function schedRow(C,k,label,sub){
   kc=Math.round(mkc/10)*10, pc=kc&&C.kcal?Math.round(kc/C.kcal*100):0;
   let cost='';
   if(kc&&pc){ if(gone) cost='<span class="cost lost">−'+nf(kc)+' kcal, soit '+pc+' % de l\'énergie de ta journée. On ne compense pas.</span>';
-    else if(!(k==='dej'&&C.off&&C.off.meal==='dej')&&!(k==='din'&&C.off&&C.off.meal==='din')){ const ad=(S.day.adj||{})[k];
+    else if((S.day.adj||{})[k]==null&&C.off&&C.off.meal===k&&C.off.est){ cost='<span class="cost'+(st==='done'?' got':'')+'">hors plan · environ '+nf(C.off.est)+' kcal · '+Math.round(C.off.est/C.kcal*100)+' % de ta journée</span><span class="cost">estimation d\'après la taille déclarée, au lieu de '+nf(kc)+' kcal prévues</span>'; }
+    else { const ad=(S.day.adj||{})[k];
       cost=ad!=null&&S.day.T[k]!=null?'<span class="cost got">environ '+nf(ad)+' kcal · '+Math.round(ad/C.kcal*100)+' % de ta journée</span><span class="cost">au lieu de '+nf(kc)+' kcal prévues · corrigé avec le coach. On ne compense pas.</span>'
         :'<span class="cost'+(st==='done'?' got':'')+'">'+nf(kc)+' kcal · '+pc+' % de ta journée</span>'; } }
   if(k==='snack'&&!C.col&&!gone) cost='<span class="cost">en option, en plus des repas de ton plan</span>';
