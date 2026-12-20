@@ -287,7 +287,8 @@ function collation(p,kcal){
 function ownMeal(T,sh,type){ const tk=T.kcal*sh[0], tp=T.p*sh[1]; return {type:type||'own',items:[],mac:{kcal:tk,p:tp,g:0,l:0,f:0},target:{kcal:tk,p:tp}}; }
 function mealOf(t,F,extra){ const items=tplBuild(t,F.ep,F.f), m=sum(items); return Object.assign({type:'ks',items,mac:m,target:{kcal:m.kcal,p:m.p}},extra||{}); }
 /* format vendu en magasin : si la tranche déclarée par l'utilisateur reste proche de sa portion, le repas s'y cale plutôt que de faire couper */
-const CUT_UNIT={beef:[100,125,130]};   // steaks hachés : 100 g en surgelé, 125 à 130 g en frais
+/* poids des pièces vendues en magasin, relevés sur fiches produit le 20 déc. 2026 (fiche 10). Le saumon n'y est pas : son pavé varie de 100 à 150 g selon l'enseigne, l'utilisateur l'indique. */
+const CUT_UNIT={beef:[100,125,130],cod:[100],turkey:[120],shrimp:[100,150,200],tuna:[140],sardine:[95],tofu:[200,125],tempeh:[170,200],seitan:[160,85]};
 const CUT_STD={chicken:150};   // format le plus courant en magasin : deux escalopes de 150 g par barquette
 function cutFit(meal,p){ const c=Object.assign({},CUT_STD,p.cut); if(!meal||meal.type!=='ks') return meal; let hit=false;
   const items=meal.items.map(i=>{ if(i.role!=='prot') return i; const w=+c[i.food]||0;
