@@ -787,7 +787,8 @@ function schedule(p,ctx,T,E,now){
   const late=!noPd && (bed-wake<760);
   const pdPlan=wake+25;
   const pd=T.pd!=null?T.pd:pdPlan;
-  const pdEnd=(T.pd!=null&&E.pd!=null)?E.pd:pd+D;
+  const Dpd=(ctx.dur&&ctx.dur.pd)||D, Ddej=(ctx.dur&&ctx.dur.dej)||D;   // durée habituelle du repas quand l'app la connaît, sinon 15 min
+  const pdEnd=(T.pd!=null&&E.pd!=null)?E.pd:pd+Dpd;
   const pdSkip=noPd || (T.pd==null&&late);
   const lunchHab=pm(p.lunch||'13:00')+Math.max(0,shiftAM);
   let dejPlan = pdSkip ? Math.max(wake+(noPd?150:40), noPd?lunchHab:Math.min(lunchHab,wake+40)) : Math.max(lunchHab, pd+(p.fixedMeals?150:210), pdEnd+(p.fixedMeals?135:195));   // heure imposée : écart minimal réduit à 2 h 30
@@ -799,7 +800,7 @@ function schedule(p,ctx,T,E,now){
   let dejReco=pdGone?dejPlan-60:dejPlan;
   dejReco=Math.min(dejReco, dinPlan-270);
   const dej=T.dej!=null?T.dej:dejReco;
-  const dejEnd=(T.dej!=null&&E.dej!=null)?E.dej:dej+D;
+  const dejEnd=(T.dej!=null&&E.dej!=null)?E.dej:dej+Ddej;
   const dejStartMax=dinPlan-270;
   const dejHardMax=Math.max(dejReco+30, Math.min(dejReco+210, dinPlan-180));
   const dejGone=T.dej==null && now>dejHardMax;
@@ -932,7 +933,7 @@ if(typeof module!=='undefined') module.exports=KS;
 (function(){
 "use strict";
 const K=KS, pm=K.pm, fm=K.fm, F=K.FOODS;
-const KEY='keystone_u_v1', VERSION='1.59';
+const KEY='keystone_u_v1', VERSION='1.60';
 /* ---------- réglages de mise sur le marché (vides = app ouverte à tous) ----------
    payUrl      : lien de paiement (ex. lien Stripe). Vide = aucun accès payant.
    price       : libellé du prix affiché, ex. « 9 € par mois ».
@@ -988,7 +989,7 @@ function recalAdvance(s){
 function rollover(s){
   if(!s.day||s.day.date!==today()){
     recalAdvance(s);
-    if(s.day&&s.profile){ const n=['pd','dej','din'].filter(k=>s.day.T&&s.day.T[k]!=null).length; if(n||s.log[s.day.date]) s.log[s.day.date]=Object.assign({},s.log[s.day.date],{meals:n,off:s.day.ctx&&s.day.ctx.off?1:0,offSur:s.day.ctx&&s.day.ctx.off&&s.day.offSur!=null?s.day.offSur:null,slept:s.day.rhOk&&s.day.slept?s.day.slept:null,sw:Object.keys(s.day.swap||{}).filter(k=>s.day.swap[k]).length}); }
+    if(s.day&&s.profile){ const n=['pd','dej','din'].filter(k=>s.day.T&&s.day.T[k]!=null).length; if(n||s.log[s.day.date]) s.log[s.day.date]=Object.assign({},s.log[s.day.date],{meals:n,off:s.day.ctx&&s.day.ctx.off?1:0,offSur:s.day.ctx&&s.day.ctx.off&&s.day.offSur!=null?s.day.offSur:null,slept:s.day.rhOk&&s.day.slept?s.day.slept:null,dur:(()=>{ const o={}; ['pd','dej','din'].forEach(k=>{ const t=s.day.T&&s.day.T[k], e=s.day.E&&s.day.E[k]; if(t!=null&&e!=null&&e-t>=5&&e-t<=150) o[k]=e-t; }); return Object.keys(o).length?o:null; })(),sw:Object.keys(s.day.swap||{}).filter(k=>s.day.swap[k]).length}); }
     const prevDay=s.day&&s.day.date, prevBed=s.day&&s.day.ctx&&s.day.ctx.bed; s.day=newDay(s.profile); if(prevBed&&s.profile) s.day.ctx.bedPrev=prevBed;   // le coucher prévu hier soir devient le « couché hier » proposé ce matin
     s.sim=null; s.mealDay=null;
     if(s.nextWake&&s.profile){ if(s.nextWake.on===prevDay) s.day.ctx.wake=s.nextWake.wake; delete s.nextWake; }   // le lever conseillé la veille devient l'heure proposée ce matin
@@ -1039,7 +1040,11 @@ function macroHTML(m,t){
 }
 
 /* ---------- calcul de la journée ---------- */
-function ctxOf(){ return S.day.ctx; }
+/* durée habituelle de chaque repas, apprise des pointages début / fin (médiane des 14 derniers jours, dès 2 repas mesurés) */
+function mealDur(k){ const v=[]; lastDays(14).forEach(d=>{ const l=S.log[d]; if(l&&l.dur&&l.dur[k]) v.push(l.dur[k]); });
+  const t=S.day.T&&S.day.T[k], e=S.day.E&&S.day.E[k]; if(t!=null&&e!=null&&e-t>=5&&e-t<=150) v.push(e-t);
+  if(v.length<2) return null; v.sort((a,b)=>a-b); const m=v.length%2?v[(v.length-1)/2]:(v[v.length/2-1]+v[v.length/2])/2; return Math.max(15,Math.min(90,Math.round(m/5)*5)); }
+function ctxOf(){ const c=S.day.ctx, dur={}; ['pd','dej','din'].forEach(k=>{ const m=mealDur(k); if(m) dur[k]=m; }); return Object.assign({},c,{dur}); }
 function compute(){
   const p=S.profile, d=dow(), now=nowMin(), ctx=ctxOf();
   const ov={}; if(S.day.swap.dej) ov.lunchProt=S.day.swap.dej; if(S.day.swap.din) ov.dinProt=S.day.swap.din;
@@ -1357,7 +1362,7 @@ function mealCard(C,k){
   const m=k==='pd'?C.base.pd:(k==='dej'?C.dej:C.dinShown), t=sc[k];
   const running=S.day.T[k]!=null&&S.day.E[k]==null;
   const c={tone:'go',primary:true,ic:ics[k],title:names[k],when:running?'en cours':(now<t-5?'dans '+gap(t-now):'maintenant'),lines:[],html:'',btn:running?['tap|'+k,'J\'ai terminé']:['tap|'+k,'Je commence']};
-  if(running){ c.tone='adjust'; c.lines.push('À table depuis <b>'+gap(now-S.day.T[k])+'</b>. Vise 15 à 20 min, petites bouchées. Appuie quand tu as fini.'); }
+  if(running){ c.tone='adjust'; c.lines.push('À table depuis <b>'+gap(now-S.day.T[k])+'</b>. '+((C.ctx.dur&&C.ctx.dur[k]>25)?'Prends ton temps, petites bouchées : manger lentement joue pour toi.':'Vise au moins 15 à 20 min, petites bouchées.')+' Appuie quand tu as fini.'); }
   if(m.type==='own'||m.type==='free'){
     c.lines.push(m.type==='free'?'<b>Repas libre cadré.</b> Ce que tu veux, où tu veux, sans culpabilité. Repère : ≈ '+nf(m.target.kcal*1.3)+' kcal, une vraie source de protéines, tu t\'arrêtes à satiété.':'<b>Repas hors système.</b> Repère : ≈ '+nf(m.target.kcal)+' kcal et '+nf(m.target.p)+' g de protéines.');
     if(m.type==='own') c.lines.push(k==='pd'?'Garde des protéines ('+[K.dietOK('egg',C.p)?'œufs':'',K.has(C.p,'milk')?'yaourt de soja':'skyr, fromage blanc'].filter(Boolean).join(', ')+') et évite le sucré seul : c\'est lui qui crée le creux de 11 h.':ownGuide(C.p));
@@ -1448,16 +1453,17 @@ function mtSave(k){ const gs=id=>{ const e=document.getElementById(id); return e
   if(e!=null&&e<=s){ _mtErr='La fin doit venir après le début.'; return; }
   if(e!=null&&e>now+5){ _mtErr='L\'heure de fin n\'est pas encore passée.'; return; }
   S.day.T[k]=s; if(k!=='snack'){ if(e!=null) S.day.E[k]=e; else delete S.day.E[k]; if(k==='dej') S.day.lb=!!S.day.ctx.sport; } _mt=null; _mtV=null; }
+const startBy=(C,k,lim)=>{ const m=C.ctx.dur&&C.ctx.dur[k]; return m&&m>MEAL_D?' · tu mets en général '+gap(m)+' : commence avant <b>'+fm(lim-m)+'</b>':''; };
 const MEAL_D=20;   // durée d'un repas, pour passer d'une heure limite de début à une heure limite de fin
 function schedRow(C,k,label,sub){
   const sc=C.sc, T=S.day.T, E=S.day.E, now=C.now;
   const st=T[k]!=null?(E[k]!=null||k==='snack'?'done':'run'):'';
   let gone=false, note=sub;
-  if(k==='pd'){ if(sc.pdSkip){ gone=true; note=sc.noPd?'pas de petit-déj dans ta formule':'réveil tardif : sauté'; } else if(sc.pdGone){ gone=true; note='heure limite dépassée : mieux vaut le sauter. Déjeuner avancé.'; } else if(!st) note='à finir avant <b>'+fm(sc.pdStartMax+MEAL_D)+'</b> · passé cette heure, on le saute'; }
-  if(k==='dej'){ if(sc.dejGone&&!st){ gone=true; note='heure limite dépassée : mieux vaut le sauter. Un pont, puis dîner complet.'; } else if(!st) note=(sub?sub+' · ':'')+'à finir avant <b>'+fm(sc.dejHardMax+MEAL_D)+'</b> · passé cette heure, on le saute'+(sc.dejStartMax+MEAL_D<sc.dejHardMax?' · fini après '+fm(sc.dejStartMax+MEAL_D)+' : dîner allégé':''); }
+  if(k==='pd'){ if(sc.pdSkip){ gone=true; note=sc.noPd?'pas de petit-déj dans ta formule':'réveil tardif : sauté'; } else if(sc.pdGone){ gone=true; note='heure limite dépassée : mieux vaut le sauter. Déjeuner avancé.'; } else if(!st) note='à finir avant <b>'+fm(sc.pdStartMax+MEAL_D)+'</b>'+startBy(C,'pd',sc.pdStartMax+MEAL_D)+' · passé cette heure, on le saute'; }
+  if(k==='dej'){ if(sc.dejGone&&!st){ gone=true; note='heure limite dépassée : mieux vaut le sauter. Un pont, puis dîner complet.'; } else if(!st) note=(sub?sub+' · ':'')+'à finir avant <b>'+fm(sc.dejHardMax+MEAL_D)+'</b>'+startBy(C,'dej',sc.dejHardMax+MEAL_D)+' · passé cette heure, on le saute'+(sc.dejStartMax+MEAL_D<sc.dejHardMax?' · fini après '+fm(sc.dejStartMax+MEAL_D)+' : dîner allégé':''); }
   if(k==='snack'&&C.col&&!st){ note='comprise dans ton plan'; }
   else if(k==='snack'){ if(!sc.snackRoom&&!sc.snackMini&&!st){ gone=true; note='dîner trop proche : sauté'; } else if(!st) note=(sc.snackMini?'version mini':'optionnel')+' · jusqu\'à '+fm(sc.snackMax); }
-  if(k==='din'){ if(!st){ if(C.ctx.soiree) note='soirée : compte comme dîner'; else if(C.mode==='skip'){ gone=true; note='heure limite dépassée : mieux vaut le sauter, ton sommeil passe avant.'; } else note=({base:'',boost:'récupération · ',light:'allégé · ',minimal:'minimal · '}[C.mode]||'')+(C.mode==='base'||C.mode==='boost'?'complet si fini avant <b>'+fm(sc.L.endFull)+'</b> · ':'')+'à finir au plus tard à <b>'+fm(sc.L.skip+MEAL_D)+'</b>, sinon on le saute'; } }
+  if(k==='din'){ if(!st){ if(C.ctx.soiree) note='soirée : compte comme dîner'; else if(C.mode==='skip'){ gone=true; note='heure limite dépassée : mieux vaut le sauter, ton sommeil passe avant.'; } else note=({base:'',boost:'récupération · ',light:'allégé · ',minimal:'minimal · '}[C.mode]||'')+(C.mode==='base'||C.mode==='boost'?'complet si fini avant <b>'+fm(sc.L.endFull)+'</b> · ':'')+'à finir au plus tard à <b>'+fm(sc.L.skip+MEAL_D)+'</b>'+startBy(C,'din',C.mode==='base'||C.mode==='boost'?sc.L.endFull:sc.L.skip+MEAL_D)+', sinon on le saute'; } }
   if(st==='run'){ const lim=k==='pd'?sc.pdStartMax+MEAL_D:(k==='dej'?sc.dejHardMax+MEAL_D:(k==='din'?sc.L.skip+MEAL_D:null)); note='en cours depuis '+gap(now-T[k])+' · appuie à la fin'+(lim!=null?(now>lim?' · heure limite dépassée, termine maintenant':' · à finir avant <b>'+fm(lim)+'</b>'):''); }
   if(st==='done'&&k!=='snack'&&E[k]!=null) note=gap(E[k]-T[k])+' à table'+(E[k]-T[k]<10?' · trop vite : vise 15 à 20 min':'');
   if(st==='done'&&k==='snack') note='pris à '+fm(T[k]);
@@ -2170,7 +2176,7 @@ function tap(k){
   const T=S.day.T, E=S.day.E, now=nowMin();
   if(k==='snack'){ if(T.snack!=null) delete T.snack; else T.snack=now; return; }
   if(T[k]==null){ T[k]=now; delete E[k]; if(k==='dej') S.day.lb=!!S.day.ctx.sport; }
-  else if(E[k]==null){ E[k]=(now-T[k]>90||now<=T[k])?T[k]+15:now; }
+  else if(E[k]==null){ const hab=mealDur(k)||15; E[k]=(now-T[k]>Math.max(120,hab*2)||now<=T[k])?T[k]+hab:now; }
   else { delete T[k]; delete E[k]; }
 }
 /* une seule rubrique du profil modifiée : on enregistre et on revient au Profil, sans refaire le parcours */

@@ -501,7 +501,8 @@ function schedule(p,ctx,T,E,now){
   const late=!noPd && (bed-wake<760);
   const pdPlan=wake+25;
   const pd=T.pd!=null?T.pd:pdPlan;
-  const pdEnd=(T.pd!=null&&E.pd!=null)?E.pd:pd+D;
+  const Dpd=(ctx.dur&&ctx.dur.pd)||D, Ddej=(ctx.dur&&ctx.dur.dej)||D;   // durée habituelle du repas quand l'app la connaît, sinon 15 min
+  const pdEnd=(T.pd!=null&&E.pd!=null)?E.pd:pd+Dpd;
   const pdSkip=noPd || (T.pd==null&&late);
   const lunchHab=pm(p.lunch||'13:00')+Math.max(0,shiftAM);
   let dejPlan = pdSkip ? Math.max(wake+(noPd?150:40), noPd?lunchHab:Math.min(lunchHab,wake+40)) : Math.max(lunchHab, pd+(p.fixedMeals?150:210), pdEnd+(p.fixedMeals?135:195));   // heure imposée : écart minimal réduit à 2 h 30
@@ -513,7 +514,7 @@ function schedule(p,ctx,T,E,now){
   let dejReco=pdGone?dejPlan-60:dejPlan;
   dejReco=Math.min(dejReco, dinPlan-270);
   const dej=T.dej!=null?T.dej:dejReco;
-  const dejEnd=(T.dej!=null&&E.dej!=null)?E.dej:dej+D;
+  const dejEnd=(T.dej!=null&&E.dej!=null)?E.dej:dej+Ddej;
   const dejStartMax=dinPlan-270;
   const dejHardMax=Math.max(dejReco+30, Math.min(dejReco+210, dinPlan-180));
   const dejGone=T.dej==null && now>dejHardMax;
