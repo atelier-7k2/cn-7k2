@@ -287,10 +287,15 @@ function collation(p,kcal){
 function ownMeal(T,sh,type){ const tk=T.kcal*sh[0], tp=T.p*sh[1]; return {type:type||'own',items:[],mac:{kcal:tk,p:tp,g:0,l:0,f:0},target:{kcal:tk,p:tp}}; }
 function mealOf(t,F,extra){ const items=tplBuild(t,F.ep,F.f), m=sum(items); return Object.assign({type:'ks',items,mac:m,target:{kcal:m.kcal,p:m.p}},extra||{}); }
 /* format vendu en magasin : si la tranche déclarée par l'utilisateur reste proche de sa portion, le repas s'y cale plutôt que de faire couper */
+const CUT_UNIT={beef:[100,125]};   // steaks hachés : vendus par pièces de 100 ou 125 g
 const CUT_STD={chicken:150};   // format le plus courant en magasin : deux escalopes de 150 g par barquette
 function cutFit(meal,p){ const c=Object.assign({},CUT_STD,p.cut); if(!meal||meal.type!=='ks') return meal; let hit=false;
-  const items=meal.items.map(i=>{ const w=i.role==='prot'?+c[i.food]:0; if(w&&w!==i.g&&w>=i.g*0.85&&w<=i.g*1.3){ hit=true; return Object.assign({},i,{g:w,cutFrom:i.g}); } return i; });
-  if(!hit) return meal; const m=sum(items); return Object.assign({},meal,{items,mac:m,target:{kcal:m.kcal,p:m.p}}); }
+  const items=meal.items.map(i=>{ if(i.role!=='prot') return i; const w=+c[i.food]||0;
+    if(w&&w>=i.g*0.85&&w<=i.g*1.3){ if(w===i.g) return i; hit=true; return Object.assign({},i,{g:w,cutFrom:i.g}); }
+    const U=CUT_UNIT[i.food]; if(U&&c[i.food]==null){ let best=null; U.forEach(u=>{ for(let n=1;n<=4;n++){ const t=n*u; if(t>=i.g*0.85&&t<=i.g*1.3){ const d=Math.abs(t-i.g); if(!best||d<best.d) best={d,n,u,t}; } } });
+      if(best){ if(best.t!==i.g) hit=true; return Object.assign({},i,{g:best.t,units:{n:best.n,u:best.u}},best.t!==i.g?{cutFrom:i.g}:{}); } }
+    return i; });
+  if(!hit) return items.some(i=>i.units)?Object.assign({},meal,{items}):meal; const m=sum(items); return Object.assign({},meal,{items,mac:m,target:{kcal:m.kcal,p:m.p}}); }
 function breakfast(p,T,F){
   if(p.breakfast==='none') return null;
   if(p.breakfast==='own') return ownMeal(T,shares(p).pd);
@@ -567,7 +572,7 @@ function batch(p,opt){
         push(it.food,it.g);
         const batchable=(it.role==='legume'||it.role==='starch'||(it.role==='veg'&&k==='din')) && k!=='pd';
         if(batchable){ if(!cook[it.food]) cook[it.food]={food:it.food,raw:0,n:0,meal:k}; cook[it.food].raw+=it.g; cook[it.food].n++; }
-        if(it.role==='prot'&&PROT[it.food]&&k!=='pd'){ const id=it.food; if(!prot[id]) prot[id]={food:id,g:0,n:0,days:[],ps:[]}; prot[id].g+=it.g; prot[id].n++; prot[id].ps.push(it.g); if(it.cutFrom){ prot[id].fit=(prot[id].fit||0)+1; } prot[id].plan=(prot[id].plan||[]).concat([it.cutFrom||it.g]); prot[id].days.push((k==='dej'?'midi ':'soir ')+DOW[dow]); }
+        if(it.role==='prot'&&PROT[it.food]&&k!=='pd'){ const id=it.food; if(!prot[id]) prot[id]={food:id,g:0,n:0,days:[],ps:[]}; prot[id].g+=it.g; prot[id].n++; prot[id].ps.push(it.g); if(it.cutFrom){ prot[id].fit=(prot[id].fit||0)+1; } if(it.units){ prot[id].units=(prot[id].units||[]).concat([it.units]); } prot[id].plan=(prot[id].plan||[]).concat([it.cutFrom||it.g]); prot[id].days.push((k==='dej'?'midi ':'soir ')+DOW[dow]); }
       });
       if(k!=='pd'){ const content=m.items.filter(it=>it.role==='legume'||it.role==='starch'||(it.role==='veg'&&k==='din')).map(it=>({food:it.food,g:it.g,cooked:cookedOf(it.food,it.g)})), keep=keepOf(content);
         boxes.push({label:(k==='dej'?'DEJ':'DIN')+'-'+DOW[dow],meal:k,dow,keep,store:i<keep?'frigo':'congélo',content}); }

@@ -5,7 +5,7 @@
 (function(){
 "use strict";
 const K=KS, pm=K.pm, fm=K.fm, F=K.FOODS;
-const KEY='keystone_u_v1', VERSION='1.74';
+const KEY='keystone_u_v1', VERSION='1.75';
 /* ---------- réglages de mise sur le marché (vides = app ouverte à tous) ----------
    payUrl      : lien de paiement (ex. lien Stripe). Vide = aucun accès payant.
    price       : libellé du prix affiché, ex. « 9 € par mois ».
@@ -969,20 +969,22 @@ const URG_STOCK=p=>{ const ok=id=>K.dietOK(id,p), gl=!K.has(p,'gluten'), o=[];
   if(ok('egg')){ o.push(['egg','Œufs','6']); if((!K.has(p,'milk')&&p.diet!=='vegan')) o.push(['skyr','Skyr nature','1 grand pot']); } else if(ok('tofu')) o.push(['tofu','Tofu ferme nature','2 blocs']); return o; };
 /* courses : viandes et poissons annoncés en portions prêtes, pour ne rien avoir à couper ni à peser au moment du repas */
 const PORTION_HOW={chicken:'en escalopes : demande ces tranches au boucher, ou prends la barquette la plus proche',turkey:'en escalopes : demande ces tranches au boucher, ou prends la barquette la plus proche',
-  beef:'en steaks hachés : prends les steaks les plus proches de ce poids',salmon:'en pavés : demande ce poids au poissonnier, ou prends les pavés les plus proches',cod:'en filets ou portions surgelées : prends le sachet de portions le plus proche',
+  beef:'en steaks hachés du commerce',salmon:'en pavés : demande ce poids au poissonnier, ou prends les pavés les plus proches',cod:'en filets ou portions surgelées : prends le sachet de portions le plus proche',
   pork:'en filet mignon : demande ces portions au boucher, ou coupe et pèse une fois',tempeh:'en blocs : coupe et pèse une fois, une portion par boîte',seitan:'en tranches : coupe et pèse une fois, une portion par boîte',
   shrimp:'décortiquées, surgelées : pèse une fois, un sachet par repas',tofu:'en blocs : coupe et pèse une fois, une portion par boîte'};
 let _cut=null;
 function portionTxt(B,id,basis){ const x=(B.prot||[]).find(q=>q.food===id); if(!x||!PORTION_HOW[id]||!x.ps||!x.ps.length) return '';
-  const by={}; x.ps.forEach(g=>{ const r=Math.round(g/10)*10; by[r]=(by[r]||0)+1; });
+  const by={}; x.ps.forEach(g=>{ const r=Math.round(g/5)*5; by[r]=(by[r]||0)+1; });
   const parts=Object.keys(by).map(Number).sort((a,b)=>b-a).map(g=>by[g]+' × '+nf(g)+' g');
-  const c=+(Object.assign({},K.CUT_STD,S.profile.cut)[id])||0, std=!(S.profile.cut&&S.profile.cut[id]!=null), pl=(x.plan||[]).map(g=>Math.round(g/10)*10).filter((v,i,a)=>a.indexOf(v)===i).sort((a,b)=>a-b);
-  let fmt='';
+  const c=+(Object.assign({},K.CUT_STD,S.profile.cut)[id])||0, std=!(S.profile.cut&&S.profile.cut[id]!=null), pl=(x.plan||[]).map(g=>Math.round(g/5)*5).filter((v,i,a)=>a.indexOf(v)===i).sort((a,b)=>a-b);
+  let fmt='', un='';
+  if(x.units&&x.units.length===x.ps.length){ const u=x.units[0].u, same=x.units.every(q=>q.u===u&&q.n===x.units[0].n), tot=x.units.reduce((a,q)=>a+q.n,0);
+    if(x.units.every(q=>q.u===u)) un='<br><b style="font-family:inherit;font-size:inherit;font-weight:600;color:var(--ink)">Soit '+tot+' steak'+(tot>1?'s':'')+' de '+u+' g à acheter</b>'+(same?' : '+x.units[0].n+' par repas':'')+'.'; }
   if(_cut===id) fmt='<span class="cutf" data-stop="1"><label for="cutIn">Poids d\'une tranche, d\'un pavé ou d\'un steak en magasin</label><span class="row" style="gap:8px;align-items:center"><input id="cutIn" type="number" inputmode="numeric" min="50" max="400" step="5" value="'+(c||'')+'" placeholder="150"><span>g</span><button type="button" class="btn sm" data-a="cutsave|'+id+'">Enregistrer</button>'+(c?'<a href="#" data-a="cutdel|'+id+'">Revenir à la portion exacte</a>':'')+'</span></span>';
   else if(c&&x.fit) fmt='<br><span class="cutok">Calé sur '+(std?'le format courant en magasin, ':'ton format de ')+nf(c)+' g'+(x.fit<x.ps.length?' quand il est proche de ta portion':'')+' (plan : '+pl.map(nf).join(' ou ')+' g). Rien à couper. <a href="#" data-a="cut|'+id+'">Modifier</a></span>';
   else if(c&&!std) fmt='<br>Ton format de '+nf(c)+' g est trop éloigné de ta portion : garde '+pl.map(nf).join(' ou ')+' g, coupe une fois en rentrant. <a href="#" data-a="cut|'+id+'">Modifier</a>';
   else fmt='<br><a href="#" data-a="cut|'+id+'">Autre format en magasin ?</a>';
-  return ' <small>'+(basis?'('+basis+') · ':'')+'<b style="font-family:inherit;font-size:inherit;font-weight:600;color:var(--ink)">'+x.ps.length+' portion'+(x.ps.length>1?'s':'')+(parts.length===1?' de '+nf(+Object.keys(by)[0])+' g':' : '+parts.join(' + '))+'</b><br>'+PORTION_HOW[id][0].toUpperCase()+PORTION_HOW[id].slice(1)+'.'+(/boîte|sachet/.test(PORTION_HOW[id])?'':' En rentrant : une portion par sachet.')+fmt+'</small>'; }
+  return ' <small>'+(basis?'('+basis+') · ':'')+'<b style="font-family:inherit;font-size:inherit;font-weight:600;color:var(--ink)">'+x.ps.length+' portion'+(x.ps.length>1?'s':'')+(parts.length===1?' de '+nf(+Object.keys(by)[0])+' g':' : '+parts.join(' + '))+'</b><br>'+PORTION_HOW[id][0].toUpperCase()+PORTION_HOW[id].slice(1)+'.'+(/boîte|sachet/.test(PORTION_HOW[id])?'':' En rentrant : une portion par sachet.')+un+fmt+'</small>'; }
 function urgentCard(p){
   const b=K.basePlan(p,dow()), tg={dej:b.dej&&b.dej.target,din:b.din&&b.din.target}, avail=['dej','din'].filter(k=>tg[k]&&tg[k].kcal);
   if(!avail.length) return '';
