@@ -453,7 +453,7 @@
       </details>
       <details class="block"><summary>🥗 Déjeuner <span class="meta">réf. 13:00 · poulet</span></summary>
         <div class="body"><ul>
-          <li>Lentilles vertes <b>200 g</b> · quinoa <b>120 g</b> · poulet <b>120–150 g</b></li>
+          <li>Boîte DEJ : lentilles ≈ <b>200–240 g cuites</b> (80 g sec) · quinoa ≈ <b>117 g cuit</b> (40 g sec) · poulet <b>120–150 g cru</b></li>
           <li>Crudités <b>250 g</b> (pousses 50 + concombre 100 + carotte 100) · olives vertes 6 rincées</li>
           <li>Assaisonner <b>au moment de manger</b> : huile 1 c.c. + citron 1 c.c. + herbes + pincée de sel (ou vinaigrette 3:1, 20–25 ml)</li>
           <li>Ordre : crudités d'abord → puis lentilles/quinoa/poulet · 15–20 min, petites bouchées, mastication bilatérale</li>
@@ -479,7 +479,7 @@
       <details class="block"><summary>🍽️ Dîner <span class="meta">réf. 20:30 · protéine en rotation</span></summary>
         <div class="body">
           <ul>
-            <li>Base fixe : patate douce vapeur <b>250 g</b> · courgettes vapeur <b>200 g</b> · sauce skyr-aneth 100 g (skyr nature sans sucre ajouté + 1 c.s. d'eau + ¼ citron + aneth + ail optionnel + sel léger · alternative : yaourt grec 0 % ou 2 %, sans eau)</li>
+            <li>Base fixe : patate douce vapeur <b>250 g cuite</b> (300 g crue) · courgettes vapeur <b>200 g cuites</b> · sauce skyr-aneth 100 g (skyr nature sans sucre ajouté + 1 c.s. d'eau + ¼ citron + aneth + ail optionnel + sel léger · alternative : yaourt grec 0 % ou 2 %, sans eau)</li>
             <li>Herbes, citron, sel léger · soirs bœuf : paprika doux + persil à la place de l'aneth</li>
           </ul>
           <table class="tbl">
@@ -824,7 +824,7 @@
         <div class="body"><ul>
           <li><b>Lentilles</b> (Vivien Paille vertes, 328 kcal/100 g sec) : 560 g sec (7 × 80 g) → repère 1 400 g cuits (×2,5) · <b>batch du 11 déc. : 1 685 g (×3,0) à 25 min, ≈ 240 g par boîte</b>, à confirmer au prochain batch avec le même paquet · 1,75 L eau froide, sans sel, 25 min après ébullition (goûter dès 22, plafond 30) · al dente</li>
           <li><b>Quinoa</b> : 380 g sec (280 base + 100 pour 3× Q+100 ; 280 g sans sport) · dose fixée en sec : 40 g par déjeuner, 357 kcal/100 g sec · cuisson par absorption : eau = 2× le volume du quinoa (jamais la casserole pleine), couvercle, feu doux, 12 min après ébullition, sans passoire · peser le total cuit : chaque BOOST-Q = 9 % du total, le reste ÷ 7 (repère ≈ 117 g par boîte) · ne jamais recuire pour compléter</li>
-          <li><b>Patate douce</b> : 2,3 kg crue → 1 900 g cuits (1 750 base + 1× PD+150) · dés 2,5 cm · H.Koenig 3 fournées ~770 g : 20 min, puis 18 min, puis 18 min (repères à valider au premier batch 7 jours : la lame fait foi)</li>
+          <li><b>Patate douce</b> : 2,3 kg crue → 1 900 g cuits (1 750 base + 1× PD+150) · sens du ratio : <b>cru à peser = cuit × 1,2</b> (250 g cuits = 300 g crus) · dés 2,5 cm · H.Koenig 3 fournées ~770 g : 20 min, puis 18 min, puis 18 min (repères à valider au premier batch 7 jours : la lame fait foi)</li>
           <li><b>Courgettes</b> : 1,5 kg → 7×200 g · demi-rondelles 8–10 mm · 3 fournées ~500 g, 7 min (jamais plus de 10)</li>
           <li><b>Poulet</b> (midi) : aplati à ~1,5 cm, poêle 3 min/face couvercle + 1 min de repos · lancer à 12:50</li>
           <li><b>Saumon</b> (DIM) : four 200 °C 12–14 min (papillote) ou poêle peau 3–4 min + chair 2–3 min · lancer à 20:15</li>
@@ -1045,6 +1045,8 @@
                 Test d'une semaine, goût uniquement : aucune quantité ni kcal modifiée.
    2026-12-19 : épices de la dinde du soir, un profil par soir (mer, ven, sam), accordé à la sauce skyr.
                 Bloc Dîner de l'onglet Repas + ligne « Cuisson » des cartes du dîner. Aucun calcul modifié.
+   2026-12-20 : état de chaque quantité précisé (cru, cuit ou sec) dans les compositions et les cartes ;
+                sens du ratio patate douce écrit en toutes lettres (cru à peser = cuit × 1,2). Aucun calcul modifié.
 ============================================================ */
 
 const KEY = 'jc_nutri_v1';
@@ -1285,7 +1287,7 @@ const FUEL_KCAL = { halfBanana:55, banana:110, q100:120, q150:180, pd150:135, pd
   oil5g:45, appleAlmonds:155, skyr150:95, chicken150:45, salmon180:40 };
 const FUEL_FR = {
   halfBanana:'½ banane (60 g)', banana:'banane entière (120 g)',
-  q100:'Q+100 (quinoa 220 g total)', q150:'Q+150 (quinoa +150 g)',
+  q100:'Q+100 (1 boîte BOOST-Q en plus)', q150:'Q+150 (quinoa +150 g, repère cuit = 50 g sec)',
   pd150:'PD+150 (patate douce 400 g total)', pd250:'PD+250 (patate douce 500 g total)',
   oil5g:'huile d\'olive 1 c.c.', appleAlmonds:'1 pomme + 10 amandes',
   skyr150:'skyr nature 150 g', chicken150:'poulet 150 g', salmon180:'protéine du dîner en portion pleine'
@@ -1789,8 +1791,8 @@ function lunchCard(t, fromLateWake, sc){
   if(preFuelC) lines.push('🏊 <b>Déjeuner pré-fuel</b> — à terminer ~1 h 40 avant ta séance de '+fm(pm(S.ctx.sportTime))+'. La récup (skyr + ½ banane) se prend juste après la séance.');
   else if(sc && sc.dejConflict) lines.push('🏊 <b>Repas de récup post-natation</b> — protéine + glucides. Dîner vers '+fm(sc.din)+'.');
   else if(sc && sc.shifted) lines.push('Décalé car petit-déj à '+fm(sc.pd)+' · <b>dîner maintenu vers '+fm(sc.din)+'</b>.');
-  const q = lb.includes('q150')?' + <b>Q+150</b>' : lb.includes('q100')?' + <b>Q+100</b> (quinoa 220 g total)' : '';
-  lines.push('Lentilles 200 g + quinoa 120 g'+q+' + <b>poulet '+poulet+'</b> + crudités 250 g.');
+  const q = lb.includes('q150')?' + <b>Q+150</b>' : lb.includes('q100')?' + <b>Q+100</b> (1 boîte BOOST-Q en plus)' : '';
+  lines.push('1 boîte DEJ (lentilles ≈ 200–240 g + quinoa ≈ 117 g, poids cuits)'+q+' + <b>poulet '+poulet+' cru</b> + crudités 250 g.');
   const sp=lunchSpice();
   lines.push('🌿 Poulet du jour : <b>'+sp.name+'</b> — '+sp.rub+', frotté sur le poulet séché avec la pincée de sel, avant cuisson · au service : '+sp.fin+'.'+((sp.pep&&isTendu())?' <b>Jour tendu : sans poivre.</b>':''));
   lines.push('Assaisonne <b>à l\'assiette</b> : huile 1 c.c. + citron + herbes + pincée de sel. Crudités d\'abord.');
@@ -1837,7 +1839,7 @@ function dinnerCard(t){
                  : 'Peu de faim';
     return {tone:'sleep',icon:'🌗',title:'Dîner allégé — protège le sommeil',when:fm(t),
       lines:[
-        pr.name+' '+pr.light+' + patate douce <b>150 g</b> (au lieu de 250) + courgettes 200 g.',
+        pr.name+' '+pr.light+' + patate douce <b>150 g cuite</b> (au lieu de 250) + courgettes 200 g.',
         'Huile : <b>1 c.s. maximum</b>, sauce légère, sel léger. Mange <b>tôt et calmement</b>.',
         reason+' → on réduit la charge du soir.',
         '⏳ À <b>terminer au plus tard à '+fm(L.endLight)+'</b> (repère : début avant '+fm(L.light)+').',
@@ -1858,7 +1860,7 @@ function dinnerCard(t){
   // base
   return {tone:'go',icon:pr.em,title:'Dîner Gold A',when:fm(t),
     lines:[
-      '<b>'+pr.name+' '+pr.g+'</b> + patate douce 250 g + courgettes 200 g + sauce skyr-aneth 100 g.',
+      '<b>'+pr.name+' '+pr.g+'</b> + boîte DIN (patate douce 250 g + courgettes 200 g, poids cuits) + sauce skyr-aneth 100 g.',
       'Huile d\'olive <b>'+oilTxt(pr)+'</b> au service'+(pr.oil===2?' (compense la protéine maigre)':'')+', herbes, citron, sel léger.',
       'Cuisson : '+pr.cook+'.',
       pr.hb?'Samedi : pas de boîte DIN — accompagnement à préparer (repère : patate douce 250 g + courgettes 200 g, ou légumes + un glucide lent).':'',
