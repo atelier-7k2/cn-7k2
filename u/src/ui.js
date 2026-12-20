@@ -5,7 +5,7 @@
 (function(){
 "use strict";
 const K=KS, pm=K.pm, fm=K.fm, F=K.FOODS;
-const KEY='keystone_u_v1', VERSION='1.62';
+const KEY='keystone_u_v1', VERSION='1.63';
 /* ---------- réglages de mise sur le marché (vides = app ouverte à tous) ----------
    payUrl      : lien de paiement (ex. lien Stripe). Vide = aucun accès payant.
    price       : libellé du prix affiché, ex. « 9 € par mois ».
@@ -516,7 +516,7 @@ function decide(C){
 /* prochain repas à prendre : le premier ni pris ni sauté ; aucun si un repas est en cours */
 function nextMeal(C){ const sc=C.sc, T=S.day.T, E=S.day.E;
   if(['pd','dej','din'].some(k=>T[k]!=null&&E[k]==null)) return null;
-  const gone={pd:sc.pdSkip||sc.pdGone,dej:sc.dejGone,snack:!C.col,din:C.mode==='skip'||C.ctx.soiree};
+  const gone={pd:sc.pdSkip||sc.pdGone,dej:sc.dejGone,snack:!C.col||C.now>sc.din-75,din:C.mode==='skip'||C.ctx.soiree};
   return ['pd','dej','snack','din'].find(k=>T[k]==null&&!gone[k])||null; }
 /* saisie de l'heure réelle d'un repas, même après coup */
 let _mt=null;
@@ -540,7 +540,7 @@ function schedRow(C,k,label,sub){
   let gone=false, note=sub;
   if(k==='pd'){ if(sc.pdSkip){ gone=true; note=sc.noPd?'pas de petit-déj dans ta formule':'réveil tardif : sauté'; } else if(sc.pdGone){ gone=true; note='heure limite dépassée : mieux vaut le sauter. Déjeuner avancé.'; } else if(!st) note='à finir avant <b>'+fm(sc.pdStartMax+MEAL_D)+'</b>'+startBy(C,'pd',sc.pdStartMax+MEAL_D)+' · passé cette heure, on le saute'; }
   if(k==='dej'){ if(sc.dejGone&&!st){ gone=true; note='heure limite dépassée : mieux vaut le sauter. Un pont, puis dîner complet.'; } else if(!st) note=(sub?sub+' · ':'')+'à finir avant <b>'+fm(sc.dejHardMax+MEAL_D)+'</b>'+startBy(C,'dej',sc.dejHardMax+MEAL_D)+' · passé cette heure, on le saute'+(sc.dejStartMax+MEAL_D<sc.dejHardMax?' · fini après '+fm(sc.dejStartMax+MEAL_D)+' : dîner allégé':''); }
-  if(k==='snack'&&C.col&&!st){ note='comprise dans ton plan'; }
+  if(k==='snack'&&C.col&&!st){ if(now>sc.din-75){ gone=true; note='trop près du dîner : on la saute, le dîner reste normal'; } else note='comprise dans ton plan · à prendre avant <b>'+fm(sc.din-75)+'</b>'; }
   else if(k==='snack'){ if(!sc.snackRoom&&!sc.snackMini&&!st){ gone=true; note='dîner trop proche : sauté'; } else if(!st) note=(sc.snackMini?'version mini':'optionnel')+' · jusqu\'à '+fm(sc.snackMax); }
   if(k==='din'){ if(!st){ if(C.ctx.soiree) note='soirée : compte comme dîner'; else if(C.mode==='skip'){ gone=true; note='heure limite dépassée : mieux vaut le sauter, ton sommeil passe avant.'; } else note=({base:'',boost:'récupération · ',light:'allégé · ',minimal:'minimal · '}[C.mode]||'')+(C.mode==='base'||C.mode==='boost'?'complet si fini avant <b>'+fm(sc.L.endFull)+'</b>'+startBy(C,'din',sc.L.endFull)+' · dernière limite <b>'+fm(sc.L.skip+MEAL_D)+'</b>, en version réduite':(C.mode==='light'?'à finir avant <b>'+fm(sc.L.light+MEAL_D)+'</b>'+startBy(C,'din',sc.L.light+MEAL_D)+' · plus tard, version minimale jusqu\'à <b>'+fm(sc.L.skip+MEAL_D)+'</b>, puis on le saute':'à finir avant <b>'+fm(sc.L.skip+MEAL_D)+'</b>'+startBy(C,'din',sc.L.skip+MEAL_D)+', sinon on le saute')); } }
   if(st==='run'){ const lim=k==='pd'?sc.pdStartMax+MEAL_D:(k==='dej'?sc.dejHardMax+MEAL_D:(k==='din'?sc.L.skip+MEAL_D:null)); note='en cours depuis '+gap(now-T[k])+' · appuie à la fin'+(lim!=null?(now>lim?' · heure limite dépassée, termine maintenant':' · à finir avant <b>'+fm(lim)+'</b>'):''); }
