@@ -5,7 +5,7 @@
 (function(){
 "use strict";
 const K=KS, pm=K.pm, fm=K.fm, F=K.FOODS;
-const KEY='keystone_u_v1', VERSION='1.47';
+const KEY='keystone_u_v1', VERSION='1.48';
 /* ---------- réglages de mise sur le marché (vides = app ouverte à tous) ----------
    payUrl      : lien de paiement (ex. lien Stripe). Vide = aucun accès payant.
    price       : libellé du prix affiché, ex. « 9 € par mois ».
@@ -616,7 +616,7 @@ function actHTML(m,i){ if(!m.act) return ''; const a=m.act;
 function coachCard(C){
   if(!coachUrl()) return '';
   const th=S.day.coach||[], left=S.day.coachLeft, cm=S.coachMonth&&S.coachMonth.m===new Date().toISOString().slice(0,7)?S.coachMonth.left:null;
-  return '<div class="card tight" id="coach"><div class="row between" style="align-items:baseline"><h2 style="margin:0">Coach</h2>'+(cm===0?'<span class="sm muted">Plafond du mois atteint</span>':left!=null?'<span class="sm muted" style="text-align:right">'+left+' restant'+(left>1?'s':'')+' aujourd\'hui'+(cm!=null?' · '+cm+' ce mois':'')+'</span>':'')+'</div>'+
+  return '<div class="card tight" id="coach"><div class="row between" style="align-items:baseline"><h2 style="margin:0">'+((S.day.coach||[]).length?'Conversation du jour':'Ton message')+'</h2>'+(cm===0?'<span class="sm muted">Plafond du mois atteint</span>':left!=null?'<span class="sm muted" style="text-align:right">'+left+' restant'+(left>1?'s':'')+' aujourd\'hui'+(cm!=null?' · '+cm+' ce mois':'')+'</span>':'')+'</div>'+
     '<p class="sm muted" style="margin:6px 0 10px">Un imprévu ? Dis-le ou écris-le, comme tu le dirais à un coach : « J\'ai mangé un bo bun ce midi, ça change mon dîner ? »</p>'+
     (()=>{ if(!th.length) return ''; const v=S.day.coachView||'last', n=Math.ceil(th.length/2), from=v==='all'?0:Math.max(0,th.length-2);
       const msg=(m,i)=>'<div class="'+(m.role==='user'?'banner':'why')+'" style="margin:8px 0;white-space:pre-wrap">'+(m.role==='user'?'<span></span><div>':'')+esc(m.role==='user'?m.content:m.content.replace(/\*\*|__|^#+\s*/gm,''))+(m.role==='user'?'</div>':'')+'</div>'+(m.role!=='user'?actHTML(m,i):'')+(m.role!=='user'&&TTS?'<p style="margin:-2px 0 8px"><a href="#" class="sm" data-a="coachsay|'+i+'">'+(_saying===i?'Arrêter la lecture':'Écouter la réponse')+'</a></p>':'');
@@ -629,6 +629,17 @@ function coachCard(C){
     (_micHint?'<p class="sm" style="margin:8px 0 0">'+_micHint+'</p>':'')+
     '<p class="sm muted" style="margin:10px 0 0">Ton message et ton plan du jour sont envoyés au service du coach pour répondre. Ni ton prénom ni ton suivi ne partent. Ta voix n\'y va jamais : elle est transcrite par ton téléphone ou ton navigateur, seul le texte est envoyé. Le coach ajuste ton plan, il ne donne pas d\'avis médical.</p></div>';
 }
+/* onglet Coach : la conversation a sa place à elle, le plan du jour reste sur Maintenant */
+const COACH_Q=['J\'ai mangé dehors ce midi, voilà ce que j\'ai pris : ','Je n\'ai pas faim ce soir, je fais quoi ?','Je me suis levé tard, comment je cale mes repas ?','Je fais du sport plus tard que prévu, ça change quoi ?','J\'ai une sortie ce soir, comment je m\'organise ?'];
+function renderCoach(){
+  const C=compute(), th=S.day.coach||[];
+  let h='<div class="card hero coach-hero"><div class="sub">Ton coach</div><div class="coach-title">Parle-lui comme à un coach.</div><p>Il connaît ton plan du jour, tes horaires et ta semaine. Raconte-lui un imprévu, il te dit quoi faire et peut ajuster ta journée en un geste.</p></div>';
+  if(!coachUrl()){ $('#app').innerHTML=h+'<div class="card tight"><p class="sm muted" style="margin:0">Le coach est désactivé sur cet appareil.</p></div>'; return; }
+  if(!th.length&&!_coachDraft) h+='<div class="card tight"><div class="over-l">Pour commencer</div>'+COACH_Q.map((q,i)=>'<button class="qrow" data-a="coachq|'+i+'"><span>'+esc(q.replace(/ : $/,'…'))+'</span><i aria-hidden="true">+</i></button>').join('')+'</div>';
+  $('#app').innerHTML=h+coachCard(C);
+}
+function coachEntry(){ if(!coachUrl()) return ''; const n=Math.ceil((S.day.coach||[]).length/2);
+  return '<button class="card tight coach-entry" data-a="tab|coach"><span><b>Un imprévu ? Demande au coach.</b><small>'+(n?n+' échange'+(n>1?'s':'')+' aujourd\'hui · reprendre la conversation':'Repas dehors, levé tard, sport décalé : il recale ta journée.')+'</small></span><i aria-hidden="true">→</i></button>'; }
 async function coachSend(){
   const msg=(_coachDraft||'').trim(); if(!msg||_coachBusy) return;
   if(!S.uid){ S.uid='u-'+Array.from(crypto.getRandomValues(new Uint8Array(12))).map(b=>b.toString(16).padStart(2,'0')).join(''); }
@@ -676,7 +687,7 @@ function renderNow(){
     (S.day.rhOk?'<p class="rhythm-note">'+((ctx.wake!==p.wake||ctx.bed!==p.bed)?'Journée décalée : tes repas sont recalés sur ces heures. Retour à ton rythme habituel demain.':'Tes repas sont calés sur ces deux heures. Si l\'une change, corrige-la ici : tout se recale.')+'</p>'
       :'<div class="rhythm-ask"><p><b>Avant tout, ces deux heures sont-elles justes aujourd\'hui ?</b> Tes repas en dépendent. Corrige-les ci-dessus, ou confirme.</p><button class="btn sm" data-a="rhok">C\'est juste</button></div>')+
     '<div class="meta m3"><span class="chip"><i>Énergie'+(C.boosted?' + sport':'')+'</i>'+nf(C.kcal)+' kcal</span><span class="chip"><i>Prot. min.</i>'+C.base.T.p+' g</span><span class="chip"><i>Sommeil</i>'+gap(slp)+'</span></div></div>';
-  h+=startCard(C)+(lenCard()||ideasCard())+driftCard()+recalCard(p)+decide(C).map(vcard).join('')+coachCard(C);
+  h+=startCard(C)+(lenCard()||ideasCard())+driftCard()+recalCard(p)+decide(C).map(vcard).join('')+coachEntry();
   h+='<div class="card tight"><h2 style="margin-bottom:2px">Tes horaires aujourd\'hui</h2><p class="sm muted" style="margin:0 0 4px">Touche un repas quand tu commences à manger, puis encore quand tu as fini : l\'app recale la suite de ta journée. Un troisième appui efface.</p>'+
     schedRow(C,'pd','Petit-déj','')+schedRow(C,'dej','Déjeuner',p.coverage==='soir'?'repas libre':'')+schedRow(C,'snack',C.col?'Collation':'Snack','')+schedRow(C,'din','Dîner','')+
     '<p class="sm muted" style="margin:10px 0 0">Retour au calme à <b>'+fm(sc.bed-windOf(p))+'</b> · coucher à <b>'+fm(sc.bed)+'</b></p>'+
@@ -1163,14 +1174,17 @@ async function checkCode(v){
   const hex=Array.from(new Uint8Array(h)).map(b=>b.toString(16).padStart(2,'0')).join('');
   return CFG.codes.indexOf(hex)>=0;
 }
+const TAB_COACH=['coach',IC('<path d="M5 6.5h14v9.5h-7.5L7.5 19.5V16H5z"/><path d="M9 10h6M9 12.8h4"/>'),'Coach'];
 function render(){
   rollover(S);
   if(S.profile&&!S.ob.editing&&locked()){ renderPay(); return; }
   if(!S.profile||S.ob.editing){ renderOB(); return; }
   $('#tabbar').style.display=''; $('#top').style.display='';
   
-  $('#tabbar').firstElementChild.innerHTML=TABS.map(t=>'<button data-a="tab|'+t[0]+'" class="'+(S.tab===t[0]?'on':'')+'">'+t[1]+t[2]+'</button>').join('');
-  ({now:renderNow,meals:renderMeals,batch:renderBatch,track:renderTrack,profile:renderProfile}[S.tab]||renderNow)();
+  const co=!!coachUrl(), tabs=co?[TABS[0],TABS[1],TAB_COACH,TABS[2],TABS[3]]:TABS, pb=$('#profBtn');
+  if(pb){ pb.style.display=co?'':'none'; pb.className='prof'+(S.tab==='profile'?' on':''); pb.innerHTML=TABS[4][1]+'<span>Profil</span>'; }
+  $('#tabbar').firstElementChild.innerHTML=tabs.map(t=>'<button data-a="tab|'+t[0]+'" class="'+(S.tab===t[0]?'on':'')+'">'+t[1]+t[2]+'</button>').join('');
+  ({now:renderNow,meals:renderMeals,coach:renderCoach,batch:renderBatch,track:renderTrack,profile:renderProfile}[S.tab]||renderNow)();
   if(_jump){ const e=document.getElementById('sec-'+_jump); _jump=null; if(e){ e.open=true; e.scrollIntoView(); } }
 }
 let _jump=null;   // section à ouvrir à l'arrivée sur un onglet (liens « Ouvrir » du guide de première semaine)
@@ -1215,6 +1229,7 @@ document.addEventListener('click',ev=>{
     case 'rhok': S.day.rhOk=1; break;
     case 'coachapply': coachApply(+a[1],a[2]==='undo'); break;
     case 'coachview': S.day.coachView=a[1]; break;
+    case 'coachq': _coachDraft=COACH_Q[+a[1]]||''; render(); { const t=document.getElementById('coachIn'); if(t){ t.focus(); t.setSelectionRange(t.value.length,t.value.length); } } return;
     case 'coachsay': coachSay(+a[1]); return;
     case 'tap': tap(a[1]); break;
     case 'sim': S.sim=null; break;
