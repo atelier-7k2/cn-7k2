@@ -5,7 +5,7 @@
 (function(){
 "use strict";
 const K=KS, pm=K.pm, fm=K.fm, F=K.FOODS;
-const KEY='keystone_u_v1', VERSION='1.50';
+const KEY='keystone_u_v1', VERSION='1.51';
 /* ---------- réglages de mise sur le marché (vides = app ouverte à tous) ----------
    payUrl      : lien de paiement (ex. lien Stripe). Vide = aucun accès payant.
    price       : libellé du prix affiché, ex. « 9 € par mois ».
@@ -706,7 +706,7 @@ function renderNow(){
     '<div class="rhythm"><div class="field"><label for="hWake">Levé aujourd\'hui</label><input id="hWake" type="time" data-b="day.ctx.wake" value="'+ctx.wake+'"></div><div class="field"><label for="hBed">Coucher ce soir</label><input id="hBed" type="time" data-b="day.ctx.bed" value="'+ctx.bed+'"></div></div>'+
     (S.day.rhOk?'<p class="rhythm-note">'+((ctx.wake!==p.wake||ctx.bed!==p.bed)?'Journée décalée : tes repas sont recalés sur ces heures. Retour à ton rythme habituel demain.':'Tes repas sont calés sur ces deux heures. Si l\'une change, corrige-la ici : tout se recale.')+'</p>'
       :'<div class="rhythm-ask"><p><b>Avant tout, ces deux heures sont-elles justes aujourd\'hui ?</b> Tes repas en dépendent. Corrige-les ci-dessus, ou confirme.</p><button class="btn sm" data-a="rhok">C\'est juste</button></div>')+
-    '<div class="meta m3"><span class="chip"><i>Énergie'+(C.boosted?' + sport':'')+'</i>'+nf(C.kcal)+' kcal</span><span class="chip"><i>Prot. min.</i>'+C.base.T.p+' g</span><span class="chip"><i>Sommeil</i>'+gap(slp)+'</span></div></div>';
+    '<div class="meta"><span class="chip"><i>Éveil aujourd\'hui</i>'+gap(sc.awake)+'</span><span class="chip"><i>Sommeil cette nuit</i>'+gap(slp)+'</span><span class="chip"><i>Énergie'+(C.boosted?' + sport':'')+'</i>'+nf(C.kcal)+' kcal</span><span class="chip"><i>Protéines min.</i>'+C.base.T.p+' g</span></div></div>';
   h+=startCard(C)+(lenCard()||ideasCard())+driftCard()+recalCard(p)+decide(C).map(vcard).join('')+coachEntry();
   h+='<div class="card tight"><h2 style="margin-bottom:2px">Tes horaires aujourd\'hui</h2><p class="sm muted" style="margin:0 0 4px">Touche le rond quand tu commences à manger, puis encore quand tu as fini : l\'app recale la suite de ta journée. Tu as oublié de pointer ? Saisis l\'heure réelle sous le repas.</p>'+
     schedRow(C,'pd','Petit-déj','')+schedRow(C,'dej','Déjeuner',p.coverage==='soir'?'repas libre':'')+schedRow(C,'snack',C.col?'Collation':'Snack','')+schedRow(C,'din','Dîner','')+
