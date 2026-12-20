@@ -5,7 +5,7 @@
 (function(){
 "use strict";
 const K=KS, pm=K.pm, fm=K.fm, F=K.FOODS;
-const KEY='keystone_u_v1', VERSION='1.71';
+const KEY='keystone_u_v1', VERSION='1.72';
 /* ---------- réglages de mise sur le marché (vides = app ouverte à tous) ----------
    payUrl      : lien de paiement (ex. lien Stripe). Vide = aucun accès payant.
    price       : libellé du prix affiché, ex. « 9 € par mois ».
@@ -817,8 +817,12 @@ function renderNow(){
     '<div class="field"><label>Sport aujourd\'hui</label><select class="boxed" data-b="sporttype"><option value="">Aucun</option>'+Object.keys(K.SPORT_FR).map(k=>'<option value="'+k+'"'+(sp&&sp.type===k?' selected':'')+'>'+K.SPORT_FR[k]+'</option>').join('')+'</select><span class="hint">Une séance déclenche le booster : du féculent en plus autour de l\'effort.</span></div>'+
     (sp?'<div class="field"><label>Durée</label>'+seg('day.ctx.sport.dur',[[30,'30 min'],[60,'1 h'],[90,'1 h 30'],[120,'2 h']],sp.dur,'setn')+'</div><div class="field"><label>Intensité</label>'+seg('day.ctx.sport.int',[['low','Faible'],['mod','Modérée'],['high','Forte']],sp.int,'set')+'</div><div class="field"><label>Heure de début</label><input class="boxed" type="time" data-b="day.ctx.sport.time" value="'+sp.time+'"></div>':'')+
     '<div class="field"><label>Soirée ou repas social ce soir</label><div class="seg"><button data-a="soiree|0" class="'+(ctx.soiree?'':'on')+'">Non</button><button data-a="soiree|1" class="'+(ctx.soiree?'on':'')+'">Oui</button></div><span class="hint">Sortie, restaurant, apéro : la soirée compte comme ton dîner.</span></div>'+
-    '<div class="field"><label>J\'ai mangé hors plan</label>'+seg('offmeal',[['','Non'],['dej','Ce midi'],['din','Ce soir']],ctx.off?ctx.off.meal:'','off')+
-    (ctx.off?'<div style="margin-top:8px">'+seg('offsize',Object.keys(K.OFF_SIZE).map(k=>[k,K.OFF_SIZE[k].n]),ctx.off.size,'off')+'</div><span class="hint">Léger : salade, soupe, sandwich simple. Normal : plat du jour. Copieux : plat + dessert, burger-frites, plat en sauce avec riz. Très copieux : menu complet, pizza entière + dessert, alcool.</span>':'')+'</div></details>';
+    (()=>{ const manual=seg('offmeal',[['','Non'],['dej','Ce midi'],['din','Ce soir']],ctx.off?ctx.off.meal:'','off')+
+    (ctx.off?'<div style="margin-top:8px">'+seg('offsize',Object.keys(K.OFF_SIZE).map(k=>[k,K.OFF_SIZE[k].n]),ctx.off.size,'off')+'</div><span class="hint">Léger : salade, soupe, sandwich simple. Normal : plat du jour. Copieux : plat + dessert, burger-frites, plat en sauce avec riz. Très copieux : menu complet, pizza entière + dessert, alcool.</span>':'')+'';
+      if(!coachUrl()) return '<div class="field"><label>J\'ai mangé hors plan</label>'+manual+'</div>';
+      return '<div class="field"><label>J\'ai mangé hors plan</label><button class="cfoot hot" style="margin-top:0" data-a="coachoff"><span><b>Dis-le au coach</b><small>« Burger et frites ce midi » : il estime le repas et adapte ton dîner.</small></span><i aria-hidden="true">→</i></button>'+
+        '<details class="inl" style="margin-top:10px" '+(ctx.off||S.offOpen?'open':'')+' data-keep="offOpen"><summary class="sm">'+(ctx.off?'Déclaré : '+(ctx.off.meal==='dej'?'ce midi':'ce soir')+', '+K.OFF_SIZE[ctx.off.size].n.toLowerCase():'Ou le déclarer à la main')+'</summary><div style="margin-top:10px">'+manual+'</div></details></div>'; })()+
+    '</div></details>';
   h+='<p class="foot">Keystone est réservé aux adultes (18 ans et plus) et ne remplace pas un avis médical.</p>';
   $('#app').innerHTML=h;
 }
@@ -1405,6 +1409,7 @@ document.addEventListener('click',ev=>{
     case 'coachview': S.day.coachView=a[1]; break;
     case 'coachq': _coachDraft=COACH_Q[+a[1]]||''; render(); { const t=document.getElementById('coachIn'); if(t){ t.focus(); t.setSelectionRange(t.value.length,t.value.length); } } return;
     case 'coachsay': coachSay(+a[1]); return;
+    case 'coachoff': S.tab='coach'; _coachDraft=_coachDraft||(nowMin()<pm(S.profile.dinner||'19:30')-60?'Ce midi, j\'ai mangé ':'Ce soir, j\'ai mangé '); render(); window.scrollTo(0,0); { const t=document.getElementById('coachIn'); if(t){ t.focus(); t.setSelectionRange(t.value.length,t.value.length); } } return;
     case 'tap': tap(a[1]); break;
     case 'mt': _mt=a[1]||null; _mtErr=''; _mtV=null; break;
     case 'mtsave': mtSave(a[1]); break;
