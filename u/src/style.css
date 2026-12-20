@@ -240,3 +240,8 @@ td b{font-weight:600}
 /* ---------- poids d'un repas dans la journée ---------- */
 .sched .cost{display:block;font-size:11.5px;line-height:1.4;margin-top:3px;color:var(--muted);font-variant-numeric:lining-nums tabular-nums}
 .sched .cost.lost{color:var(--rouge);font-weight:500}
+
+/* ---------- profil : chaque ligne se modifie d'un appui ---------- */
+.tapt .tapr{cursor:pointer} .tapt .tapr td.n{padding-right:22px;position:relative}
+.tapt .tapr td.n:after{content:"";position:absolute;right:4px;top:50%;width:7px;height:7px;margin-top:-4px;border-right:1.25px solid var(--muted);border-top:1.25px solid var(--muted);transform:rotate(45deg)}
+.tapt .tapr:active td{background:var(--surface2)}

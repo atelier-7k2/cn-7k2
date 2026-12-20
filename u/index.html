@@ -258,6 +258,11 @@ td b{font-weight:600}
 .sched .cost{display:block;font-size:11.5px;line-height:1.4;margin-top:3px;color:var(--muted);font-variant-numeric:lining-nums tabular-nums}
 .sched .cost.lost{color:var(--rouge);font-weight:500}
 
+/* ---------- profil : chaque ligne se modifie d'un appui ---------- */
+.tapt .tapr{cursor:pointer} .tapt .tapr td.n{padding-right:22px;position:relative}
+.tapt .tapr td.n:after{content:"";position:absolute;right:4px;top:50%;width:7px;height:7px;margin-top:-4px;border-right:1.25px solid var(--muted);border-top:1.25px solid var(--muted);transform:rotate(45deg)}
+.tapt .tapr:active td{background:var(--surface2)}
+
 </style>
 </head>
 <body>
@@ -919,7 +924,7 @@ if(typeof module!=='undefined') module.exports=KS;
 (function(){
 "use strict";
 const K=KS, pm=K.pm, fm=K.fm, F=K.FOODS;
-const KEY='keystone_u_v1', VERSION='1.53';
+const KEY='keystone_u_v1', VERSION='1.54';
 /* ---------- réglages de mise sur le marché (vides = app ouverte à tous) ----------
    payUrl      : lien de paiement (ex. lien Stripe). Vide = aucun accès payant.
    price       : libellé du prix affiché, ex. « 9 € par mois ».
@@ -1263,8 +1268,8 @@ function renderOB(){
     next=edit?'Enregistrer':'C\'est parti';
   }
   const n=OB_STEPS.length;
-  $('#app').innerHTML='<div class="ob"><div class="prog">'+OB_STEPS.map((x,i)=>'<i class="'+(i<=S.ob.step?'on':'')+'"></i>').join('')+'</div>'+h+
-    (showNav?'<div class="obnav">'+(S.ob.step>0||edit?'<button class="btn" data-a="obprev">'+(S.ob.step===0?'Annuler':'Retour')+'</button>':'')+'<button class="btn pri" id="obNext" data-a="obnext" '+(canNext?'':'disabled')+'>'+next+'</button></div>':
+  $('#app').innerHTML='<div class="ob"><div class="prog"'+(S.ob.single?' style="visibility:hidden"':'')+'>'+OB_STEPS.map((x,i)=>'<i class="'+(i<=S.ob.step?'on':'')+'"></i>').join('')+'</div>'+h+
+    (showNav?'<div class="obnav">'+(S.ob.step>0||edit?'<button class="btn" data-a="obprev">'+(S.ob.step===0||S.ob.single?'Annuler':'Retour')+'</button>':'')+'<button class="btn pri" id="obNext" data-a="obnext" '+(canNext?'':'disabled')+'>'+(S.ob.single?'Enregistrer':next)+'</button></div>':
       (S.ob.step>0&&!S.ob.stop?'<div class="obnav"><button class="btn ghost" data-a="obprev">Retour</button></div>':''))+
     '<p class="foot">Keystone est réservé aux adultes (18 ans et plus) et ne remplace pas un avis médical.</p></div>';
   $('#tabbar').style.display='none'; $('#top').style.display='none';
@@ -2078,9 +2083,9 @@ function renderTrack(){
 function renderProfile(){
   const p=S.profile, T=K.targets(p);
   const cov={both:'Midi + soir',soir:'Soir seulement',midi:'Midi seulement'}, goal={perte:'Perdre du gras',maintien:'Maintenir',prise:'Prendre du muscle'};
-  let h='<div class="card"><h2>'+(p.name?esc(p.name):'Ton profil')+'</h2><div class="grid3"><div class="kpi"><b>'+nf(T.kcal)+'</b><span>kcal par jour, hors sport</span></div><div class="kpi"><b>'+T.p+' g</b><span>protéines, au moins</span></div><div class="kpi"><b>'+T.ref+' kg</b><span>poids visé</span></div></div>'+
-    '<table style="margin-top:10px"><tr><td>Objectif</td><td class="n"><b>'+goal[p.goal]+'</b>'+(p.goal==='perte'?' · '+K.PACE[p.pace||'mod'].n.toLowerCase():'')+'</td></tr><tr><td>Cible</td><td class="n" style="white-space:normal">'+T.why+(p.kcalAdj?' · ajustement '+(p.kcalAdj>0?'+':'')+p.kcalAdj+' kcal':'')+'</td></tr><tr><td>Activité</td><td class="n">'+({assis:'Assise',actif:'Active',physique:'Physique'})[p.activity||'assis']+'</td></tr><tr><td>Corps</td><td class="n">'+p.age+' ans · '+p.height+' cm · '+p.weight+' kg actuels</td></tr><tr><td>Horaires</td><td class="n">réveil '+p.wake+' · coucher '+p.bed+'<br><span class="sm muted">retour au calme '+windOf(p)+' min avant</span>'+(p.recal?'<br><span class="sm muted">recalage en cours vers '+p.recal.wake+' · '+p.recal.bed+'</span>':'')+'</td></tr><tr><td>Formule</td><td class="n">'+cov[p.coverage]+'</td></tr><tr><td>Batch</td><td class="n">'+S.batch.days+' jours</td></tr><tr><td>Congélateur</td><td class="n">'+FRZ[frzOf(p)].n.replace(/^Un /,'').replace(/^Pas de congélateur/,'aucun')+'</td></tr></table>'+
-    '<div class="row" style="margin-top:12px"><button class="btn sm" data-a="edit|body">Modifier mon profil</button><button class="btn sm" data-a="edit|food">Aliments</button><button class="btn sm" data-a="weight">Mettre à jour mon poids</button></div></div>';
+  let h=(S.notice?'<div class="banner"><span></span><div>'+S.notice+' <a href="#" data-a="notice">Compris</a></div></div>':'')+'<div class="card"><h2>'+(p.name?esc(p.name):'Ton profil')+'</h2><div class="grid3"><div class="kpi"><b>'+nf(T.kcal)+'</b><span>kcal par jour, hors sport</span></div><div class="kpi"><b>'+T.p+' g</b><span>protéines, au moins</span></div><div class="kpi"><b>'+T.ref+' kg</b><span>poids visé</span></div></div>'+
+    '<p class="sm muted" style="margin:14px 0 0">Touche une ligne pour la modifier.</p><table class="tapt" style="margin-top:6px"><tr class="tapr" data-a="edit|goal|one" role="button" tabindex="0" aria-label="Modifier : Objectif"><td>Objectif</td><td class="n"><b>'+goal[p.goal]+'</b>'+(p.goal==='perte'?' · '+K.PACE[p.pace||'mod'].n.toLowerCase():'')+'</td></tr><tr class="tapr" data-a="edit|goal|one" role="button" tabindex="0" aria-label="Modifier : Cible"><td>Cible</td><td class="n" style="white-space:normal">'+T.why+(p.kcalAdj?' · ajustement '+(p.kcalAdj>0?'+':'')+p.kcalAdj+' kcal':'')+'</td></tr><tr class="tapr" data-a="edit|activity|one" role="button" tabindex="0" aria-label="Modifier : Activité"><td>Activité</td><td class="n">'+({assis:'Assise',actif:'Active',physique:'Physique'})[p.activity||'assis']+'</td></tr><tr class="tapr" data-a="edit|body|one" role="button" tabindex="0" aria-label="Modifier : Corps"><td>Corps</td><td class="n">'+p.age+' ans · '+p.height+' cm · '+p.weight+' kg actuels</td></tr><tr class="tapr" data-a="edit|rhythm|one" role="button" tabindex="0" aria-label="Modifier : Horaires"><td>Horaires</td><td class="n">réveil '+p.wake+' · coucher '+p.bed+'<br><span class="sm muted">retour au calme '+windOf(p)+' min avant</span>'+(p.recal?'<br><span class="sm muted">recalage en cours vers '+p.recal.wake+' · '+p.recal.bed+'</span>':'')+'</td></tr><tr class="tapr" data-a="edit|formula|one" role="button" tabindex="0" aria-label="Modifier : Formule"><td>Formule</td><td class="n">'+cov[p.coverage]+'</td></tr><tr class="tapr" data-a="edit|batch|one" role="button" tabindex="0" aria-label="Modifier : Batch"><td>Batch</td><td class="n">'+S.batch.days+' jours</td></tr><tr class="tapr" data-a="edit|batch|one" role="button" tabindex="0" aria-label="Modifier : Congélateur"><td>Congélateur</td><td class="n">'+FRZ[frzOf(p)].n.replace(/^Un /,'').replace(/^Pas de congélateur/,'aucun')+'</td></tr></table>'+
+    '<div class="row" style="margin-top:12px"><button class="btn sm" data-a="edit|food|one">Aliments</button><button class="btn sm" data-a="edit|body">Tout revoir</button><button class="btn sm" data-a="weight">Mettre à jour mon poids</button></div></div>';
   h+='<div class="card tight" id="sec-system" style="scroll-margin-top:72px"><h2>Ton système</h2>'+Object.keys(K.SYSTEMS).map(k=>{ const s=K.SYSTEMS[k]; return '<button class="opt'+(p.system===k?' on':'')+'" data-a="set|profile.system|'+k+'"><span class="tag">'+s.tag+'</span><b>'+s.em+' '+s.n+'</b><span>'+s.d+'</span></button>'; }).join('')+'<p class="sm muted" style="margin-bottom:0">Tu peux changer à chaque batch. Si tu te lasses, monte d\'un cran plutôt que d\'abandonner.</p></div>';
   h+='<div class="card tight"><h2>À l\'étude</h2><p class="sm muted" style="margin-top:-4px">Des pistes que nous étudions, sans date ni promesse de sortie. Dis ce qui t\'intéresserait : ton choix reste noté sur cet appareil, rien n\'est envoyé.</p>'+
     ideasHTML()+'</div>';
@@ -2155,6 +2160,14 @@ function tap(k){
   else if(E[k]==null){ E[k]=(now-T[k]>90||now<=T[k])?T[k]+15:now; }
   else { delete T[k]; delete E[k]; }
 }
+/* une seule rubrique du profil modifiée : on enregistre et on revient au Profil, sans refaire le parcours */
+function finishOne(){
+  const old=S.profile, st=OB_STEPS[S.ob.step], p=draftProfile();
+  S.profile=p; S.batch.days=+S.ob.d.batchDays||S.batch.days||5; S.batch.start=((+S.ob.d.batchDay||0)+1)%7; S.batch.sessions=p.sport?Math.min(+p.sport.n||0,S.batch.days):0;
+  if(old.wake!==p.wake&&S.day.ctx.wake===old.wake) S.day.ctx.wake=p.wake; if(old.bed!==p.bed&&S.day.ctx.bed===old.bed) S.day.ctx.bed=p.bed;   // une heure corrigée aujourd'hui reste celle d'aujourd'hui
+  if(st==='food'||st==='formula'||st==='system'){ S.day.swap={}; }
+  S.ob.editing=false; S.ob.single=false; S.ob.step=0; S.tab='profile'; S.notice='Profil mis à jour. Ton plan est recalculé.';
+}
 function finishOB(){
   const p=draftProfile();
   S.profile=p; S.batch.days=+S.ob.d.batchDays||5; S.batch.start=((+S.ob.d.batchDay||0)+1)%7; S.batch.sessions=p.sport?Math.min(+p.sport.n||0,S.batch.days):0;
@@ -2175,10 +2188,10 @@ document.addEventListener('click',ev=>{
     case 'code': checkCode(($('#codeIn')||{}).value).then(ok=>{ if(ok){ S.unlocked=true; save(); render(); } else { const m=$('#codeMsg'); if(m) m.textContent='Code non reconnu. Vérifie la saisie, majuscules et tirets compris.'; } }); return;
     case 'ob': { const v=isNaN(+a[2])||a[2]===''?a[2]:+a[2]; if(a[1].indexOf('.')>0){ const k=a[1].split('.'); d[k[0]][k[1]]=v; } else d[a[1]]=v; if(a[1]==='goal') d.ref=''; if(a[1]==='freezer'||a[1]==='exp'){ let mx=5; try{ mx=batchMax(draftProfile()); }catch(e){} d.batchDays=d.exp==='yes'?mx:Math.min(FRZ[frzOf(d)].days,mx); } break; }
     case 'obtog': { const arr=d[a[1]], i=arr.indexOf(a[2]); if(i>=0) arr.splice(i,1); else arr.push(a[2]); break; }
-    case 'obnext': if(el.disabled) return; if((OB_STEPS[S.ob.step]==='body'&&!bodyOK(d))||(OB_STEPS[S.ob.step]==='goal'&&!goalOK(d))) break; if(S.ob.step>=OB_STEPS.length-1) finishOB(); else S.ob.step++; window.scrollTo(0,0); break;
-    case 'obprev': if(S.ob.step===0||(S.ob.editing&&S.ob.step<=OB_STEPS.indexOf('body'))){ if(S.profile){ S.ob.editing=false; S.ob.step=0; } } else S.ob.step--; window.scrollTo(0,0); break;
+    case 'obnext': if(el.disabled) return; if((OB_STEPS[S.ob.step]==='body'&&!bodyOK(d))||(OB_STEPS[S.ob.step]==='goal'&&!goalOK(d))) break; if(S.ob.single) finishOne(); else if(S.ob.step>=OB_STEPS.length-1) finishOB(); else S.ob.step++; window.scrollTo(0,0); break;
+    case 'obprev': if(S.ob.single){ S.ob.editing=false; S.ob.single=false; S.ob.step=0; } else if(S.ob.step===0||(S.ob.editing&&S.ob.step<=OB_STEPS.indexOf('body'))){ if(S.profile){ S.ob.editing=false; S.ob.step=0; } } else S.ob.step--; window.scrollTo(0,0); break;
     case 'obstop': S.ob.stop=a[1]==='2'?'minor':a[1]==='1'; break;
-    case 'edit': S.ob.d=Object.assign(obDefaults(),JSON.parse(JSON.stringify(S.profile)),{batchDays:S.batch.days,batchDay:(S.batch.start+6)%7}); if(!S.ob.d.sport) S.ob.d.sport={type:'',dur:60,int:'mod',n:0}; { const r=S.profile.recal; S.ob.d.recalOn=!!r; S.ob.d.recalWake=r?r.wake:''; S.ob.d.recalEvery=r?recalEvery(r):1; delete S.ob.d.recal; } S.ob.editing=true; S.ob.stop=false; S.ob.step=OB_STEPS.indexOf(a[1]); window.scrollTo(0,0); break;
+    case 'edit': S.ob.d=Object.assign(obDefaults(),JSON.parse(JSON.stringify(S.profile)),{batchDays:S.batch.days,batchDay:(S.batch.start+6)%7}); if(!S.ob.d.sport) S.ob.d.sport={type:'',dur:60,int:'mod',n:0}; { const r=S.profile.recal; S.ob.d.recalOn=!!r; S.ob.d.recalWake=r?r.wake:''; S.ob.d.recalEvery=r?recalEvery(r):1; delete S.ob.d.recal; } S.ob.editing=true; S.ob.single=a[2]==='one'; S.ob.stop=false; S.ob.step=OB_STEPS.indexOf(a[1]); window.scrollTo(0,0); break;
     case 'coach': if(_listening){ try{ _rec.stop(); }catch(e){} } coachSend(); return;
     case 'coachmic': coachMic(); return;
     case 'ideas': S.ideasSeen=today(); break;
@@ -2269,6 +2282,8 @@ checkUpdate(); document.addEventListener('visibilitychange',()=>{ if(!document.h
 $('#verTop').textContent='v'+VERSION;
 window.__KSU={get S(){return S;},render,compute,rollover};
 })();
+
+document.addEventListener('keydown',ev=>{ if((ev.key==='Enter'||ev.key===' ')&&ev.target.matches&&ev.target.matches('tr[role=button][data-a]')){ ev.preventDefault(); ev.target.click(); } });
 
 </script>
 </body>
