@@ -204,3 +204,15 @@ td b{font-weight:600}
 .chk.next{border-color:var(--wait);border-width:2px}
 @keyframes pulse{0%,100%{opacity:1}50%{opacity:.35}}
 @media (prefers-reduced-motion: reduce){.sched .st.run:before{animation:none}}
+
+/* ---------- levé et coucher du jour, en tête : ils règlent tout le reste ---------- */
+.hero .rhythm{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;margin-top:16px;border-top:1px solid rgba(243,238,229,.18);padding-top:14px}
+.hero .rhythm .field{margin:0} .hero .rhythm label{color:#cfc7ba}
+.hero .rhythm label{white-space:nowrap}
+.hero .rhythm input[type=time]{font-family:var(--serif);font-size:24px;width:100%;min-width:0;box-sizing:border-box;background:transparent;padding:4px 0}
+.hero .rhythm-note{margin:10px 0 0;font-size:12.5px;line-height:1.45;color:#cfc7ba}
+.hero .rhythm + .rhythm-note + .meta{margin-top:14px}
+.hero .rhythm-ask{margin-top:12px;padding:12px 14px;border:1px solid rgba(243,238,229,.35);border-radius:10px;display:flex;gap:12px;align-items:center}
+.hero .rhythm-ask p{margin:0;font-size:12.5px;line-height:1.45;color:#e6dfd3;flex:1} .hero .rhythm-ask b{color:#f3eee5}
+.hero .rhythm-ask .btn{color:#1c1d21;background:#f3eee5;border-color:#f3eee5;white-space:nowrap;flex:none}
+.hero .rhythm-ask + .meta{margin-top:14px}

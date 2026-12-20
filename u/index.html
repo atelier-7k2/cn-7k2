@@ -222,6 +222,18 @@ td b{font-weight:600}
 @keyframes pulse{0%,100%{opacity:1}50%{opacity:.35}}
 @media (prefers-reduced-motion: reduce){.sched .st.run:before{animation:none}}
 
+/* ---------- levé et coucher du jour, en tête : ils règlent tout le reste ---------- */
+.hero .rhythm{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;margin-top:16px;border-top:1px solid rgba(243,238,229,.18);padding-top:14px}
+.hero .rhythm .field{margin:0} .hero .rhythm label{color:#cfc7ba}
+.hero .rhythm label{white-space:nowrap}
+.hero .rhythm input[type=time]{font-family:var(--serif);font-size:24px;width:100%;min-width:0;box-sizing:border-box;background:transparent;padding:4px 0}
+.hero .rhythm-note{margin:10px 0 0;font-size:12.5px;line-height:1.45;color:#cfc7ba}
+.hero .rhythm + .rhythm-note + .meta{margin-top:14px}
+.hero .rhythm-ask{margin-top:12px;padding:12px 14px;border:1px solid rgba(243,238,229,.35);border-radius:10px;display:flex;gap:12px;align-items:center}
+.hero .rhythm-ask p{margin:0;font-size:12.5px;line-height:1.45;color:#e6dfd3;flex:1} .hero .rhythm-ask b{color:#f3eee5}
+.hero .rhythm-ask .btn{color:#1c1d21;background:#f3eee5;border-color:#f3eee5;white-space:nowrap;flex:none}
+.hero .rhythm-ask + .meta{margin-top:14px}
+
 </style>
 </head>
 <body>
@@ -882,7 +894,7 @@ if(typeof module!=='undefined') module.exports=KS;
 (function(){
 "use strict";
 const K=KS, pm=K.pm, fm=K.fm, F=K.FOODS;
-const KEY='keystone_u_v1', VERSION='1.46';
+const KEY='keystone_u_v1', VERSION='1.47';
 /* ---------- réglages de mise sur le marché (vides = app ouverte à tous) ----------
    payUrl      : lien de paiement (ex. lien Stripe). Vide = aucun accès payant.
    price       : libellé du prix affiché, ex. « 9 € par mois ».
@@ -1549,7 +1561,10 @@ function renderNow(){
   const slp=K.sleepPlanned(ctx,p);
   let h=(S.notice?'<div class="banner"><span></span><div>'+S.notice+' <a href="#" data-a="notice">Compris</a></div></div>':'')+(S.sim?'<div class="banner warn"><span></span><div><b>Heure simulée : '+S.sim+'.</b> Ce que tu vois n\'est pas calé sur l\'heure réelle. <a href="#" data-a="sim">Revenir à l\'heure réelle</a></div></div>':'')+
     '<div class="card hero"><div class="sub">'+hello+(p.name?' '+esc(p.name):'')+', '+K.DOW_FR[d.getDay()]+' '+d.getDate()+' '+FR_MON[d.getMonth()]+'</div><div class="clock">'+fm(C.now)+'</div>'+
-    '<div class="meta"><span class="chip"><i>Énergie'+(C.boosted?' + sport':'')+'</i>'+nf(C.kcal)+' kcal</span><span class="chip"><i>Protéines min.</i>'+C.base.T.p+' g</span><span class="chip"><i>Coucher</i>'+fm(sc.bed)+'</span><span class="chip"><i>Sommeil</i>'+gap(slp)+'</span></div></div>';
+    '<div class="rhythm"><div class="field"><label for="hWake">Levé aujourd\'hui</label><input id="hWake" type="time" data-b="day.ctx.wake" value="'+ctx.wake+'"></div><div class="field"><label for="hBed">Coucher ce soir</label><input id="hBed" type="time" data-b="day.ctx.bed" value="'+ctx.bed+'"></div></div>'+
+    (S.day.rhOk?'<p class="rhythm-note">'+((ctx.wake!==p.wake||ctx.bed!==p.bed)?'Journée décalée : tes repas sont recalés sur ces heures. Retour à ton rythme habituel demain.':'Tes repas sont calés sur ces deux heures. Si l\'une change, corrige-la ici : tout se recale.')+'</p>'
+      :'<div class="rhythm-ask"><p><b>Avant tout, ces deux heures sont-elles justes aujourd\'hui ?</b> Tes repas en dépendent. Corrige-les ci-dessus, ou confirme.</p><button class="btn sm" data-a="rhok">C\'est juste</button></div>')+
+    '<div class="meta m3"><span class="chip"><i>Énergie'+(C.boosted?' + sport':'')+'</i>'+nf(C.kcal)+' kcal</span><span class="chip"><i>Prot. min.</i>'+C.base.T.p+' g</span><span class="chip"><i>Sommeil</i>'+gap(slp)+'</span></div></div>';
   h+=startCard(C)+(lenCard()||ideasCard())+driftCard()+recalCard(p)+decide(C).map(vcard).join('')+coachCard(C);
   h+='<div class="card tight"><h2 style="margin-bottom:2px">Tes horaires aujourd\'hui</h2><p class="sm muted" style="margin:0 0 4px">Touche un repas quand tu commences à manger, puis encore quand tu as fini : l\'app recale la suite de ta journée. Un troisième appui efface.</p>'+
     schedRow(C,'pd','Petit-déj','')+schedRow(C,'dej','Déjeuner',p.coverage==='soir'?'repas libre':'')+schedRow(C,'snack',C.col?'Collation':'Snack','')+schedRow(C,'din','Dîner','')+
@@ -1557,7 +1572,7 @@ function renderNow(){
     '<details style="margin-top:8px"><summary class="sm">Comment ces heures sont calculées</summary><div class="sm muted" style="margin-top:8px"><p><b>Par ordre d\'impact :</b> 1. le contenu et la quantité des repas, extras compris · 2. un rythme régulier · 3. un dîner terminé bien avant le coucher · 4. de vraies pauses entre les repas.</p><p>Le petit-déj suit ton réveil, le déjeuner garde ses distances avec lui, le snack n\'apparaît que s\'il reste assez de temps avant le dîner, et le dîner se cale sur ton coucher de ce soir.</p><p>Solide : la marge entre dîner et coucher, la régularité. Les minutes exactes sont une convention du système : un quart d\'heure d\'écart ne change rien.</p></div></details></div>';
   h+='<details class="card tight" '+(S.ctxOpen?'open':'')+' data-keep="ctxOpen"><summary><span>Aujourd\'hui est différent ?</span><span class="muted sm" style="font-weight:400;margin-left:auto;margin-right:8px">'+([sp?'sport':'',ctx.soiree?'soirée':'',ctx.off?'hors plan':'',ctx.faim!=='n'?'faim '+ctx.faim:''].filter(Boolean).join(' · ')||'sport, horaires, sortie')+'</span></summary>'+
     '<p class="sm muted">Signale ce qui change aujourd\'hui : l\'app adapte tes repas et tes horaires. Tout revient à la normale demain.</p>'+
-    '<div class="grid2"><div class="field"><label>Réveil aujourd\'hui</label><input type="time" data-b="day.ctx.wake" value="'+ctx.wake+'"></div><div class="field"><label>Coucher ce soir</label><input type="time" data-b="day.ctx.bed" value="'+ctx.bed+'"></div></div>'+
+
     '<div class="field"><label>Faim aujourd\'hui</label>'+seg('day.ctx.faim',[['peu','Peu'],['n','Normale'],['forte','Forte']],ctx.faim,'set')+'<span class="hint">Peu : dîner allégé. Forte : plus de protéine au déjeuner.</span></div>'+
     '<div class="field"><label>Sport aujourd\'hui <span class="muted" style="font-weight:400">déclenche le booster : du féculent en plus autour de la séance</span></label><select data-b="sporttype"><option value="">Aucun</option>'+Object.keys(K.SPORT_FR).map(k=>'<option value="'+k+'"'+(sp&&sp.type===k?' selected':'')+'>'+K.SPORT_FR[k]+'</option>').join('')+'</select></div>'+
     (sp?'<div class="field"><label>Durée</label>'+seg('day.ctx.sport.dur',[[30,'30 min'],[60,'1 h'],[90,'1 h 30'],[120,'2 h']],sp.dur,'setn')+'</div><div class="field"><label>Intensité</label>'+seg('day.ctx.sport.int',[['low','Faible'],['mod','Modérée'],['high','Forte']],sp.int,'set')+'</div><div class="field"><label>Heure de début</label><input type="time" data-b="day.ctx.sport.time" value="'+sp.time+'"></div>':'')+
@@ -2086,6 +2101,7 @@ document.addEventListener('click',ev=>{
     case 'coach': if(_listening){ try{ _rec.stop(); }catch(e){} } coachSend(); return;
     case 'coachmic': coachMic(); return;
     case 'ideas': S.ideasSeen=today(); break;
+    case 'rhok': S.day.rhOk=1; break;
     case 'coachapply': coachApply(+a[1],a[2]==='undo'); break;
     case 'coachview': S.day.coachView=a[1]; break;
     case 'coachsay': coachSay(+a[1]); return;
@@ -2126,7 +2142,7 @@ document.addEventListener('change',ev=>{
     else if(k==='sporttype'){ const hab=S.profile.sport||{}; S.day.ctx.sport=v?{type:v,dur:(S.day.ctx.sport&&S.day.ctx.sport.dur)||hab.dur||60,int:(S.day.ctx.sport&&S.day.ctx.sport.int)||hab.int||'mod',time:(S.day.ctx.sport&&S.day.ctx.sport.time)||'18:00'}:null; }
     else if(k.indexOf('swap.')===0){ S.day.swap[k.slice(5)]=v; }
     else if(k.indexOf('log.')===0){ const t=today(); S.log[t]=S.log[t]||{}; const x=parseFloat(String(v).replace(',','.')); S.log[t][k.slice(4)]=isNaN(x)?null:x; }
-    else { if(el.type==='time'&&!v) return; setPath(k,el.dataset.n?+v:v); }
+    else { if(el.type==='time'&&!v) return; setPath(k,el.dataset.n?+v:v); if(k==='day.ctx.wake'||k==='day.ctx.bed') S.day.rhOk=1; }
     save(); if(el.tagName==='SELECT'||el.type==='checkbox') render(); else later();
   }
 });
