@@ -905,6 +905,9 @@
       <div class="formrow"><label>Heure de réveil habituelle</label><input type="time" id="setWake" value="08:40"></div>
       <div class="formrow"><label>Coucher habituel (endormissement)</label><input type="time" id="setBed" value="00:40">
         <small class="muted" style="display:block;margin-top:4px">Valeur reprise chaque jour dans « Coucher estimé ce soir » (avancée d'un cran pendant un recalage). Les seuils du dîner (complet / allégé / minimal / sauté) et la routine pré-sommeil se calent dessus.</small></div>
+      <div class="formrow"><label>Durée habituelle du déjeuner</label>
+        <div class="seg" id="segDejDur"><button data-v="20">20 min</button><button data-v="35">35 min</button><button data-v="50" class="on">50 min</button><button data-v="60">1 h</button><button data-v="75">1 h 15</button></div>
+        <small class="muted" style="display:block;margin-top:4px">Sert au « début au plus tard » du déjeuner et aux alertes pendant le repas. La limite ferme reste l'heure de fin : si tu manges longtemps, commence plus tôt.</small></div>
       <div class="toggle" style="border-top:1px solid var(--line);margin-top:12px;padding-top:12px">
         <div><b style="font-size:14px">🧭 Recalage automatique du rythme</b><div class="muted" style="font-size:12px">Chaque matin, l'app avance ton réveil et ton coucher habituels d'un cran, jusqu'à la cible. Plus rien à ressaisir.</div></div>
         <label class="switch"><input type="checkbox" id="recalOn"><span class="slider"></span></label>
@@ -990,7 +993,8 @@
                 Chaque repas affiche sa cible (vert) et sa limite
                 (« début au plus tard ») dans « Tes horaires aujourd'hui ».
                 Limite ferme de chaque repas = heure de FIN au plus tard.
-                Le « début avant » est un repère pour 15 min à table.
+                Le « début avant » est un repère pour 15 min à table
+                (déjeuner : ta durée habituelle, réglable dans Réglages).
                 Vérification complète : chaque ligne (petit-déj, déjeuner,
                 snack, dîner) est barrée quand sa fenêtre est passée ;
                 petit-déj manqué → déjeuner avancé d'1 h ; déjeuner tardif
@@ -1151,7 +1155,7 @@ function daysBetween(a,b){ return Math.max(1, Math.round((new Date(b+'T12:00')-n
 /* ---------- état ---------- */
 const DEF = () => ({
   date: todayStr(),
-  settings:{ wake:'08:40', bed:'00:40', mealDur:15, weight:80, pd:'avocat', seasonOverride:'auto', recal:RECAL_DEF() },
+  settings:{ wake:'08:40', bed:'00:40', mealDur:15, dejDur:50, weight:80, pd:'avocat', seasonOverride:'auto', recal:RECAL_DEF() },
   ctx:{ wake:'08:40', bed:'00:40', tendu:false, readiness:75, tics:2, faim:5, sport:'none', sportTime:'18:00', swimSession:null, tennisDur:90, tennisInt:'mod', sportManual:false, soiree:false },
   planDate:null,
   eaten:{ pd:false, dej:false, snack:false, diner:false, mg17:false, mg21:false, omega:false },
@@ -1220,6 +1224,12 @@ function nowMin(){ return (S.sim.on && S.sim.time) ? dayMin(pm(S.sim.time)) : re
 function bedAbs(){ const b=pm(S.ctx.bed||S.settings.bed||'00:40'); return b<720 ? b+1440 : b; }
 /* durée de repas supposée pour déduire un « début au plus tard » indicatif (15 min = protocole) */
 function mealDur(){ return 15; }   // fixe : on ne sait pas à l'avance combien de temps dure un repas → la limite ferme est la FIN
+/* 2026-12-20 : le déjeuner de JC dure souvent plus de 45 min → durée habituelle réglable (50 min par défaut).
+   Elle sert au « début au plus tard » du déjeuner, à l'estimation de sa fin tant qu'elle n'est pas notée,
+   et aux alertes de la carte « Déjeuner en cours ». Les écarts entre repas et la limite de FIN ne changent pas. */
+function dejDur(){ const v=+S.settings.dejDur; return (v>=15 && v<=120) ? v : 50; }
+function durOf(k){ return k==='dej' ? dejDur() : mealDur(); }
+function runMax(k){ return k==='dej' ? dejDur()+60 : 90; }   // au-delà : fin considérée comme oubliée
 /* Ce qui compte pour le sommeil = l'heure de FIN du dîner :
      complet : terminé ≥ 3 h 25 avant le coucher (21:15 pour 00:40)
      allégé  : terminé ≥ 2 h 25 avant le coucher (22:15)
@@ -1442,7 +1452,8 @@ function mealSchedule(){
   // limites du déjeuner :
   //   jusqu'à dejStartMax → dîner complet ; ensuite, jusqu'à dejHardMax → dîner allégé ;
   //   au-delà → on ne rattrape pas le déjeuner (snack si faim, dîner à l'heure prévue)
-  const dejStartMax = dinFloor-G2, dejEndMax = dejStartMax+D;
+  const Dd=dejDur();
+  const dejEndMax = dinFloor-G2+D, dejStartMax = dejEndMax-Dd;   // fin au plus tard inchangée ; début = fin − durée habituelle du déjeuner
   const dejHardMax = Math.min(Math.max(dejPlan,dejReco)+GS, dinFloor-180);
   const dejGone = T.dej==null && t>dejHardMax;
   let dinReco = dinFloor, dinConflict=false;
@@ -1454,7 +1465,7 @@ function mealSchedule(){
   const din = T.diner!=null ? T.diner : dinReco;
 
   /* --- Snack : ~3h30 après le déj, optionnel s'il reste ≥2h avant le dîner --- */
-  const dejEnd = (T.dej!=null && E.dej!=null) ? E.dej : dej+D;   // fin du déjeuner : réelle si notée
+  const dejEnd = (T.dej!=null && E.dej!=null) ? E.dej : dej+Dd;   // fin du déjeuner : réelle si notée, sinon durée habituelle
   const snackReco = Math.max(dej+GS, dejEnd+195);   // le plus tard de : début + 3 h 30, fin réelle + 3 h 15
   const snackRoom = (din - snackReco) >= 120;
   // entre 1 h 30 et 2 h avant le dîner : snack en version mini, si faim réelle (jours sans sport)
@@ -1466,7 +1477,7 @@ function mealSchedule(){
   const midiStart = pdGone ? dejPlan-60 : (pdSkip ? dej-20 : dej-60);
   const dejPlan0 = Math.max(dejFloorT, pdPlan+G1);       // déjeuner prévu si PD pris à l'heure
   return { pd,dej,snack,din, dejReco,dinReco,dinCap,dinFloor,dinLate,lateLunch,snackReco,snackRoom,snackMini,snackMax,late,
-    pdSkip,pdGone,pdEndMax,pdStartMax,dejGone,dejEndMax,dejStartMax,dejHardMax,midiStart,dur:D,
+    pdSkip,pdGone,pdEndMax,pdStartMax,dejGone,dejEndMax,dejStartMax,dejHardMax,midiStart,dur:D,dejDur:Dd,
     pdEaten:T.pd!=null, dejEaten:T.dej!=null, snackEaten:T.snack!=null, dinEaten:T.diner!=null,
     dejGap:dej-pd, shifted:(T.pd!=null && dejReco>dejPlan0+30), sw, dejConflict, dinConflict };
 }
@@ -1488,7 +1499,7 @@ function tapMeal(meal){
   if(S.times[meal]==null){ setEaten(meal,true); return; }
   if(S.ends[meal]==null){
     const s=S.times[meal], n=nowMin();
-    S.ends[meal] = (n-s>90 || n<=s) ? s+mealDur() : n;
+    S.ends[meal] = (n-s>runMax(meal) || n<=s) ? s+durOf(meal) : n;
     save(); return;
   }
   setEaten(meal,false);
@@ -1498,22 +1509,26 @@ function tapMeal(meal){
 function mealRunning(k){
   if(!S.ends || S.times[k]==null || S.ends[k]!=null) return false;
   const d=nowMin()-S.times[k];
-  return d>=0 && d<=90;
+  return d>=0 && d<=runMax(k);
 }
 function runningCard(k,t){
   const sc=mealSchedule(), L=dinnerLimits(), s=S.times[k], d=Math.max(0,t-s);
   const NAMES={pd:'Petit-déjeuner',dej:'Déjeuner',diner:'Dîner'};
   /* 2026-12-20 : une limite de fin ne peut jamais précéder le début réel du repas.
-     Déjeuner commencé après dejStartMax : le dîner est déjà allégé, la limite « dîner complet » (dejEndMax)
+     Déjeuner encore en cours après dejEndMax : le dîner est déjà allégé, la limite « dîner complet » (dejEndMax)
      n'a plus de sens → on vise 3 h de pause avant le dîner, et jamais moins de 25 min à table. */
-  const dejLate = k==='dej' && s>sc.dejStartMax;
+  const dejLate = k==='dej' && t>sc.dejEndMax;   // la limite « dîner complet » est passée : dîner allégé acquis
   const endMax0 = k==='pd' ? sc.pdEndMax : k==='dej' ? (dejLate ? sc.din-180 : sc.dejEndMax) : ((sc.lateLunch || s>L.full || isTendu() || S.ctx.faim<=3) ? L.endLight : L.endFull);
-  const endMax = Math.max(endMax0, s+25);
+  const U=durOf(k);
+  const endMax = (k==='dej' && !dejLate) ? endMax0 : Math.max(endMax0, s+Math.max(25,U));
   const lines=['Commencé à <b>'+fm(s)+'</b> · à table depuis <b>'+(d<60?d+' min':humanGap(d))+'</b>.'];
-  lines.push(d<15 ? 'Vise <b>15–20 min</b> : petites bouchées, mastication bilatérale'+(k==='dej'?', crudités d\'abord':'')+'.'
+  if(k==='dej') lines.push(d<15 ? 'Prends ton temps : petites bouchées, mastication bilatérale, crudités d\'abord. Ta durée habituelle : <b>'+U+' min</b>.'
+              : d<=U+10 ? 'Dans ton rythme habituel ('+U+' min) : termine tranquillement.'
+              : 'Plus de '+(U+10)+' min à table : finis et <b>note la fin</b>.');
+  else lines.push(d<15 ? 'Vise <b>15–20 min</b> : petites bouchées, mastication bilatérale.'
               : d<=25 ? 'Bon rythme : termine tranquillement.'
               : 'Plus de 25 min à table : finis et <b>note la fin</b>.');
-  if(t<=endMax) lines.push('⏳ À <b>terminer au plus tard à '+fm(endMax)+'</b>'+(dejLate?' pour garder 3 h avant le dîner allégé':'')+'.');
+  if(t<=endMax) lines.push('⏳ À <b>terminer au plus tard à '+fm(endMax)+'</b>'+(dejLate?' pour garder 3 h avant le dîner allégé':k==='dej'?' pour garder le dîner complet':'')+'.');
   else if(dejLate) lines.push('⚠️ Moins de 3 h avant le dîner ('+fm(sc.din)+') : finis ton assiette sans traîner. Le dîner reste en <b>version allégée</b>, à l\'heure prévue.');
   else lines.push('⚠️ Limite de fin ('+fm(endMax)+') dépassée : termine maintenant'+(k==='dej'?', dîner en version allégée ce soir':'')+'.');
   if(k==='dej' && !S.eaten.mg17 && mgTimes().l1==='le déjeuner') lines.push('🧲 Magnésium : <b>2 gélules pendant ce déjeuner</b>.');
@@ -1538,8 +1553,8 @@ function eatenRight(r){
 }
 function eatenNote(r,t,L){
   const e=S.ends[r.k], s=r.time, mins=m=>{ m=Math.max(0,Math.round(m)); return m<60 ? m+' min' : humanGap(m); };
-  if(e==null) return (t-s<45) ? ('🍽️ en cours depuis '+mins(t-s)+' · <b>appuie à la fin du repas</b>')
-                              : 'fin non notée → 15 min retenues par défaut · appuie pour la noter';
+  if(e==null) return (t-s<(r.k==='dej'?runMax('dej'):45)) ? ('🍽️ en cours depuis '+mins(t-s)+' · <b>appuie à la fin du repas</b>')
+                              : 'fin non notée → '+durOf(r.k)+' min retenues par défaut · appuie pour la noter';
   const d=e-s; let n='<b>'+mins(d)+' à table</b>';
   if(r.k!=='snack' && d<10) n+=' · ⚡ trop vite : vise 15–20 min, petites bouchées';
   if(r.k==='diner' && e>L.endLight) n+=' · terminé tard : '+humanGap(L.bed-e)+' avant le coucher';
@@ -2036,7 +2051,7 @@ function rulesHTML(){
       <div style="overflow-x:auto"><table class="tbl" style="margin-top:6px">
         <tr><th>Repas</th><th>Cible</th><th>Début au plus tard</th></tr>
         <tr><td>🍳 Petit-déj</td><td>réveil + 25 min</td><td>déjeuner prévu − 1 h 30</td></tr>
-        <tr><td>🥗 Déjeuner</td><td>petit-déj + 3 h 30, pas avant réveil + 4 h 20 (13:00 au plus)</td><td>dîner − 4 h 30</td></tr>
+        <tr><td>🥗 Déjeuner</td><td>petit-déj + 3 h 30, pas avant réveil + 4 h 20 (13:00 au plus)</td><td>terminé à dîner − 4 h 15 · début = fin − ta durée habituelle</td></tr>
         <tr><td>🍏 Snack</td><td>déjeuner + 3 h 30</td><td>dîner − 2 h · version mini jusqu'à dîner − 1 h 30</td></tr>
         <tr><td>🍽️ Dîner</td><td>coucher − 4 h 10</td><td>coucher − 3 h 40 (complet)</td></tr>
       </table></div>
@@ -2115,7 +2130,7 @@ function renderSchedule(){
   else dinRow=Object.assign(dinBase,{off:true, note:'à sauter — trop près du coucher · manqué : <b>'+skipTxt('diner')+'</b>'});
   const rows=[pdRow, dejRow, snackRow, dinRow];
   let html='<div class="card"><h2 style="margin:0 0 2px">🕐 Tes horaires aujourd\'hui</h2>'
-    +'<p class="muted" style="font-size:12.5px;margin:2px 0 8px"><b>En vert</b> : heure conseillée pour <b>commencer</b>, calculée depuis ton réveil et ton coucher estimé. <b>En dessous</b> : la <b>fin au plus tard</b> (limite ferme) et un repère de début pour '+sc.dur+' min à table. <b>Barré</b> : fenêtre passée sans repas coché. <b>1ᵉʳ appui</b> sur la case quand tu commences à manger, <b>2ᵉ appui</b> quand tu as fini : le repas suivant est au plus tôt 3 h 30 après ton début et 3 h 15 après ta fin.</p>';
+    +'<p class="muted" style="font-size:12.5px;margin:2px 0 8px"><b>En vert</b> : heure conseillée pour <b>commencer</b>, calculée depuis ton réveil et ton coucher estimé. <b>En dessous</b> : la <b>fin au plus tard</b> (limite ferme) et un repère de début pour '+sc.dur+' min à table ('+sc.dejDur+' min pour le déjeuner, ta durée habituelle). <b>Barré</b> : fenêtre passée sans repas coché. <b>1ᵉʳ appui</b> sur la case quand tu commences à manger, <b>2ᵉ appui</b> quand tu as fini : le repas suivant est au plus tôt 3 h 30 après ton début et 3 h 15 après ta fin.</p>';
   rows.forEach(r=>{
     const right = r.eaten
       ? eatenRight(r)
@@ -2142,7 +2157,7 @@ function renderSchedule(){
   $$('#schedule .schedChk').forEach(b=>b.onclick=()=>{ const k=b.dataset.sk; tapMeal(k); syncCtxInputs(); renderTimeline(); renderNow(); });
   $$('#schedule input[type=time]').forEach(inp=>inp.onchange=()=>{ if(!inp.value) return;
     if(inp.dataset.te){ const k=inp.dataset.te; S.ends[k]=Math.max(dayMin(pm(inp.value)), S.times[k]+1); }
-    else { const k=inp.dataset.tk; S.times[k]=dayMin(pm(inp.value)); if(S.ends[k]!=null && S.ends[k]<=S.times[k]) S.ends[k]=S.times[k]+mealDur(); }
+    else { const k=inp.dataset.tk; S.times[k]=dayMin(pm(inp.value)); if(S.ends[k]!=null && S.ends[k]<=S.times[k]) S.ends[k]=S.times[k]+durOf(k); }
     save(); renderTimeline(); renderNow(); });
 }
 
@@ -2408,7 +2423,7 @@ function renderRecal(){
   const rc=S.settings.recal, box=$('#recalBox'); if(!box) return;
   $('#recalOn').checked=!!rc.on;
   box.style.display = rc.on ? 'block' : 'none';
-  $('#recalWake').value=rc.wake; $('#recalBed').value=rc.bed; segSet('#segRecalStep', String(rc.step));
+  $('#recalWake').value=rc.wake; $('#recalBed').value=rc.bed; segSet('#segRecalStep', String(rc.step)); segSet('#segDejDur', String(dejDur()));
   const w=S.settings.wake, b=S.settings.bed, el=$('#recalStatus');
   if(recalDone(w,b,rc)) el.innerHTML='Cible atteinte : <b>'+w+' / '+fm(bedAbsOf(b))+'</b>. Rien à avancer.';
   else {
@@ -2509,6 +2524,7 @@ function init(){
   $('#recalWake').onchange=e=>{ if(e.target.value){ S.settings.recal.wake=e.target.value; applyLead(); } };
   $('#recalBed').onchange=e=>{ if(e.target.value){ S.settings.recal.bed=e.target.value; applyLead(); } };
   bindSeg('#segRecalStep',v=>{ S.settings.recal.step=+v; applyLead(); });
+  bindSeg('#segDejDur',v=>{ S.settings.dejDur=+v; save(); renderTimeline(); renderNow(); });
   // le coucher habituel devient aussi le coucher estimé du jour
   $('#setBed').onchange=e=>{ if(!e.target.value) return; S.settings.bed=e.target.value; S.ctx.bed=leadBed(S.settings); save(); syncCtxInputs(); renderRoutine(); renderTimeline(); renderNow(); renderRecal(); };
 
