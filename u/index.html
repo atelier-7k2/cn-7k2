@@ -271,6 +271,13 @@ td b{font-weight:600}
 .hero .chip.low{color:#e7b3a8}
 .sched .cost.got{color:var(--go)}
 
+/* ---------- conseils à table ---------- */
+.tips{margin-top:16px;padding-top:14px;border-top:1px solid var(--line)}
+.tips p{margin:4px 0 8px;font-size:13px;line-height:1.5}
+.tips ol{margin:4px 0 0;padding:0;list-style:none;counter-reset:tp}
+.tips li{counter-increment:tp;position:relative;padding:3px 0 3px 24px;font-size:13px;line-height:1.45;color:var(--ink)}
+.tips li:before{content:counter(tp);position:absolute;left:0;top:3px;font-family:var(--serif);font-style:italic;color:var(--muted)}
+
 </style>
 </head>
 <body>
@@ -933,7 +940,7 @@ if(typeof module!=='undefined') module.exports=KS;
 (function(){
 "use strict";
 const K=KS, pm=K.pm, fm=K.fm, F=K.FOODS;
-const KEY='keystone_u_v1', VERSION='1.60';
+const KEY='keystone_u_v1', VERSION='1.61';
 /* ---------- réglages de mise sur le marché (vides = app ouverte à tous) ----------
    payUrl      : lien de paiement (ex. lien Stripe). Vide = aucun accès payant.
    price       : libellé du prix affiché, ex. « 9 € par mois ».
@@ -1356,6 +1363,13 @@ function ownGuide(p){
   if(ok('chicken')) src.push('viande'); if(ok('cod')) src.push('poisson'); if(ok('egg')) src.push('œufs'); if(ok('tofu')&&src.length<3) src.push('tofu'); if(src.length<2) src.push('légumineuses');
   return 'Assiette repère : une protéine de la taille de ta paume ('+src.slice(0,-1).join(', ')+' ou '+src[src.length-1]+'), une moitié d\'assiette de légumes, un quart de féculents, de l\'eau. Un fruit plutôt qu\'un dessert sucré.';
 }
+/* à table : trois gestes pour un repas posé qui ne s'étire pas */
+function tableTips(C,k,running){
+  const m=C.ctx.dur&&C.ctx.dur[k], slow=m&&m>35;
+  const tips=running?['Téléphone hors de portée, écran retourné.','Petites bouchées, couverts posés entre deux.','Pointe la fin dès la dernière bouchée, pas après être resté à table.']
+    :['Tout est prêt et sur la table avant la première bouchée, assaisonnement compris.','Téléphone hors de portée pendant le repas.','Pointe la fin dès la dernière bouchée, pas après être resté à table.'];
+  return '<div class="tips"><div class="over-l">Trois gestes à table</div>'+(slow?'<p>Tu mets en général <b>'+gap(m)+'</b> pour ce repas. Pour le raccourcir sans manger plus vite, ce sont ces trois gestes qui comptent. Un repère pratique : 30 à 35 min, sans te presser.</p>':'')+'<ol>'+tips.map(t=>'<li>'+t+'</li>').join('')+'</ol></div>';
+}
 function mealCard(C,k){
   const now=C.now, sc=C.sc;
   const names={pd:'Petit-déjeuner',dej:'Déjeuner',din:'Dîner'}, ics={pd:'',dej:'',din:''};
@@ -1371,7 +1385,7 @@ function mealCard(C,k){
   if(k==='din'&&C.mode==='light'){ c.tone='adjust'; c.title='Dîner allégé'; c.why=C.ctx.dinForce==='light'&&!(C.off&&C.off.mode==='light')?'Décision prise avec le coach : moins de féculent et de gras ce soir, protéine et légumes intacts.':C.off&&C.off.mode==='light'?C.off.txt:(sc.lateLunch?'Ton déjeuner a fini tard : on allège le dîner au lieu de le décaler, pour ne pas empiler la digestion.':(C.ctx.faim==='peu'?'Peu de faim aujourd\'hui : version allégée, protéine intacte.':'Ton coucher approche : moins de féculent et de gras pour protéger ton sommeil.')); }
   if(k==='din'&&C.mode==='minimal'){ c.tone='adjust'; c.title='Dîner minimal'; c.why=C.ctx.dinForce==='minimal'&&!(C.off&&C.off.mode==='minimal')?'Décision prise avec le coach : protéine et légumes seulement ce soir.':C.off&&C.off.mode==='minimal'?C.off.txt:'Trop près du coucher pour un vrai repas : protéine et légumes seulement.'; }
   if(k==='din'&&C.mode==='boost'){ c.tone='boost'; c.title='Dîner de récupération'; }
-  c.html=groupedHTML(k,m)+macroHTML(m.mac);
+  c.html=groupedHTML(k,m)+macroHTML(m.mac)+tableTips(C,k,running);
   if(m.boost&&(m.boost.g||m.boost.protG)) c.lines.push((C.boosted?'Booster inclus : ':'Faim forte : ')+(m.boost.g?'+'+qty({food:m.boost.food,g:m.boost.g,role:'starch'}).replace(/<small>.*<\/small>/,'')+' de '+F[m.boost.food].n.toLowerCase():'')+(m.boost.g&&m.boost.protG?' et ':'')+(m.boost.protG?'protéine en portion pleine':'')+'.');
   const pr=m.items.find(i=>i.role==='prot'&&K.PROT[i.food]);
   if(k!=='pd'&&pr) c.lines.push('<span class="sm muted">'+K.PROT[pr.food].em+' Cuisson : '+K.PROT[pr.food].cook+'.</span>');

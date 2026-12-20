@@ -253,3 +253,10 @@ td b{font-weight:600}
 .hero .meta.m2{border-top:none;padding-top:0;margin-top:14px}
 .hero .chip.low{color:#e7b3a8}
 .sched .cost.got{color:var(--go)}
+
+/* ---------- conseils à table ---------- */
+.tips{margin-top:16px;padding-top:14px;border-top:1px solid var(--line)}
+.tips p{margin:4px 0 8px;font-size:13px;line-height:1.5}
+.tips ol{margin:4px 0 0;padding:0;list-style:none;counter-reset:tp}
+.tips li{counter-increment:tp;position:relative;padding:3px 0 3px 24px;font-size:13px;line-height:1.45;color:var(--ink)}
+.tips li:before{content:counter(tp);position:absolute;left:0;top:3px;font-family:var(--serif);font-style:italic;color:var(--muted)}
