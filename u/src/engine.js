@@ -287,13 +287,15 @@ function collation(p,kcal){
 function ownMeal(T,sh,type){ const tk=T.kcal*sh[0], tp=T.p*sh[1]; return {type:type||'own',items:[],mac:{kcal:tk,p:tp,g:0,l:0,f:0},target:{kcal:tk,p:tp}}; }
 function mealOf(t,F,extra){ const items=tplBuild(t,F.ep,F.f), m=sum(items); return Object.assign({type:'ks',items,mac:m,target:{kcal:m.kcal,p:m.p}},extra||{}); }
 /* format vendu en magasin : si la tranche déclarée par l'utilisateur reste proche de sa portion, le repas s'y cale plutôt que de faire couper */
-/* poids des pièces vendues en magasin, relevés sur fiches produit le 20 déc. 2026 (fiche 10). Le saumon n'y est pas : son pavé varie de 100 à 150 g selon l'enseigne, l'utilisateur l'indique. */
-const CUT_UNIT={beef:[100,125,130],cod:[100],turkey:[120],shrimp:[100,150,200],tuna:[140],sardine:[95],tofu:[200,125],tempeh:[170,200],seitan:[160,85]};
+/* poids des pièces vendues en magasin, relevés sur fiches produit le 20 déc. 2026 (fiche 10). Saumon : pavés en paquet de 125, 140 ou 150 g selon l'enseigne ; l'utilisateur peut indiquer le sien (ou sa portion sur mesure chez le poissonnier). */
+const CUT_UNIT={beef:[100,125,130],salmon:[150,140,125],cod:[100],turkey:[120],shrimp:[100,150,200],tuna:[140],sardine:[95],tofu:[200,125],tempeh:[170,200],seitan:[160,85]};
 const CUT_STD={chicken:150};   // format le plus courant en magasin : deux escalopes de 150 g par barquette
 function cutFit(meal,p){ const c=Object.assign({},CUT_STD,p.cut); if(!meal||meal.type!=='ks') return meal; let hit=false;
+  /* un format par défaut ne s'applique que s'il pèse peu dans la journée ; un format déclaré par l'utilisateur garde toute la marge */
+  const room=targets(p).kcal*0.025, light=(i,t)=>t<=i.g||(t-i.g)/100*FOODS[i.food].m.kcal<=room, own=f=>p.cut&&p.cut[f]!=null;
   const items=meal.items.map(i=>{ if(i.role!=='prot') return i; const w=+c[i.food]||0;
-    if(w&&!CUT_UNIT[i.food]&&w>=i.g*0.85&&w<=i.g*1.3){ if(w===i.g) return i; hit=true; return Object.assign({},i,{g:w,cutFrom:i.g}); }
-    const U=CUT_UNIT[i.food]?(w?[w]:CUT_UNIT[i.food]):null; if(U&&(w||c[i.food]==null)){ let best=null; U.forEach(u=>{ for(let n=1;n<=4;n++){ const t=n*u; if(t>=i.g*0.85&&t<=i.g*1.3){ const d=Math.abs(t-i.g); if(!best||d<best.d) best={d,n,u,t}; } } });
+    if(w&&!CUT_UNIT[i.food]&&w>=i.g*0.85&&w<=i.g*1.3&&(own(i.food)||light(i,w))){ if(w===i.g) return i; hit=true; return Object.assign({},i,{g:w,cutFrom:i.g}); }
+    const U=CUT_UNIT[i.food]?(w?[w]:CUT_UNIT[i.food]):null; if(U&&(w||c[i.food]==null)){ let best=null; U.forEach(u=>{ for(let n=1;n<=4;n++){ const t=n*u; if(t>=i.g*0.85&&t<=i.g*1.3&&(w||light(i,t))){ const d=Math.abs(t-i.g); if(!best||d<best.d) best={d,n,u,t}; } } });
       if(best){ if(best.t!==i.g) hit=true; return Object.assign({},i,{g:best.t,units:{n:best.n,u:best.u}},best.t!==i.g?{cutFrom:i.g}:{}); } }
     return i; });
   if(!hit) return items.some(i=>i.units)?Object.assign({},meal,{items}):meal; const m=sum(items); return Object.assign({},meal,{items,mac:m,target:{kcal:m.kcal,p:m.p}}); }
