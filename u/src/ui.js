@@ -5,7 +5,7 @@
 (function(){
 "use strict";
 const K=KS, pm=K.pm, fm=K.fm, F=K.FOODS;
-const KEY='keystone_u_v1', VERSION='1.57';
+const KEY='keystone_u_v1', VERSION='1.58';
 /* ---------- réglages de mise sur le marché (vides = app ouverte à tous) ----------
    payUrl      : lien de paiement (ex. lien Stripe). Vide = aucun accès payant.
    price       : libellé du prix affiché, ex. « 9 € par mois ».
@@ -1000,7 +1000,7 @@ function batchMax(p,opt){ const f=frzOf(p); if(f==='none') return 3; if(f==='ful
 const dSince=d=>d?Math.round((new Date(today()+'T12:00')-new Date(d+'T12:00'))/86400000):-1;
 /* après le premier batch : proposer directement la durée maximale */
 /* ---------- pistes à l'étude : mêmes interrupteurs dans Profil et, une fois, sur l'écran Maintenant ---------- */
-function ideasHTML(){ return [['coach','Coach en langage naturel','« J\'ai mangé un bo bun ce midi, ça change mon dîner ? » Tu écris, il ajuste ton plan.'],['kit','Le kit Keystone','Tes bases déjà prêtes (bocaux, crudités, sauces) et tes protéines fraîches, livrées chez toi. Il ne te resterait qu\'à cuire la protéine, 5 minutes.'],['week','Plats du week-end','Un vrai plat de restaurant le samedi, calculé pour qu\'il reste dans ton plan.'],['ring','Sommeil mesuré par ta bague ou ta montre','Relier une bague Oura, une montre ou un autre capteur : ta nuit réelle arriverait toute seule, sans rien saisir, et tes horaires du jour s\'y caleraient.']].filter(x=>x[0]!=='coach'||!coachUrl()).map(x=>'<div class="toggle" style="border-top:1px solid var(--line)"><div><b style="font-size:14px">'+x[1]+'</b><div class="muted sm">'+x[2]+'</div></div><label class="switch"><input type="checkbox" data-b="interest.'+x[0]+'" '+(S.interest[x[0]]?'checked':'')+'><i></i></label></div>').join(''); }
+function ideasHTML(){ return [['coach','Coach en langage naturel','« J\'ai mangé un bo bun ce midi, ça change mon dîner ? » Tu écris, il ajuste ton plan.'],['kit','Le kit Keystone','Tes bases déjà prêtes (bocaux, crudités, sauces) et tes protéines fraîches, livrées chez toi. Il ne te resterait qu\'à cuire la protéine, 5 minutes.'],['week','Plats du week-end','Un vrai plat de restaurant le samedi, calculé pour qu\'il reste dans ton plan.'],['ring','La bague Keystone','Notre propre bague, ou un autre accessoire discret, pour suivre ton sommeil : ta nuit réelle arriverait toute seule, sans rien saisir, et tes repas du jour s\'y caleraient.']].filter(x=>x[0]!=='coach'||!coachUrl()).map(x=>'<div class="toggle" style="border-top:1px solid var(--line)"><div><b style="font-size:14px">'+x[1]+'</b><div class="muted sm">'+x[2]+'</div></div><label class="switch"><input type="checkbox" data-b="interest.'+x[0]+'" '+(S.interest[x[0]]?'checked':'')+'><i></i></label></div>').join(''); }
 function ideasCard(){
   if(S.ideasSeen||!S.profile) return ''; const from=S.since||S.first; if(!from||dSince(from)<7) return '';
   return '<div class="card tight"><h2 style="margin-bottom:4px">Une semaine avec Keystone : ton avis oriente la suite</h2><p class="sm muted" style="margin:0 0 6px">Deux pistes que nous étudions, sans date ni promesse de sortie. Coche ce qui t\'intéresserait. Ton choix reste noté sur cet appareil, rien n\'est envoyé.</p>'+ideasHTML()+
