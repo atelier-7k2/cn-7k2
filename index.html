@@ -1511,6 +1511,9 @@ function mealRunning(k){
   const d=nowMin()-S.times[k];
   return d>=0 && d<=runMax(k);
 }
+/* 2026-12-20 : repas plus court sans manger plus vite (demande de JC). Repère pratique, pas une norme. */
+const TABLE_TIP_BEFORE='📵 Avant la première bouchée : <b>tout sur la table</b> (assaisonnement compris) et <b>téléphone hors de portée</b>. Tu gagnes du temps sans manger plus vite.';
+const TABLE_TIP_RUN='📵 Téléphone hors de portée, rien d\'autre que l\'assiette. <b>Note la fin dès la dernière bouchée</b>, pas après être resté à table.';
 function runningCard(k,t){
   const sc=mealSchedule(), L=dinnerLimits(), s=S.times[k], d=Math.max(0,t-s);
   const NAMES={pd:'Petit-déjeuner',dej:'Déjeuner',diner:'Dîner'};
@@ -1531,6 +1534,7 @@ function runningCard(k,t){
   if(t<=endMax) lines.push('⏳ À <b>terminer au plus tard à '+fm(endMax)+'</b>'+(dejLate?' pour garder 3 h avant le dîner allégé':k==='dej'?' pour garder le dîner complet':'')+'.');
   else if(dejLate) lines.push('⚠️ Moins de 3 h avant le dîner ('+fm(sc.din)+') : finis ton assiette sans traîner. Le dîner reste en <b>version allégée</b>, à l\'heure prévue.');
   else lines.push('⚠️ Limite de fin ('+fm(endMax)+') dépassée : termine maintenant'+(k==='dej'?', dîner en version allégée ce soir':'')+'.');
+  lines.push(TABLE_TIP_RUN+(k==='dej'?' Repère à viser : <b>30 à 35 min</b>, sans te presser.':''));
   if(k==='dej' && !S.eaten.mg17 && mgTimes().l1==='le déjeuner') lines.push('🧲 Magnésium : <b>2 gélules pendant ce déjeuner</b>.');
   if(k==='diner'){
     const ol=omegaLine(); if(ol) lines.push(ol);
@@ -1790,6 +1794,7 @@ function lunchCard(t, fromLateWake, sc){
   const sp=lunchSpice();
   lines.push('🌿 Poulet du jour : <b>'+sp.name+'</b> — '+sp.rub+', frotté sur le poulet séché avec la pincée de sel, avant cuisson · au service : '+sp.fin+'.'+((sp.pep&&isTendu())?' <b>Jour tendu : sans poivre.</b>':''));
   lines.push('Assaisonne <b>à l\'assiette</b> : huile 1 c.c. + citron + herbes + pincée de sel. Crudités d\'abord.');
+  lines.push(TABLE_TIP_BEFORE);
   if(!S.eaten.mg17 && mgTimes().l1==='le déjeuner') lines.push('🧲 Pas de snack aujourd\'hui → <b>magnésium : 2 gélules pendant ce déjeuner</b>.');
   if(sc && t>sc.dejStartMax) lines.push('⚠️ Déjeuner tardif (après '+fm(sc.dejStartMax)+') → ce soir, <b>dîner en version allégée</b> à '+fm(sc.din)+', pour ne pas empiler.');
   else if(sc) lines.push('⏳ À <b>terminer au plus tard à '+fm(sc.dejEndMax)+'</b> pour garder un dîner complet.');
