@@ -5,7 +5,7 @@
 (function(){
 "use strict";
 const K=KS, pm=K.pm, fm=K.fm, F=K.FOODS;
-const KEY='keystone_u_v1', VERSION='1.48';
+const KEY='keystone_u_v1', VERSION='1.49';
 /* ---------- réglages de mise sur le marché (vides = app ouverte à tous) ----------
    payUrl      : lien de paiement (ex. lien Stripe). Vide = aucun accès payant.
    price       : libellé du prix affiché, ex. « 9 € par mois ».
@@ -505,6 +505,20 @@ function nextMeal(C){ const sc=C.sc, T=S.day.T, E=S.day.E;
   if(['pd','dej','din'].some(k=>T[k]!=null&&E[k]==null)) return null;
   const gone={pd:sc.pdSkip||sc.pdGone,dej:sc.dejGone,snack:!C.col,din:C.mode==='skip'||C.ctx.soiree};
   return ['pd','dej','snack','din'].find(k=>T[k]==null&&!gone[k])||null; }
+/* saisie de l'heure réelle d'un repas, même après coup */
+let _mt=null;
+function mtForm(k){ const T=S.day.T, E=S.day.E, snack=k==='snack', v=x=>x==null?'':fm(x), now=nowMin();
+  return '<div class="mt"><div class="mt-f"><div class="field"><label for="mtS">'+(snack?'Pris à':'Début')+'</label><input id="mtS" type="time" value="'+(_mtV?_mtV[0]:v(T[k]!=null?T[k]:now))+'"></div>'+(snack?'':'<div class="field"><label for="mtE">Fin</label><input id="mtE" type="time" value="'+(_mtV?_mtV[1]:v(E[k]))+'"></div>')+'</div>'+
+    (snack?'':'<p class="sm muted" style="margin:8px 0 0">Laisse « Fin » vide si tu es encore à table.</p>')+
+    (_mtErr?'<p class="sm" style="margin:8px 0 0;color:var(--rouge)">'+_mtErr+'</p>':'')+
+    '<div class="row" style="gap:8px;margin-top:12px"><button class="btn sm pri" style="flex:1" data-a="mtsave|'+k+'">Enregistrer</button>'+(T[k]!=null?'<button class="btn sm" data-a="mtdel|'+k+'">Effacer</button>':'')+'<button class="btn sm ghost" data-a="mt|">Fermer</button></div></div>'; }
+let _mtErr='', _mtV=null;
+function mtSave(k){ const gs=id=>{ const e=document.getElementById(id); return e&&e.value?dayMin(pm(e.value)):null; }, s=gs('mtS'), e=k==='snack'?null:gs('mtE'), now=nowMin();
+  _mtV=[(document.getElementById('mtS')||{}).value||'',(document.getElementById('mtE')||{}).value||'']; _mtErr=''; if(s==null){ _mtErr='Indique l\'heure de début.'; return; }
+  if(s>now+5){ _mtErr='Cette heure n\'est pas encore passée.'; return; }
+  if(e!=null&&e<=s){ _mtErr='La fin doit venir après le début.'; return; }
+  if(e!=null&&e>now+5){ _mtErr='L\'heure de fin n\'est pas encore passée.'; return; }
+  S.day.T[k]=s; if(k!=='snack'){ if(e!=null) S.day.E[k]=e; else delete S.day.E[k]; if(k==='dej') S.day.lb=!!S.day.ctx.sport; } _mt=null; _mtV=null; }
 function schedRow(C,k,label,sub){
   const sc=C.sc, T=S.day.T, E=S.day.E, now=C.now;
   const st=T[k]!=null?(E[k]!=null||k==='snack'?'done':'run'):'';
@@ -519,7 +533,8 @@ function schedRow(C,k,label,sub){
   if(st==='done'&&k==='snack') note='pris à '+fm(T[k]);
   const nx=!st&&!gone&&nextMeal(C)===k, state=st==='done'?'done':(st==='run'?'run':(gone?'gone':(nx?(now>sc[k]+10?'late':'next'):'')));
   const word={done:'pris',run:'en cours',gone:'sauté',next:'prochain',late:'en retard'}[state]||'';
-  return '<div class="sched'+(gone?' gone':'')+(state?' is-'+state:'')+'"><div class="t">'+fm(sc[k])+'</div><div class="d"><b>'+label+'</b>'+(word?'<i class="st '+state+'">'+word+'</i>':'')+'<small>'+note+'</small></div><button class="chk '+(st||(state==='late'||state==='next'?state:''))+'" data-a="tap|'+k+'" aria-label="'+label+(word?', '+word:'')+'">'+(st==='done'?'<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>':'')+'</button></div>';
+  return '<div class="sched'+(gone?' gone':'')+(state?' is-'+state:'')+'"><div class="t">'+fm(sc[k])+'</div><div class="d"><b>'+label+'</b>'+(word?'<i class="st '+state+'">'+word+'</i>':'')+'<small>'+note+'</small></div><button class="chk '+(st||(state==='late'||state==='next'?state:''))+'" data-a="tap|'+k+'" aria-label="'+label+(word?', '+word:'')+'">'+(st==='done'?'<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>':'')+'</button>'+
+    ((k==='pd'&&sc.noPd)||(k==='din'&&C.ctx.soiree)||(!st&&!gone&&_mt!==k&&sc[k]>now+60)?'':(_mt===k?mtForm(k):'<a href="#" class="mt-l" data-a="mt|'+k+'">'+(st?'Modifier l\'heure':(k==='snack'?'Déjà pris ? Saisir l\'heure':'Déjà mangé ? Saisir l\'heure'))+'</a>'))+'</div>';
 }
 /* ---------- coach en langage naturel : le message et le plan du jour partent vers le service intermédiaire, jamais de clé ici ---------- */
 let _coachDraft='', _coachBusy=false, _coachErr='';
@@ -688,7 +703,7 @@ function renderNow(){
       :'<div class="rhythm-ask"><p><b>Avant tout, ces deux heures sont-elles justes aujourd\'hui ?</b> Tes repas en dépendent. Corrige-les ci-dessus, ou confirme.</p><button class="btn sm" data-a="rhok">C\'est juste</button></div>')+
     '<div class="meta m3"><span class="chip"><i>Énergie'+(C.boosted?' + sport':'')+'</i>'+nf(C.kcal)+' kcal</span><span class="chip"><i>Prot. min.</i>'+C.base.T.p+' g</span><span class="chip"><i>Sommeil</i>'+gap(slp)+'</span></div></div>';
   h+=startCard(C)+(lenCard()||ideasCard())+driftCard()+recalCard(p)+decide(C).map(vcard).join('')+coachEntry();
-  h+='<div class="card tight"><h2 style="margin-bottom:2px">Tes horaires aujourd\'hui</h2><p class="sm muted" style="margin:0 0 4px">Touche un repas quand tu commences à manger, puis encore quand tu as fini : l\'app recale la suite de ta journée. Un troisième appui efface.</p>'+
+  h+='<div class="card tight"><h2 style="margin-bottom:2px">Tes horaires aujourd\'hui</h2><p class="sm muted" style="margin:0 0 4px">Touche le rond quand tu commences à manger, puis encore quand tu as fini : l\'app recale la suite de ta journée. Tu as oublié de pointer ? Saisis l\'heure réelle sous le repas.</p>'+
     schedRow(C,'pd','Petit-déj','')+schedRow(C,'dej','Déjeuner',p.coverage==='soir'?'repas libre':'')+schedRow(C,'snack',C.col?'Collation':'Snack','')+schedRow(C,'din','Dîner','')+
     '<p class="sm muted" style="margin:10px 0 0">Retour au calme à <b>'+fm(sc.bed-windOf(p))+'</b> · coucher à <b>'+fm(sc.bed)+'</b></p>'+
     '<details style="margin-top:8px"><summary class="sm">Comment ces heures sont calculées</summary><div class="sm muted" style="margin-top:8px"><p><b>Par ordre d\'impact :</b> 1. le contenu et la quantité des repas, extras compris · 2. un rythme régulier · 3. un dîner terminé bien avant le coucher · 4. de vraies pauses entre les repas.</p><p>Le petit-déj suit ton réveil, le déjeuner garde ses distances avec lui, le snack n\'apparaît que s\'il reste assez de temps avant le dîner, et le dîner se cale sur ton coucher de ce soir.</p><p>Solide : la marge entre dîner et coucher, la régularité. Les minutes exactes sont une convention du système : un quart d\'heure d\'écart ne change rien.</p></div></details></div>';
@@ -1232,6 +1247,9 @@ document.addEventListener('click',ev=>{
     case 'coachq': _coachDraft=COACH_Q[+a[1]]||''; render(); { const t=document.getElementById('coachIn'); if(t){ t.focus(); t.setSelectionRange(t.value.length,t.value.length); } } return;
     case 'coachsay': coachSay(+a[1]); return;
     case 'tap': tap(a[1]); break;
+    case 'mt': _mt=a[1]||null; _mtErr=''; _mtV=null; break;
+    case 'mtsave': mtSave(a[1]); break;
+    case 'mtdel': delete S.day.T[a[1]]; delete S.day.E[a[1]]; _mt=null; _mtV=null; break;
     case 'sim': S.sim=null; break;
     case 'set': setPath(a[1],a[2]); break;
     case 'setn': setPath(a[1],+a[2]); if(a[1]==='batch.days') S.batch.sessions=Math.min(S.batch.sessions,+a[2]); break;
@@ -1278,7 +1296,7 @@ document.addEventListener('input',ev=>{
   if(OB_STEPS[S.ob.step]==='body'){ const ok=bodyOK(S.ob.d), b=$('#obNext'); if(b) b.disabled=!ok; const hnt=$('#bodyHint'); if(hnt) hnt.textContent=bodyHint(S.ob.d); }
 });
 document.addEventListener('toggle',ev=>{ const el=ev.target; if(el.dataset&&el.dataset.keep){ S[el.dataset.keep]=el.open; save(); } },true);
-setInterval(()=>{ if(S.profile&&!S.ob.editing&&S.tab==='now'&&!document.querySelector('input:focus,select:focus,textarea:focus')&&!_coachBusy) render(); },30000);
+setInterval(()=>{ if(S.profile&&!S.ob.editing&&S.tab==='now'&&!document.querySelector('input:focus,select:focus,textarea:focus')&&!_coachBusy&&!_mt) render(); },30000);
 document.addEventListener('visibilitychange',()=>{ if(!document.hidden) render(); });
 coachSetup();
 $('#logoTop').innerHTML=ARCH(66,2.4);
