@@ -293,3 +293,7 @@ td b{font-weight:600}
 select.boxed,input.boxed{border:1px solid var(--line2);border-radius:12px;padding:12px 14px;font-family:var(--sans);font-size:15px;min-height:48px} select.boxed{padding-right:34px;background-position:calc(100% - 19px) 52%,calc(100% - 14px) 52%}
 
 .check span small b{margin:0;white-space:normal}
+
+.cutf{display:block;margin-top:8px;padding:10px 12px;border:1px solid var(--line2);border-radius:12px} .cutf label{display:block;margin:0 0 6px;font-size:11.5px;color:var(--muted);letter-spacing:0;text-transform:none;font-weight:400}
+.cutf input{width:84px;min-height:40px;padding:6px 2px;font-size:18px} .cutf a{margin-left:4px}
+.cutok{color:var(--ink)}

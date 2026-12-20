@@ -286,6 +286,11 @@ function collation(p,kcal){
 }
 function ownMeal(T,sh,type){ const tk=T.kcal*sh[0], tp=T.p*sh[1]; return {type:type||'own',items:[],mac:{kcal:tk,p:tp,g:0,l:0,f:0},target:{kcal:tk,p:tp}}; }
 function mealOf(t,F,extra){ const items=tplBuild(t,F.ep,F.f), m=sum(items); return Object.assign({type:'ks',items,mac:m,target:{kcal:m.kcal,p:m.p}},extra||{}); }
+/* format vendu en magasin : si la tranche déclarée par l'utilisateur reste proche de sa portion, le repas s'y cale plutôt que de faire couper */
+const CUT_STD={chicken:150};   // format le plus courant en magasin : deux escalopes de 150 g par barquette
+function cutFit(meal,p){ const c=Object.assign({},CUT_STD,p.cut); if(!meal||meal.type!=='ks') return meal; let hit=false;
+  const items=meal.items.map(i=>{ const w=i.role==='prot'?+c[i.food]:0; if(w&&w!==i.g&&w>=i.g*0.85&&w<=i.g*1.3){ hit=true; return Object.assign({},i,{g:w,cutFrom:i.g}); } return i; });
+  if(!hit) return meal; const m=sum(items); return Object.assign({},meal,{items,mac:m,target:{kcal:m.kcal,p:m.p}}); }
 function breakfast(p,T,F){
   if(p.breakfast==='none') return null;
   if(p.breakfast==='own') return ownMeal(T,shares(p).pd);
@@ -293,11 +298,11 @@ function breakfast(p,T,F){
 }
 function lunch(p,T,slot,F){
   const t=tplDej(p,slot); if(!t) return ownMeal(T,shares(p).dej);
-  return mealOf(t,F||factors(p),{prot:slot.lunchProt,starch:slot.lunchStarch});
+  return cutFit(mealOf(t,F||factors(p),{prot:slot.lunchProt,starch:slot.lunchStarch}),p);
 }
 function dinner(p,T,slot,F){
   const t=tplDin(p,slot); if(!t) return ownMeal(T,shares(p).din,(slot.free&&p.coverage!=='midi')?'free':'own');
-  return mealOf(t,F||factors(p),{prot:slot.dinProt,starch:slot.dinStarch,veg:slot.veg,sauce:sauceFor(slot.dinProt,slot.pos||0,(SYSTEMS[p.system]||SYSTEMS.focus).veg)});
+  return cutFit(mealOf(t,F||factors(p),{prot:slot.dinProt,starch:slot.dinStarch,veg:slot.veg,sauce:sauceFor(slot.dinProt,slot.pos||0,(SYSTEMS[p.system]||SYSTEMS.focus).veg)}),p);
 }
 /* variantes du dîner : allégé (féculent × 0,6, huile ≤ 10 g) · minimal (protéine × 0,6 + légumes) */
 function lighten(meal,mode){
@@ -562,7 +567,7 @@ function batch(p,opt){
         push(it.food,it.g);
         const batchable=(it.role==='legume'||it.role==='starch'||(it.role==='veg'&&k==='din')) && k!=='pd';
         if(batchable){ if(!cook[it.food]) cook[it.food]={food:it.food,raw:0,n:0,meal:k}; cook[it.food].raw+=it.g; cook[it.food].n++; }
-        if(it.role==='prot'&&PROT[it.food]&&k!=='pd'){ const id=it.food; if(!prot[id]) prot[id]={food:id,g:0,n:0,days:[],ps:[]}; prot[id].g+=it.g; prot[id].n++; prot[id].ps.push(it.g); prot[id].days.push((k==='dej'?'midi ':'soir ')+DOW[dow]); }
+        if(it.role==='prot'&&PROT[it.food]&&k!=='pd'){ const id=it.food; if(!prot[id]) prot[id]={food:id,g:0,n:0,days:[],ps:[]}; prot[id].g+=it.g; prot[id].n++; prot[id].ps.push(it.g); if(it.cutFrom){ prot[id].fit=(prot[id].fit||0)+1; } prot[id].plan=(prot[id].plan||[]).concat([it.cutFrom||it.g]); prot[id].days.push((k==='dej'?'midi ':'soir ')+DOW[dow]); }
       });
       if(k!=='pd'){ const content=m.items.filter(it=>it.role==='legume'||it.role==='starch'||(it.role==='veg'&&k==='din')).map(it=>({food:it.food,g:it.g,cooked:cookedOf(it.food,it.g)})), keep=keepOf(content);
         boxes.push({label:(k==='dej'?'DEJ':'DIN')+'-'+DOW[dow],meal:k,dow,keep,store:i<keep?'frigo':'congélo',content}); }
@@ -633,7 +638,7 @@ function trend(log,p){
 }
 
 return {pm,fm,clamp,rnd,DOW,DOW_FR,FOODS,PROT,PROT_ORDER,ORDER_L,ORDER_D,PROT_NOTE,STARCH_L,STARCH_D,VEGS,SYSTEMS,PAF,PACE,MET,SPORT_FR,INT_FR,OFF_SIZE,
-  factors,mac,add,sum,has,bmi,suggestRef,targets,shares,breakfast,lunch,dinner,lighten,SNACK_STD,SNACK_SPORT,bridge,dietOK,allowed,starchOK,week,warnings,
+  CUT_STD,factors,mac,add,sum,has,bmi,suggestRef,targets,shares,breakfast,lunch,dinner,lighten,SNACK_STD,SNACK_SPORT,bridge,dietOK,allowed,starchOK,week,warnings,
   KEEP,booster,applyBoost,mainStarch,cookedOf,collation,FCAP,offPlan,basePlan,total,bedAbs,schedule,dinnerMode,sleepRange,sleepPlanned,batch,trend};
 })();
 if(typeof module!=='undefined') module.exports=KS;
