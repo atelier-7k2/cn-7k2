@@ -189,13 +189,14 @@ const PD_FORMS={A:{n:'Keystone',d:'Œufs, pain au levain, avocat, amandes, et le
   D:{n:'Salé nordique',d:'Pain de seigle, cottage, œufs, crudités, et un petit smoothie',min:5}};
 const PD_ROT={focus:['A'],equi:['A','C'],vari:['A','C','B','D']};
 function pdFormOK(f,p){ if(f==='A') return true; if(has(p,'milk')) return false; if((f==='C'||f==='D')&&has(p,'egg')) return false; return true; }
-function pdForm(p){ const f=p.pdF||'A'; return pdFormOK(f,p)?f:'A'; }
+/* v1.98 : en Équilibre et Variété, la formule alterne jour après jour dans le batch (décidée une fois, au batch) ; pdF = formule du 1er jour, pdS = jour de début du batch */
+function pdForm(p,dow){ const r=(PD_ROT[p.system]||PD_ROT.focus).filter(f=>pdFormOK(f,p)); if(!r.length) return 'A'; const f0=pdFormOK(p.pdF||'A',p)&&r.indexOf(p.pdF||'A')>=0?(p.pdF||'A'):r[0]; if(dow==null||r.length<2) return f0; const k=((dow-(p.pdS==null?1:p.pdS))%7+7)%7; return r[(r.indexOf(f0)+k)%r.length]; }
 /* formule de la semaine : n = numéro du batch, compté par le programme ; une formule impossible pour le profil passe son tour */
 function pdRot(p,n){ const r=(PD_ROT[p.system]||PD_ROT.focus).filter(f=>pdFormOK(f,p)); return r.length?r[((n%r.length)+r.length)%r.length]:'A'; }
-function tplPd(p){
+function tplPd(p,dow){
   if(p.breakfast==='none'||p.breakfast==='own') return null;
   const nut=has(p,'nuts')?'pumpkin':'almonds', powder=has(p,'milk')?'pea':'whey', bread=has(p,'gluten')?'breadgf':'bread';
-  const fm=pdForm(p);
+  const fm=pdForm(p,dow);
   if(fm==='B') return {kind:'bol',fix:[{food:'berries',g:100,role:'fix'},{food:'flax',g:15,role:'fix'}],prot:[E('skyr',350,'prot',50,200,550)],
     en:[E('oats',50,'starch',10,30,120),E(nut,30,'fat',5,10,45)].concat(has(p,'nuts')?[]:[E('walnuts',25,'fat',5,10,40)])};
   if(fm==='C') return {kind:'muffins',fix:[{food:'mveg',g:100,role:'fix'},{food:'avocado',g:70,role:'fat'},{food:'apple',g:150,role:'fix'}],
@@ -240,7 +241,7 @@ const raw=l=>sum(l.map(i=>({food:i.food,g:i.g})));
 function weekSums(p,W){
   const sh=shares(p), o={A:Z(),B:Z(),C:Z(),sk:0,sp:0};
   for(let d=0;d<7;d++){
-    [[tplPd(p),sh.pd],[tplDej(p,W[d]),sh.dej],[tplDin(p,W[d]),sh.din]].forEach(x=>{
+    [[tplPd(p,d),sh.pd],[tplDej(p,W[d]),sh.dej],[tplDin(p,W[d]),sh.din]].forEach(x=>{
       if(!x[0]) return;
       o.A=add(o.A,raw(x[0].fix)); o.B=add(o.B,raw(x[0].prot)); o.C=add(o.C,raw(x[0].en)); o.sk+=x[1][0]; o.sp+=x[1][1];
     });
@@ -279,7 +280,7 @@ function factors(p){
   const sh=shares(p);
   for(let it=0;it<5;it++){
     let got=0, en=0;
-    for(let d=0;d<7;d++) [tplPd(p),tplDej(p,W[d]),tplDin(p,W[d])].forEach(t=>{ if(!t) return;
+    for(let d=0;d<7;d++) [tplPd(p,d),tplDej(p,W[d]),tplDin(p,W[d])].forEach(t=>{ if(!t) return;
       const items=tplBuild(t,ep,f); got+=sum(items).kcal; en+=sum(items.filter(i=>t.en.some(e=>e.food===i.food&&e.role===i.role))).kcal; });
     const diff=Tk-got; if(Math.abs(diff)<0.012*Tk||en<1) break;
     f=clamp(f*(1+diff/en),0.4,2.8);
@@ -288,7 +289,7 @@ function factors(p){
   let col=0;
   if(f>FCAP){
     let got=0;
-    for(let d=0;d<7;d++) [tplPd(p),tplDej(p,W[d]),tplDin(p,W[d])].forEach(t=>{ if(t) got+=sum(tplBuild(t,ep,FCAP)).kcal; });
+    for(let d=0;d<7;d++) [tplPd(p,d),tplDej(p,W[d]),tplDin(p,W[d])].forEach(t=>{ if(t) got+=sum(tplBuild(t,ep,FCAP)).kcal; });
     const miss=rnd((Tk-got)/7,10);
     if(miss>=200){ f=FCAP; col=miss; }
   }
@@ -321,10 +322,10 @@ function cutFit(meal,p){ const c=Object.assign({},CUT_STD,p.cut); if(!meal||meal
       if(best){ if(best.t!==i.g) hit=true; return Object.assign({},i,{g:best.t,units:{n:best.n,u:best.u}},best.t!==i.g?{cutFrom:i.g}:{}); } }
     return i; });
   if(!hit) return items.some(i=>i.units)?Object.assign({},meal,{items}):meal; const m=sum(items); return Object.assign({},meal,{items,mac:m,target:{kcal:m.kcal,p:m.p}}); }
-function breakfast(p,T,F){
+function breakfast(p,T,F,dow){
   if(p.breakfast==='none') return null;
   if(p.breakfast==='own') return ownMeal(T,shares(p).pd);
-  const t=tplPd(p); return mealOf(t,F||factors(p),{kind:t.kind});
+  const t=tplPd(p,dow); return mealOf(t,F||factors(p),{kind:t.kind});
 }
 function lunch(p,T,slot,F){
   const t=tplDej(p,slot); if(!t) return ownMeal(T,shares(p).dej);
@@ -527,7 +528,7 @@ function basePlan(p,dow,ov){
   if(_cache[key]) return _cache[key];
   const T=targets(p), W=week(p), slot=ov?Object.assign({},W[dow],ov):W[dow];
   let F=factors(p), pd, dej, din;
-  pd=breakfast(p,T,F); dej=lunch(p,T,slot,F);          // petit-déjeuner et boîte du midi : identiques toute la semaine
+  pd=breakfast(p,T,F,dow); dej=lunch(p,T,slot,F);          // petit-déjeuner et boîte du midi : identiques toute la semaine
   const mk=()=>{ din=dinner(p,T,slot,F); };
   mk();
   /* filet de sécurité : un jour à plus de 7 % de la cible (protéine très maigre ou très riche) est ramené à 6 % par le féculent et l'huile du dîner seulement */
