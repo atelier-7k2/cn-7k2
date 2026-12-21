@@ -36,6 +36,10 @@ const FOODS = {
   soyyog:{n:'Yaourt de soja nature',m:M(50,4,2,2.3,0.5),eur:3.5,r:'frais'},
   tahini:{n:'Purée de sésame (tahini)',m:M(600,18,10,54,9),eur:12,r:'epicerie'},
   oats:{n:"Flocons d'avoine",m:M(372,13,59,7,10),eur:2.5,r:'epicerie'},
+  cottage:{n:'Cottage cheese',m:M(98,11,3.4,4.3,0),eur:7,r:'frais'},
+  rye:{n:'Pain de seigle complet',m:M(210,6.5,38,1.5,8),eur:5,r:'epicerie'},
+  walnuts:{n:'Cerneaux de noix',m:M(654,15,7,65,6.7),eur:20,r:'epicerie'},
+  mveg:{n:'Épinards et poivron (surgelés)',m:M(25,2.2,3,0.3,2.2),eur:4,r:'surgele'},
   apple:{n:'Pomme',m:M(53,0.3,12,0.2,2.4),u:150,ul:'pomme',eur:2.8,r:'fruits'},
   lentils:{n:'Lentilles vertes',m:M(328,25,45,1.2,16),b:'sec',y:2.5,eur:4.5,r:'epicerie'},
   chickpeas:{n:'Pois chiches (bocal, égouttés)',m:M(130,7,16,2.5,6),eur:4,r:'epicerie'},
@@ -177,9 +181,27 @@ function protRef(id,meal){
 }
 function starchRef(id,meal){ const f=FOODS[id], k=meal==='dej'?143:225; return rnd(k/f.m.kcal*100,f.b==='cru'?12:5); }
 const E=(food,g,role,step,min,max)=>({food,g,role,step,min,max});
+/* petits-déjeuners en rotation (v1.96) : 4 formules dans l'enveloppe du Keystone (≈ 850-880 kcal, ≥ 50 g de protéines au profil de référence),
+   calées le 21 déc. (fiche TickTick « plusieurs petits déjeuners en rotation hebdomadaire »). On change de formule une fois par batch, jamais au jour. */
+const PD_FORMS={A:{n:'Keystone',d:'Œufs, pain au levain, avocat, amandes, et le smoothie',min:12},
+  C:{n:'Muffins d\'œufs aux légumes',d:'Cuits pendant le batch, réchauffés 1 min : pain, avocat, skyr, une pomme',min:2,batch:1},
+  B:{n:'Bol skyr, avoine et fruits rouges',d:'Préparé la veille au soir en bocal, rien à cuire',min:1},
+  D:{n:'Salé nordique',d:'Pain de seigle, cottage, œufs, crudités, et un petit smoothie',min:5}};
+const PD_ROT={focus:['A'],equi:['A','C'],vari:['A','C','B','D']};
+function pdFormOK(f,p){ if(f==='A') return true; if(has(p,'milk')) return false; if((f==='C'||f==='D')&&has(p,'egg')) return false; return true; }
+function pdForm(p){ const f=p.pdF||'A'; return pdFormOK(f,p)?f:'A'; }
+/* formule de la semaine : n = numéro du batch, compté par le programme ; une formule impossible pour le profil passe son tour */
+function pdRot(p,n){ const r=(PD_ROT[p.system]||PD_ROT.focus).filter(f=>pdFormOK(f,p)); return r.length?r[((n%r.length)+r.length)%r.length]:'A'; }
 function tplPd(p){
   if(p.breakfast==='none'||p.breakfast==='own') return null;
   const nut=has(p,'nuts')?'pumpkin':'almonds', powder=has(p,'milk')?'pea':'whey', bread=has(p,'gluten')?'breadgf':'bread';
+  const fm=pdForm(p);
+  if(fm==='B') return {kind:'bol',fix:[{food:'berries',g:100,role:'fix'},{food:'flax',g:15,role:'fix'}],prot:[E('skyr',350,'prot',50,200,550)],
+    en:[E('oats',50,'starch',10,30,120),E(nut,30,'fat',5,10,45)].concat(has(p,'nuts')?[]:[E('walnuts',25,'fat',5,10,40)])};
+  if(fm==='C') return {kind:'muffins',fix:[{food:'mveg',g:100,role:'fix'},{food:'avocado',g:70,role:'fat'},{food:'apple',g:150,role:'fix'}],
+    prot:[E('egg',220,'prot',55,110,330),E('skyr',150,'prot',50,100,300)],en:[E(bread,60,'starch',10,30,150),E(nut,20,'fat',5,10,45)]};
+  if(fm==='D') return {kind:'nordique',fix:[{food:'cucumber',g:100,role:'fix'},{food:'pmilk',g:200,role:'fix'},{food:'berries',g:100,role:'fix'},{food:'flax',g:10,role:'fix'}],
+    prot:[E('cottage',200,'prot',50,100,400),E('egg',110,'prot',55,55,220),E(powder,15,'prot',5,10,30)],en:[E(has(p,'gluten')?'breadgf':'rye',70,'starch',10,35,150),E(has(p,'nuts')?'pumpkin':'walnuts',25,'fat',5,10,40)]};
   const common=[{food:'berries',g:100,role:'fix'},{food:'banana',g:60,role:'fix'},{food:'flax',g:10,role:'fix'}];
   if(!has(p,'egg')){
     const fat=(p.pdFat==='huile')?{food:'oil',g:10,role:'fat'}:{food:'avocado',g:70,role:'fat'};
@@ -667,7 +689,7 @@ function trend(log,p){
 }
 
 return {pm,fm,clamp,rnd,DOW,DOW_FR,FOODS,PROT,PROT_ORDER,ORDER_L,ORDER_D,PROT_NOTE,STARCH_L,STARCH_D,VEGS,SYSTEMS,PAF,PACE,MET,SPORT_FR,INT_FR,OFF_SIZE,
-  CUT_STD,CUT_UNIT,factors,mac,add,sum,has,bmi,suggestRef,targets,shares,breakfast,lunch,dinner,lighten,SNACK_STD,SNACK_SPORT,bridge,dietOK,allowed,starchOK,week,warnings,
+  CUT_STD,CUT_UNIT,PD_FORMS,PD_ROT,pdForm,pdRot,pdFormOK,factors,mac,add,sum,has,bmi,suggestRef,targets,shares,breakfast,lunch,dinner,lighten,SNACK_STD,SNACK_SPORT,bridge,dietOK,allowed,starchOK,week,warnings,
   KEEP,booster,applyBoost,mainStarch,cookedOf,collation,FCAP,offPlan,basePlan,total,bedAbs,schedule,dinnerMode,sleepRange,sleepPlanned,batch,trend};
 })();
 if(typeof module!=='undefined') module.exports=KS;

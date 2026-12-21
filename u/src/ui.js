@@ -5,7 +5,7 @@
 (function(){
 "use strict";
 const K=KS, pm=K.pm, fm=K.fm, F=K.FOODS;
-const KEY='keystone_u_v1', VERSION='1.95';
+const KEY='keystone_u_v1', VERSION='1.96';
 /* ---------- réglages de mise sur le marché (vides = app ouverte à tous) ----------
    payUrl      : lien de paiement (ex. lien Stripe). Vide = aucun accès payant.
    price       : libellé du prix affiché, ex. « 9 € par mois ».
@@ -93,6 +93,9 @@ function mealGroups(key,m){
   const it=m.items, by=f=>it.filter(f);
   if(key==='pd'){
     if(m.kind==='oeufs') return [['Dans l\'assiette',by(i=>SMOOTHIE.indexOf(i.food)<0)],['Smoothie',by(i=>SMOOTHIE.indexOf(i.food)>=0)]];
+    if(m.kind==='muffins') return [['Muffins du batch, réchauffés 1 min',by(i=>i.food==='egg'||i.food==='mveg')],['À côté',by(i=>i.food!=='egg'&&i.food!=='mveg')]];
+    if(m.kind==='bol') return [['Le bocal, préparé la veille',by(i=>['skyr','oats','berries','flax'].indexOf(i.food)>=0)],['Le matin, par-dessus',by(i=>['skyr','oats','berries','flax'].indexOf(i.food)<0)]];
+    if(m.kind==='nordique') return [['Tartines et assiette',by(i=>SMOOTHIE.indexOf(i.food)<0)],['Petit smoothie',by(i=>SMOOTHIE.indexOf(i.food)>=0)]];
     return [['Dans le bol',by(i=>i.food!=='avocado')],['À côté',by(i=>i.food==='avocado')]];
   }
   if(key==='dej') return [['Boîte du batch',by(i=>i.role==='legume'||i.role==='starch')],['À la minute',by(i=>i.role==='prot')],['Crudités et vinaigrette',by(i=>i.role==='veg'||i.role==='fix'||i.role==='fat')]];
@@ -361,10 +364,13 @@ function renderOB(){
     '<p class="foot">Keystone est réservé aux adultes (18 ans et plus) et ne remplace pas un avis médical.</p></div>';
   $('#tabbar').style.display='none'; $('#top').style.display='none';
 }
+function pdNote(p){ if(!p||p.breakfast==='none'||p.breakfast==='own') return ''; const r=(K.PD_ROT[p.system]||['A']).filter(f=>K.pdFormOK(f,p)), cur=K.pdForm(p), nx=nextProf().pdF;
+  return '<p class="sm muted" style="margin:6px 0 0">Formule de ce batch : <b style="color:var(--ink)">'+esc(K.PD_FORMS[cur].n)+'</b>. '+(r.length>1?'Elle change à chaque batch ('+r.length+' formules en '+(p.system==='vari'?'cycle':'alternance')+'), jamais au jour le jour. Prochain batch : '+esc(K.PD_FORMS[nx].n.toLowerCase())+'.':'Toujours la même en '+K.SYSTEMS[p.system].n+' : seul le goût varie (fruits rouges, pain, cuisson des œufs).')+'</p>'; }
+const PD_KIND={muffins:'Muffins d\'œufs aux légumes, pain, skyr, pomme',bol:'Bol skyr, avoine et fruits rouges',nordique:'Salé nordique : seigle, cottage, œufs'};
 function mealLine(m,label){
   if(!m) return '';
   if(m.type!=='ks') return '<div class="it"><span>'+label+'</span><b>'+(m.type==='free'?'repas libre':'hors système')+' <small>≈ '+nf(m.target.kcal)+' kcal</small></b></div>';
-  const pr=m.kind==='col'?'Bol de '+(m.items[0].food==='skyr'?'skyr':'yaourt de soja')+', banane, avoine':m.items.filter(i=>i.role==='prot').map(i=>F[i.food].n.split(' (')[0]).join(' + ');
+  const pr=PD_KIND[m.kind]?PD_KIND[m.kind]:m.kind==='col'?'Bol de '+(m.items[0].food==='skyr'?'skyr':'yaourt de soja')+', banane, avoine':m.items.filter(i=>i.role==='prot').map(i=>F[i.food].n.split(' (')[0]).join(' + ');
   return '<div class="it"><span>'+label+'</span><b>'+esc(pr)+' <small>'+nf(m.mac.kcal)+' kcal · '+nf(m.mac.p)+' g de protéines</small></b></div>';
 }
 function dayPreview(pl){ return '<div class="items">'+mealLine(pl.pd,'Petit-déj')+mealLine(pl.dej,'Déjeuner')+mealLine(pl.col,'Collation')+mealLine(pl.din,'Dîner')+'</div>'; }
@@ -1055,7 +1061,7 @@ function renderMeals(){
   let h='<div class="card tight"><div class="daysel">'+[1,2,3,4,5,6,0].map(d=>'<button data-a="mealday|'+d+'" class="'+(d===sel?'on':'')+(d===C.d?' today':'')+'">'+K.DOW[d]+'</button>').join('')+'</div>'+
     '<div><div class="row between" style="align-items:baseline"><b style="font-family:var(--serif);font-weight:500;font-size:21px">'+(isToday?'Aujourd\'hui':K.DOW_FR[sel][0].toUpperCase()+K.DOW_FR[sel].slice(1))+'</b><span class="sm muted">'+nf(tot.kcal)+' / '+nf(kT)+' kcal</span></div><div class="bar"><i style="width:'+Math.min(100,tot.kcal/kT*100)+'%"></i></div>'+macroHTML(tot)+
     '<p class="sm muted" style="margin-bottom:0">'+(mm.kcal>0?'Lipides '+nf(mm.l*9/mm.kcal*100)+' % de l\'énergie'+(partial?' des repas Keystone':'')+' · ':'')+'protéines '+Math.round(tot.p)+' g pour un minimum de '+T.p+' g.'+(partial?' Les repas hors système comptent pour leur repère.':'')+(isToday&&C.boosted?' Booster du jour inclus.':' Hors booster.')+'</p></div></div>';
-  h+=mealBlock('Petit-déjeuner',pl.pd, pl.pd&&pl.pd.kind==='oeufs'?'<div class="field" style="margin:10px 0 0"><label>Graisse du matin</label>'+seg('profile.pdFat',[['avocat','½ avocat · conseillé'],['huile','Huile d\'olive']],p.pdFat||'avocat','set')+'<span class="hint">L\'avocat apporte en plus des fibres et du potassium. L\'huile d\'olive est plus simple à stocker, pour la même énergie.</span></div>':'','pd');
+  h+=mealBlock('Petit-déjeuner',pl.pd, pdNote(p)+(pl.pd&&pl.pd.kind==='oeufs'?'<div class="field" style="margin:10px 0 0"><label>Graisse du matin</label>'+seg('profile.pdFat',[['avocat','½ avocat · conseillé'],['huile','Huile d\'olive']],p.pdFat||'avocat','set')+'<span class="hint">L\'avocat apporte en plus des fibres et du potassium. L\'huile d\'olive est plus simple à stocker, pour la même énergie.</span></div>':''),'pd');
   h+=mealBlock('Déjeuner',pl.dej,isToday?swapSel(C,'dej'):'','dej');
   const snk=K.SNACK_STD(p);
   const colCard=pl.col?'<div class="card tight"><h2>Collation <span class="muted sm" style="font-weight:400">comprise dans le total</span></h2>'+itemsHTML(pl.col.items)+macroHTML(pl.col.mac)+'<p class="sm muted" style="margin-bottom:0">Vers le milieu de l\'après-midi, tout dans un bol. Ta cible d\'énergie est élevée : une quatrième prise évite des assiettes démesurées midi et soir.</p></div>':'';
@@ -1071,6 +1077,9 @@ function renderMeals(){
     '<ol class="rec-s">'+steps.map(x=>'<li>'+x+'</li>').join('')+'</ol>'+(tip?'<p class="rec-tip"><b>Le repère.</b> '+tip+'</p>':'')+'</div>';
   const pdK=pl.pd&&pl.pd.type==='ks'?pl.pd.kind:null, R=[];
   if(pdK==='oeufs') R.push(rec('Smoothie du matin','1 min',['Lait végétal','Protéine en poudre','Banane','Myrtilles surgelées','Lin moulu'],['Tout dans le blender, myrtilles encore surgelées.','Mixe 30 secondes.','Sers les œufs à côté, avec le pain, '+((p.pdFat||'avocat')==='avocat'?'l\'avocat':'l\'huile d\'olive')+' et les amandes.'],'Œufs durs, mollets ou brouillés, sans matière grasse ajoutée.'));
+  else if(pdK==='muffins') R.push(rec('Muffins d\'œufs du batch','25 min au batch · 1 min le matin',['Œufs','Épinards et poivron surgelés','Poivre, herbes'],['Four à 180 °C. Moule à muffins en silicone, posé sur la grille.','Bats les œufs du batch, ajoute les légumes encore surgelés, poivre, herbes. Pas de sel ajouté.','Remplis les empreintes aux trois quarts : 2 muffins par œuf environ.','20 min à 180 °C : le centre ne tremble plus.','Laisse tiédir, répartis par jour. Frigo pour 3 jours, le reste au congélateur.','Le matin : 1 min au micro-ondes (2 min s\'ils sortent du congélateur la veille).'],'Pèse la portion de muffins du jour : c\'est elle qui compte, pas le nombre.'));
+  else if(pdK==='bol') R.push(rec('Bocal du matin','2 min la veille · 1 min le matin',['Skyr nature','Gros flocons d\'avoine','Fruits rouges surgelés','Lin moulu','Amandes et noix'],['La veille au soir : skyr, flocons, fruits rouges encore surgelés et lin dans un bocal. Ferme, frigo.','Le matin : ouvre, ajoute amandes et noix pour le croquant.'],'Gros flocons, pas de flocons fins : la glycémie reste plus calme. Jamais plus de 3 jours d\'avance.'));
+  else if(pdK==='nordique') R.push(rec('Assiette nordique','5 min',['Pain de seigle complet','Cottage cheese','Œufs durs ou mollets','Concombre, radis','Noix','Petit smoothie : lait végétal, protéine, fruits rouges, lin'],['Œufs : 9 min pour durs, 6 min pour mollets (ou cuits d\'avance au batch).','Tartine le cottage sur le seigle, crudités et œufs par-dessus, noix à côté.','Smoothie : tout dans le blender, 30 secondes.'],'La plus salée des formules (cottage, seigle) : pas de sel ajouté ailleurs dans l\'assiette.'));
   else if(pdK) R.push(rec('Bol du matin','2 min',['Flocons d\'avoine',pdK==='skyr'?'Skyr':'Protéine et lait végétal','Fruits','Lin moulu','Oléagineux'],['Flocons au fond du bol.',pdK==='skyr'?'Skyr par-dessus.':'Protéine délayée dans le lait végétal, versée dessus.','Fruits, lin et oléagineux pour finir.'],'Se prépare la veille, au frigo.'));
   if(p.coverage!=='soir'){ R.push(rec('Crudités du midi','3 min',['Carotte','Concombre','Jeunes pousses'],['Râpe la carotte.','Coupe le concombre en rondelles.','Ajoute les jeunes pousses.'],'À la minute, jamais à l\'avance : elles rendent de l\'eau.'));
     R.push(rec('Vinaigrette','30 s',['1 c.s. de jus de citron','L\'huile d\'olive de ta portion','Une petite pincée de sel','Herbes'],['Verse directement sur les crudités.','Mélange.'],'Moutarde douce si tu veux.')); }
@@ -1116,6 +1125,7 @@ function gearList(B){
   else pk.forEach(k=>{ const x=PP.pots[k]; L.push({id:k?'pot2':'pot',n:1,name:x[1]+', avec couvercle',why:'plaque '+(k+1)+' : '+potWhy(k)+' · tout tient d\'un coup, sans débordement',eur:x[0]>4?30:20}); });
   if(lunch) L.push({id:'sieve',n:1,name:'Passoire fine',why:'rincer le quinoa, égoutter les lentilles',eur:8});
   if(PP.SP.f.length){ const nf_=PP.SP.f.length; L.push({id:'steam',n:1,name:'Cuit-vapeur électrique 3 paniers, 9 L',why:PP.SP.items.map(x=>nf(x.g)+' g de '+sn(x.id).toLowerCase()).join(', ')+' : '+(nf_===1?'tout passe en une fournée':nf_+' fournées aux temps fixés')+'. Par exemple Russell Hobbs 19270-56, Cecotec Vapovita 3000 ou Aigostar 9 L. Un panier à poser sur une casserole est trop petit',eur:35}); }
+  if(PP.MU) L.push({id:'muffin',n:PP.MU.moulds,name:'Moule à muffins en silicone, 12 empreintes',why:'petit-déjeuner de ce batch : '+PP.MU.n+' muffins d\'œufs, 1 œuf par empreinte'+(PP.MU.fo>1?', en '+PP.MU.fo+' fournées':', en une fournée')+' au four pendant la séance',eur:10});
   L.push({id:'pan',n:1,name:'Poêle antiadhésive de 24 à 28 cm',why:'la protéine, cuite à la minute',eur:20});
   L.push({id:'knife',n:1,name:'Planche, couteau et économe',why:'éplucher et couper les légumes du batch',eur:15});
   if(lunch) L.push({id:'grater',n:1,name:'Râpe à gros trous',why:'carottes râpées du midi, à la minute',eur:6});
@@ -1234,7 +1244,11 @@ const CAT_C={prot:'var(--primary)',starch:'var(--adjust)',legume:'var(--sleep)',
 let _cfg=null, _cfgPrev=null, _cfgUndo=null;
 /* les choix du configurateur valent pour le prochain batch : la semaine en cours ne bouge pas (zéro décision au quotidien) */
 function nextStart(){ const d=logicalDate(), x=new Date(d.getFullYear(),d.getMonth(),d.getDate()); do{ x.setDate(x.getDate()+1); }while(x.getDay()!==S.batch.start); return x; }
-function nextProf(){ return Object.assign({},S.profile,S.next||{}); }
+/* petit-déjeuner du batch (v1.96) : la formule tourne une fois par batch selon le système ; numéro de batch tiré de sa date de début */
+const wkN=d=>Math.floor((Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())-Date.UTC(2026,0,4))/864e5/7);
+function curStart(){ const x=nextStart(); x.setDate(x.getDate()-7); return x; }
+function pdSync(){ if(S.profile&&S.batch) S.profile.pdF=K.pdRot(S.profile,wkN(curStart())); }
+function nextProf(){ const o=Object.assign({},S.profile,S.next||{}); if(S.batch) o.pdF=K.pdRot(o,wkN(nextStart())); return o; }
 function setNext(f,v){ const cur=S.profile[f], same=f==='rot'?JSON.stringify(v||{})===JSON.stringify(cur||{}):v===cur;
   S.next=Object.assign({},S.next); if(same) delete S.next[f]; else S.next[f]=v;
   if(S.next.rot&&!Object.keys(S.next.rot).some(k=>Object.keys(S.next.rot[k]||{}).length)&&!Object.keys(S.profile.rot||{}).some(k=>Object.keys(S.profile.rot[k]||{}).length)) delete S.next.rot;
@@ -1276,10 +1290,11 @@ function cfgCompare(p,q){
   const ks=Object.keys(K.SYSTEMS), C={};
   ks.forEach(x=>{ const W=K.week(Object.assign({},p,{system:x,rot:null})), u=f=>new Set(W.filter(s=>f(s)!=null).map(f)).size;
     C[x]={L:u(s=>s.lunchProt),D:u(s=>s.free?null:s.dinProt),SL:u(s=>s.lunchStarch),SD:u(s=>s.free?null:s.dinStarch),V:u(s=>s.free?null:s.veg),F:W.filter(s=>s.free).length}; });
-  const rows=[['Protéines du midi','L'],['Protéines du soir','D'],[p.coverage==='both'?'Féculents midi + soir':'Féculents','S'],['Légumes du soir','V'],['Repas libre','F']].filter(r=>!(p.coverage==='soir'&&r[1]==='L')&&!(p.coverage==='midi'&&(r[1]==='D'||r[1]==='V')));
-  const val=(c,k)=>k==='S'?(p.coverage==='soir'?c.SD:p.coverage==='midi'?c.SL:c.SL+' + '+c.SD):k==='F'?(c.F?c.F+' par sem.':'aucun'):c[k];
+  const PR={}; ks.forEach(x=>{ const r=(K.PD_ROT[x]||['A']).filter(f=>K.pdFormOK(f,p)); PR[x]=r.length; });
+  const rows=[['Petit-déjeuner','P'],['Protéines du midi','L'],['Protéines du soir','D'],[p.coverage==='both'?'Féculents midi + soir':'Féculents','S'],['Légumes du soir','V'],['Repas libre','F']].filter(r=>!(r[1]==='P'&&(p.breakfast==='none'||p.breakfast==='own'))&&!(p.coverage==='soir'&&r[1]==='L')&&!(p.coverage==='midi'&&(r[1]==='D'||r[1]==='V')));
+  const val=(c,k,x)=>k==='P'?(PR[x]>1?PR[x]+' en '+(x==='vari'?'cycle':'alternance'):'1 formule'):k==='S'?(p.coverage==='soir'?c.SD:p.coverage==='midi'?c.SL:c.SL+' + '+c.SD):k==='F'?(c.F?c.F+' par sem.':'aucun'):c[k];
   return '<div class="syscmp"><div class="sch"><span></span>'+ks.map(x=>'<b class="'+(q.system===x?'on':'')+'">'+K.SYSTEMS[x].n+'</b>').join('')+'</div>'+
-    rows.map(r=>'<div><span>'+r[0]+'</span>'+ks.map(x=>'<i class="'+(q.system===x?'on':'')+'">'+val(C[x],r[1])+'</i>').join('')+'</div>').join('')+
+    rows.map(r=>'<div><span>'+r[0]+'</span>'+ks.map(x=>'<i class="'+(q.system===x?'on':'')+'">'+val(C[x],r[1],x)+'</i>').join('')+'</div>').join('')+
     '<p>'+esc(K.SYSTEMS[q.system].d)+'</p></div>';
 }
 function cfgVariety(p,W,days){
@@ -1360,7 +1375,7 @@ function cfgCard(){
   const kpi='<div class="cfgk"><div><b>'+k.box+'</b><span>boîtes</span></div><div><b>≈ '+gap(k.min)+'</b><span>de cuisine</span></div><div><b>≈ '+k.eur+' €</b><span>de courses</span></div></div>';
   const bar=prev?'<div class="cfgbar"><div><b>Aperçu : '+K.SYSTEMS[_cfgPrev].n+'</b><span>'+nChg+' changement'+(nChg>1?'s':'')+' dans ton batch · '+cfgDelta(k0,k)+'</span></div><div class="row"><button class="btn sm" data-a="cfgsys|'+p.system+'">Garder '+K.SYSTEMS[p.system].n+'</button><button class="btn sm pri" data-a="cfgadopt">Adopter</button></div></div>'
     :(_cfgUndo?'<div class="cfgbar soft"><div><b>'+esc(_cfgUndo.msg)+'</b><span>'+cfgDelta(_cfgUndo.k,k)+'. Courses et boîtes du prochain batch à jour.</span></div><button class="btn sm" data-a="cfgundo">Annuler</button></div>':'');
-  return '<div class="card cfg" id="sec-cfg"><div class="over">Composer</div><h2 style="margin-top:4px">Ton prochain batch en un coup d\'œil</h2>'+when+sys+cfgCompare(p,q)+kpi+cfgVariety(q,W,days)+
+  return '<div class="card cfg" id="sec-cfg"><div class="over">Composer</div><h2 style="margin-top:4px">Ton prochain batch en un coup d\'œil</h2>'+when+sys+cfgCompare(p,q)+(q.breakfast!=='none'&&q.breakfast!=='own'?(f=>'<p class="sm" style="margin:0 0 12px"><b>Petit-déjeuner de ce batch :</b> '+esc(K.PD_FORMS[f].n)+' · '+esc(K.PD_FORMS[f].d.toLowerCase())+'.</p>')(K.pdRot(q,wkN(nextStart()))):'')+kpi+cfgVariety(q,W,days)+
     '<div class="legend"><span><i style="background:'+CAT_C.prot+'"></i>Protéine</span><span><i style="background:'+CAT_C.legume+'"></i>Légumineuse</span><span><i style="background:'+CAT_C.starch+'"></i>Féculent</span><span><i style="background:'+CAT_C.veg+'"></i>Légumes</span></div>'+
     bar+(G=>G.length?'<div class="banner stop cfgguide"><span></span><div><b>À corriger avant ton prochain batch</b>'+G.map(w=>'<br>'+esc(w.t.replace('Avec ce choix, ton batch aurait','Ton batch a'))).join('')+'<br><button class="btn sm pri" style="margin-top:10px" data-a="cfgfix">Corriger pour moi</button></div></div>':'')(swapGuide(q))+'<div class="pgrid n'+days.length+(p.coverage!=='both'?' one':'')+(prev?' prev':'')+'">'+cells+'</div>'+
     '<p class="sm muted" style="margin:12px 0 0">'+(prev?'Les pastilles entourées changent avec ce système. Rien n\'est modifié tant que tu n\'as pas adopté, et seulement à partir du prochain batch.':'Touche un aliment pour l\'échanger : le meilleur choix est en tête, et tout se recalcule (quantités, boîtes, courses du prochain batch). Le petit-déjeuner ne fait pas partie du batch.')+' Poids cuits, protéines en poids cru.</p></div>'+(prev?'':cfgSheet(p))+cfgBlockPop();
@@ -1560,6 +1575,14 @@ const steamTxt=(fo,i,n)=>{
   ev.push('<b>'+fo.D+' min</b> : coupe, sors tous les paniers, étale sur un plat pour stopper la cuisson.');
   return '<b>Fournée '+(i+1)+(n>1?' sur '+n:'')+'.</b> '+ev.join(' ')+(i<n-1?' Puis complète le réservoir jusqu\'au repère et charge la fournée '+(i+2)+' : minuteur lancé de la même façon, quand la vapeur sort.':'');
 };
+/* muffins d'œufs du petit-déjeuner C : cuits au four pendant la séance de batch */
+function muffinInfo(B){
+  const p=nextProf(); if(p.breakfast==='none'||p.breakfast==='own'||K.pdForm(p)!=='C') return null;
+  let eggs=0, veg=0; B.days.forEach(d=>{ const pd=K.basePlan(p,d).pd; if(!pd||!pd.items) return; pd.items.forEach(i=>{ if(i.food==='egg') eggs+=i.g; if(i.food==='mveg') veg+=i.g; }); });
+  const n=Math.round(eggs/55); if(!n) return null;
+  /* 1 œuf par empreinte ; 2 moules de 12 au plus, sur deux grilles en chaleur tournante ; au-delà de 24, une 2e fournée */
+  return {n,veg:g10(veg),cups:n,moulds:Math.min(2,Math.ceil(n/12)),fo:Math.ceil(n/24)};
+}
 function prepPlan(B){
   const ids=B.cook.map(c=>c.food).sort((a,b)=>COOK_ORDER.indexOf(a)-COOK_ORDER.indexOf(b));
   const dry=ids.filter(id=>F[id].b==='sec'), stm=ids.filter(id=>F[id].b==='cru');
@@ -1567,10 +1590,14 @@ function prepPlan(B){
   dry.forEach((id,i)=>{ const k=burners[0]<=burners[1]?0:1, st=burners[k]+(i===1&&k===1?3:0), t=CMIN[id]||[5,15,0], en=st+t[0]+t[1]+t[2], c=B.cook.find(x=>x.food===id); need[k]=Math.max(need[k],potNeed(id,c.raw)); rows.push({id,dev:'pot'+k,lane:'Plaque '+(k+1),st,en,cook:st+t[0]}); burners[k]=en; });
   const SP=steamPlan(B); let sv=0;
   SP.f.forEach((fo,i)=>{ const st=sv, pre=i===0?3:2, en=st+pre+fo.D; rows.push({id:'f'+(i+1),fo,i,dev:'steam',lane:'Vapeur',st,en,cook:st+pre}); sv=en; });
+  const MU=muffinInfo(B); if(MU){ let t=0; for(let k=0;k<MU.fo;k++){ const d=k?22:32; rows.push({id:'muffins'+(k?k+1:''),mu:MU,k,dev:'oven',lane:'Four',st:t,en:t+d}); t+=d; } }
   const end=Math.max(10,...rows.map(r=>r.en));
   rows.push({id:'portion',dev:'scale',lane:'Plan de travail',st:end,en:end+12});
-  return {rows,end:end+12,dry,stm,SP,pots:need.map(n=>n?potFor(n):null)};
+  return {rows,end:end+12,dry,stm,SP,MU,pots:need.map(n=>n?potFor(n):null)};
 }
+const muffinTxt=(M,k)=>{ const n1=Math.min(24,M.n), n2=M.n-n1;
+  if(k) return '<b>Muffins, fournée 2.</b> Les '+n2+' derniers, dans un moule, four déjà chaud : 20 min à 180 °C, minuteur lancé à l\'enfournement.';
+  return '<b>Muffins d\'œufs du petit-déjeuner.</b> Four à 180 °C, chaleur tournante (10 min pour chauffer). Bats '+M.n+' œufs avec '+nf(M.veg)+' g d\'épinards et poivron surgelés, poivre et herbes, sans sel. Verse dans '+n1+' empreintes, 1 œuf par empreinte'+(M.moulds>1?', '+M.moulds+' moules de 12 sur deux grilles':'')+'. '+(M.moulds>1?'22':'20')+' min, minuteur lancé à l\'enfournement : le centre ne tremble plus.'+(n2?' Il reste '+n2+' muffins pour une 2e fournée.':'')+' Tiédis, puis répartis par jour : 3 jours au frigo, le reste au congélateur.'; };
 function prepCard(){
   const p=nextProf(), B=K.batch(p,S.batch); if(!B.cook.length) return '';
   const P=prepPlan(B), sel=_pstep, devOn=d=>P.rows.some(r=>r.id===sel&&r.dev===d)?' on':'';
@@ -1593,13 +1620,13 @@ function prepCard(){
   const nb=Math.min(6,B.boxes.length); for(let i=0;i<nb;i++) s+='<b class="cub" style="transform:translate3d('+(-140+i*40)+'px,'+(Y-12)+'px,-52px)">'+cub(34,22,26,'glass open',0,0,0)+'</b>';
   /* frise de cuisson */
   const T=P.end, pc=m=>(m/T*100).toFixed(2)+'%', lanes=[...new Set(P.rows.map(r=>r.lane))];
-  const nm=id=>id==='portion'?'Portionner, étiqueter':(/^f\d/.test(id)?(P.SP.f.length>1?id.slice(1)+' · ':'')+(f=>sn(f.main)+(f.k>1?' ×'+f.k:'')+(f.top?' + '+sn(f.top).toLowerCase()+(f.tk>1?' ×'+f.tk:''):''))(P.rows.find(r=>r.id===id).fo):sn(id));
+  const nm=id=>id==='portion'?'Portionner, étiqueter':/^muffins/.test(id)?'Muffins d\'œufs'+(P.MU.fo>1?' '+(id.slice(7)||'1'):''):(/^f\d/.test(id)?(P.SP.f.length>1?id.slice(1)+' · ':'')+(f=>sn(f.main)+(f.k>1?' ×'+f.k:'')+(f.top?' + '+sn(f.top).toLowerCase()+(f.tk>1?' ×'+f.tk:''):''))(P.rows.find(r=>r.id===id).fo):sn(id));
   const gantt='<div class="gantt">'+lanes.map(l=>'<div class="gl"><span>'+l+'</span><div class="gt">'+P.rows.filter(r=>r.lane===l).map(r=>'<button class="gb'+(sel===r.id?' on':'')+(r.id==='portion'?' end':'')+'" data-a="pstep|'+r.id+'" style="left:'+pc(r.st)+';width:'+pc(r.en-r.st)+'"><b>'+esc(nm(r.id))+'</b><i>'+(r.en-r.st)+' min</i></button>').join('')+'</div></div>').join('')+
     '<div class="gl gx"><span></span><div class="gt">'+[0,15,30,45,60,75,90].filter(m=>m<=T).map(m=>'<em style="left:'+pc(m)+'">'+m+'</em>').join('')+'</div></div></div>';
   const r=P.rows.find(x=>x.id===sel), c=B.cook.find(x=>x.food===sel);
-  const det=r?'<div class="fdet pdet"><div><div class="over">'+r.lane+' · de la minute '+r.st+' à '+r.en+'</div><span class="sm" style="color:var(--ink)">'+(sel==='portion'?'<b>Portionne.</b> Pèse le total cuit des lentilles et du féculent du midi, divise par le nombre de boîtes. Le soir, pèse la portion affichée directement dans chaque boîte. Laisse tiédir, ferme, et mets au froid dans les 2 h. Étiquette chaque boîte.':(r.fo?(r.i===0?'Avant d\'allumer, coupe tout : '+P.SP.items.map(x=>sn(x.id).toLowerCase()+' '+STEAM_CUT[x.id]).join(', ')+'. ':'')+steamTxt(r.fo,r.i,P.SP.f.length):(COOK[sel]?'<b>'+esc(P.pots[+r.dev.slice(3)][1])+'.</b> '+COOK[sel](Math.round(c.raw/10)*10):'')))+'</span></div><button class="sheet-x" data-a="pstep|" aria-label="Fermer">'+IC('<path d="M6 6l12 12M18 6L6 18"/>')+'</button></div>'
+  const det=r?'<div class="fdet pdet"><div><div class="over">'+r.lane+' · de la minute '+r.st+' à '+r.en+'</div><span class="sm" style="color:var(--ink)">'+(sel==='portion'?'<b>Portionne.</b> Pèse le total cuit des lentilles et du féculent du midi, divise par le nombre de boîtes. Le soir, pèse la portion affichée directement dans chaque boîte. Laisse tiédir, ferme, et mets au froid dans les 2 h. Étiquette chaque boîte.':(r.mu?muffinTxt(r.mu,r.k):r.fo?(r.i===0?'Avant d\'allumer, coupe tout : '+P.SP.items.map(x=>sn(x.id).toLowerCase()+' '+STEAM_CUT[x.id]).join(', ')+'. ':'')+steamTxt(r.fo,r.i,P.SP.f.length):(COOK[sel]?'<b>'+esc(P.pots[+r.dev.slice(3)][1])+'.</b> '+COOK[sel](Math.round(c.raw/10)*10):'')))+'</span></div><button class="sheet-x" data-a="pstep|" aria-label="Fermer">'+IC('<path d="M6 6l12 12M18 6L6 18"/>')+'</button></div>'
     :'<p class="sm muted" style="margin:10px 0 0;text-align:center">Touche une barre de la frise ou un appareil : il s\'allume et tu vois quoi faire.</p>';
-  return '<div class="card cfg fcard" id="sec-prep"><div class="over">Ta séance de batch</div><h2 style="margin-top:4px">≈ '+gap(Math.round(P.end/5)*5)+' de cuisson, '+(P.dry.length?P.dry.length+' casserole'+(P.dry.length>1?'s':''):'')+(P.dry.length&&P.stm.length?' et ':'')+(P.stm.length?'le cuit-vapeur'+(P.SP.f.length>1?' en '+P.SP.f.length+' fournées':''):'')+'</h2>'+
+  return '<div class="card cfg fcard" id="sec-prep"><div class="over">Ta séance de batch</div><h2 style="margin-top:4px">≈ '+gap(Math.round(P.end/5)*5)+' de cuisson, '+(P.dry.length?P.dry.length+' casserole'+(P.dry.length>1?'s':''):'')+(P.dry.length&&P.stm.length?' et ':'')+(P.stm.length?'le cuit-vapeur'+(P.SP.f.length>1?' en '+P.SP.f.length+' fournées':''):'')+(P.MU?', et le four':'')+'</h2>'+
     '<div class="fr3 prep3"><div class="frw" style="--ry:'+_fry+'deg">'+s+'</div></div>'+gantt+det+
     '<p class="sm muted" style="margin:10px 0 0">Appareils dimensionnés pour ce batch : '+P.pots.filter(Boolean).map(x=>x[1].replace(/ \(.*/,'').toLowerCase()).join(' et ')+(P.SP.f.length?', cuit-vapeur 3 paniers de 9 L':'')+'. Tout tient, temps fixés pour chaque fournée. Eau mise à chauffer comprise. Les protéines ne se cuisent pas au batch : à la minute, le jour même.</p></div>';
 }
@@ -1643,6 +1670,7 @@ function renderBatch(){
     steps.push('Sors les boîtes ('+(B.boxes.length+B.boost.length)+'), la balance'+(dry?(n=>n>1?', les '+n+' casseroles':', la casserole')(prepPlan(B).pots.filter(Boolean).length)+', la passoire fine':'')+(steam?', le cuit-vapeur':'')+'. Planche et mains propres.');
     const PP=prepPlan(B);
     ids.filter(id=>F[id].b!=='cru').forEach(id=>{ const c=B.cook.find(x=>x.food===id), r=PP.rows.find(x=>x.id===id); if(COOK[id]) steps.push((r&&PP.pots[+r.dev.slice(3)]?'<b>'+esc(PP.pots[+r.dev.slice(3)][1])+', plaque '+(+r.dev.slice(3)+1)+'.</b> ':'')+COOK[id](Math.round(c.raw/10)*10)); });
+    if(PP.MU) steps.push(muffinTxt(PP.MU,0)+(PP.MU.fo>1?' '+muffinTxt(PP.MU,1):''));
     if(PP.SP.f.length){ steps.push('<b>Vapeur : prépare tout avant d\'allumer.</b> '+PP.SP.items.map(x=>sn(x.id)+' : '+nf(x.g)+' g, '+STEAM_CUT[x.id]+', en '+x.n+' panier'+(x.n>1?'s':'')+' de '+nf(x.per)+' g').join(' · ')+'. Remplis le réservoir jusqu\'au repère. Les paniers restent remplis aux deux tiers au plus : la vapeur doit passer.');
       PP.SP.f.forEach((fo,i)=>steps.push(steamTxt(fo,i,PP.SP.f.length))); }
     if(B.prot.some(x=>x.food==='egg')) steps.push('<b>Œufs durs</b> du midi : 9 à 10 min dans l\'eau bouillante, eau froide, écale-les le jour même.');
@@ -1789,7 +1817,7 @@ async function checkCode(v){
 }
 const TAB_COACH=['coach',IC('<path d="M5 6.5h14v9.5h-7.5L7.5 19.5V16H5z"/><path d="M9 10h6M9 12.8h4"/>'),'Coach'];
 function render(){
-  rollover(S);
+  rollover(S); pdSync();
   if(S.profile&&!S.ob.editing&&locked()){ renderPay(); return; }
   if(!S.profile||S.ob.editing){ renderOB(); return; }
   $('#tabbar').style.display=''; $('#top').style.display='';
