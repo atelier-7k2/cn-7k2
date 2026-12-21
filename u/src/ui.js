@@ -5,7 +5,7 @@
 (function(){
 "use strict";
 const K=KS, pm=K.pm, fm=K.fm, F=K.FOODS;
-const KEY='keystone_u_v1', VERSION='2.00.1';
+const KEY='keystone_u_v1', VERSION='2.01';
 /* ---------- réglages de mise sur le marché (vides = app ouverte à tous) ----------
    payUrl      : lien de paiement (ex. lien Stripe). Vide = aucun accès payant.
    price       : libellé du prix affiché, ex. « 9 € par mois ».
@@ -78,7 +78,7 @@ function qty(it){
   if(it.food==='banana') return g===60?'½ banane':(g===120?'1 banane':g+' g');
   if(it.food==='apple') return g===75?'½ pomme':(g===150?'1 pomme':g+' g');
   if(it.food==='almonds'&&g<=12) return Math.round(g/1.2)+' amandes <small>'+g+' g</small>';
-  if(it.food==='oil') return ({5:'1 c.c.',10:'1 c.s.',15:'1 c.s. + 1 c.c.',20:'2 c.s.',25:'2 c.s. + 1 c.c.'}[g]||g+' g')+' <small>'+g+' g</small>';
+  if(it.food==='oil') return ({5:'1 c.c.',10:'1 c.s.',15:'1 c.s. + 1 c.c.',20:'2 c.s.',25:'2 c.s. + 1 c.c.',30:'3 c.s.'}[g]||g+' g')+' <small>'+g+' g</small>';
   if(it.food==='olives') return '6 olives';
   if(it.food==='flax'||it.food==='tahini') return '1 c.s. <small>'+g+' g</small>';
   if(f.ml) return g+' ml';
@@ -102,8 +102,9 @@ function mealGroups(key,m){
   if(key==='din') return [['Boîte du batch',by(i=>i.role==='starch'||i.role==='veg')],['À la minute',by(i=>i.role==='prot')],['Sauce et assaisonnement',by(i=>i.role==='sauce'||i.role==='fat'||i.role==='fix')]];
   return [['',it]];
 }
-function groupedHTML(key,m){
-  const G=mealGroups(key,m).filter(g=>g[1].length);
+/* taste : la sauce et l'huile sont détaillées dans « Le goût » (tasteHTML), on ne les répète pas ici */
+function groupedHTML(key,m,taste){
+  const G=mealGroups(key,m).map(g=>taste?[g[0].replace('Crudités et vinaigrette','Crudités'),g[1].filter(i=>i.role!=='sauce'&&i.food!=='oil')]:g).filter(g=>g[1].length);
   if(G.length<2) return itemsHTML(m.items,m.boost);
   return G.map(g=>'<div class="over" style="margin:14px 0 2px">'+g[0]+'</div>'+itemsHTML(g[1],m.boost)).join('');
 }
@@ -381,13 +382,13 @@ const sn=id=>SHORT[id]||F[id].n.split(' (')[0];
 function shortP(id){ return id?esc(sn(id)):'—'; }
 /* ---------- épices du midi : une signature par jour, sur la protéine, jamais dans le batch ---------- */
 const SPICE=[
-  {n:'Paprika fumé',mix:'1 c.c. de paprika fumé + ½ c.c. d\'ail en poudre',fin:'un filet de citron',buy:['paprika fumé','ail en poudre']},
-  {n:'Curry doux',mix:'1 c.c. de curry doux + ½ c.c. de curcuma + poivre',fin:'coriandre fraîche',buy:['curry doux','curcuma']},
-  {n:'Herbes de Provence',mix:'1 c.c. d\'herbes de Provence + ½ c.c. d\'ail en poudre',fin:'citron et persil',buy:['herbes de Provence']},
-  {n:'Cumin et coriandre',mix:'½ c.c. de cumin + ½ c.c. de coriandre moulue + ½ c.c. de paprika doux',fin:'menthe ou persil',buy:['cumin','coriandre moulue','paprika doux']},
-  {n:'Citron et thym',mix:'le zeste d\'un demi-citron + 1 c.c. de thym + poivre noir',fin:'le jus du demi-citron',buy:['thym']},
-  {n:'Za\'atar',mix:'1 c.c. de za\'atar + ½ c.c. de sumac',fin:'un filet de citron',buy:['za\'atar','sumac']},
-  {n:'Ton préféré',mix:'ton mélange préféré de la semaine, ou nature',fin:'citron',buy:[]}];
+  {n:'Paprika fumé',ing:[['Paprika fumé',1],['Ail en poudre',.5]],end:[['Jus de citron','1 c.c.']],mix:'1 c.c. de paprika fumé + ½ c.c. d\'ail en poudre',fin:'un filet de citron',buy:['paprika fumé','ail en poudre']},
+  {n:'Curry doux',ing:[['Curry doux',1],['Curcuma',.5],['Poivre','1 tour de moulin']],end:[['Coriandre fraîche','1 c.s., hachée']],mix:'1 c.c. de curry doux + ½ c.c. de curcuma + poivre',fin:'coriandre fraîche',buy:['curry doux','curcuma']},
+  {n:'Herbes de Provence',ing:[['Herbes de Provence',1],['Ail en poudre',.5]],end:[['Jus de citron','1 c.c.'],['Persil','1 c.s., haché']],mix:'1 c.c. d\'herbes de Provence + ½ c.c. d\'ail en poudre',fin:'citron et persil',buy:['herbes de Provence']},
+  {n:'Cumin et coriandre',ing:[['Cumin',.5],['Coriandre moulue',.5],['Paprika doux',.5]],end:[['Menthe ou persil','1 c.s., haché']],mix:'½ c.c. de cumin + ½ c.c. de coriandre moulue + ½ c.c. de paprika doux',fin:'menthe ou persil',buy:['cumin','coriandre moulue','paprika doux']},
+  {n:'Citron et thym',ing:[['Zeste de citron','½ citron'],['Thym',1],['Poivre','1 tour de moulin']],end:[['Jus de citron','½ citron']],mix:'le zeste d\'un demi-citron + 1 c.c. de thym + poivre noir',fin:'le jus du demi-citron',buy:['thym']},
+  {n:'Za\'atar',ing:[['Za\'atar (sans sel ajouté)',1],['Sumac',.5]],end:[['Jus de citron','1 c.c.']],mix:'1 c.c. de za\'atar + ½ c.c. de sumac',fin:'un filet de citron',buy:['za\'atar','sumac']},
+  {n:'Ton préféré',ing:[['Ton épice préférée (ou paprika doux)',1]],end:[['Jus de citron','1 c.c.']],mix:'1 c.c. de ton épice préférée, ou de paprika doux',fin:'citron',buy:[]}];
 const spiceOf=d=>SPICE[(d+6)%7];                                   // lundi = première signature
 const spiceDin=d=>spiceOf(d+3);                                   // le soir : décalé de trois jours, donc jamais la signature du midi
 const dinRub=food=>{ const t=food&&K.PROT[food]?K.PROT[food].t:null; return !!t&&t.indexOf('fish')<0&&t.indexOf('shell')<0; };   // poissons et crevettes gardent leur sauce aneth et citron
@@ -395,16 +396,59 @@ const dinRub=food=>{ const t=food&&K.PROT[food]?K.PROT[food].t:null; return !!t&
 const FISH_SAUCE=['aneth + citron','ciboulette + citron','persil + câpres','curry doux + citron'];
 const isSea=food=>{ const t=food&&K.PROT[food]?K.PROT[food].t:null; return !!t&&(t.indexOf('fish')>=0||t.indexOf('shell')>=0); };
 function fishSauce(W,d,food){ let n=0; for(const x of [1,2,3,4,5,6,0]){ if(x===d) break; if(!W[x].free&&W[x].dinProt===food) n++; } return FISH_SAUCE[n%FISH_SAUCE.length]; }
-const SPICE_RAW={tuna:1,egg:1};                                    // pas de cuisson à la poêle : on assaisonne au lieu de frotter
-function spiceHow(food){ return food==='tuna'?'à demi-dose, mélangées au thon égoutté':(food==='egg'?'à demi-dose, saupoudrées sur les œufs coupés':food==='omelette'?'battues avec les œufs':food==='beef'?'saupoudrées sur le steak au moment de le retourner, avec ta pincée de sel':'frottées sur la protéine séchée, avec ta pincée de sel, juste avant la poêle'); }
-function spiceLine(d,food,din){ const x=din?spiceDin(d):spiceOf(d); return '<b>Épices du '+(din?'soir':'midi')+' : '+x.n+'.</b> '+x.mix.charAt(0).toUpperCase()+x.mix.slice(1)+', '+spiceHow(food)+'. Au service : '+x.fin+'.'; }
+/* ---------- « Le goût » : pour chaque repas, quoi, combien, sur quoi et à quel moment (v2.01, demande de JC) ----------
+   L'huile listée est toute l'huile du repas, celle de la poêle comprise : les kcal affichées restent justes. */
+const THE={chicken:'le poulet',turkey:'la dinde',tuna:'le thon',cod:'le colin',salmon:'le saumon',mackerel:'le maquereau',sardine:'les sardines',beef:'le steak',pork:'le porc',shrimp:'les crevettes',egg:'les œufs',tofu:'le tofu',tempeh:'le tempeh',seitan:'le seitan',
+  lentils:'les lentilles',quinoa:'le quinoa',brownrice:'le riz complet',basmati:'le riz basmati',wwpasta:'les pâtes complètes',bulgur:'le boulgour',sweetpotato:'la patate douce',potato:'les pommes de terre',zucchini:'les courgettes',broccoli:'le brocoli',greenbeans:'les haricots verts'};
+const the=id=>THE[id]||sn(id).toLowerCase(), theAll=a=>a.map(i=>the(i.food)).filter((x,i,l)=>l.indexOf(x)===i).join(' et ');
+const SAUCE_ING={'aneth + citron':[['Aneth','1 c.s., haché']],'ciboulette + citron':[['Ciboulette','1 c.s., hachée']],'persil + câpres':[['Persil','1 c.s., haché'],['Câpres rincées','1 c.c.']],'curry doux + citron':[['Curry doux','½ c.c.']],'paprika doux + persil':[['Paprika doux','½ c.c.'],['Persil','1 c.s., haché']],nature:[]};
+const PAN={chicken:1,turkey:1,cod:1,pork:1,shrimp:1,tofu:1,tempeh:1,seitan:1,egg:1,beef:0,salmon:0};   // 1 : 1 c.c. d'huile dans la poêle ; 0 : cuit sans huile ajoutée ; absent : aucune cuisson
+const spQ=(q,half)=>typeof q==='number'?({1:'1 c.c.',.5:'½ c.c.',.25:'¼ c.c.'})[half?q/2:q]:(half&&q==='½ citron'?'¼ citron':q);
+function cookOf(food,k){ let c=K.PROT[food].cook; if(food==='egg') c=k==='dej'?'œufs durs du batch, froids ou tièdes':'omelette à feu moyen, 2–3 min'; return c.charAt(0).toUpperCase()+c.slice(1)+'.'; }
+/* part de l'huile du repas qui va dans la poêle, en grammes */
+function panOil(k,food,oil){ if(!PAN[food]||(k==='dej'&&(food==='egg'||food==='shrimp'))) return 0; return k==='dej'?(oil>=10?5:0):Math.min(5,oil); }
+function tasteSteps(k,m,d,p){
+  if(!m||m.type!=='ks'||!m.items) return [];
+  const pr=m.items.find(i=>i.role==='prot'&&K.PROT[i.food]), oil=m.items.filter(i=>i.food==='oil').reduce((a,i)=>a+i.g,0), oq=g=>qty({food:'oil',g}), salt=['Sel','1 petite pincée'], st=[];
+  if(k==='pd'){
+    if(m.kind==='oeufs'||m.kind==='muffins'){ if(m.kind==='oeufs') st.push({w:'Au service',on:'les œufs',rows:[['Sel','1 pincée'],['Ciboulette ou persil','1 c.s., haché']],how:'Cuits sans matière grasse.'});
+      if(m.items.some(i=>i.food==='avocado')) st.push({w:'Au service',on:'le pain',rows:[['Jus de citron','1 c.c.']],how:'Écrase l\'avocat sur le pain, le citron par-dessus.'}); if(oil) st.push({w:'Au service',on:'le pain',rows:[['Huile d\'olive',oq(oil)]],how:'En filet, juste avant de manger.'}); }
+    if(m.kind==='nordique') st.push({w:'Au service',on:'les tartines',rows:[['Aneth ou ciboulette','1 c.s., haché'],['Jus de citron','1 c.c.']],how:'Pas de sel : le cottage et le seigle en apportent déjà.'});
+    return st; }
+  if(!pr) return st;
+  const f=pr.food, din=k==='din', sea=isSea(f), can=PAN[f]===undefined, sauce=m.items.find(i=>i.role==='sauce'), rubbed=din?dinRub(f):true, sp=din?spiceDin(d):spiceOf(d), half=!din&&(f==='tuna'||f==='egg'), po=panOil(k,f,oil), rest=oil-po;
+  const spices=()=>sp.ing.map(x=>[x[0],spQ(x[1],half)]);
+  /* 1. sur la protéine, avant (ou pendant) la cuisson */
+  if(rubbed){ const how=f==='tuna'?'Égoutte, puis mélange le tout au thon. Demi-dose, il n\'est pas cuit.':half?'Saupoudre sur les œufs coupés en deux. Demi-dose, rien ne cuit.':f==='egg'?'Bats avec les œufs.':f==='shrimp'?'Mélange aux crevettes égouttées.':f==='beef'?'Saupoudre sur la face cuite, quand tu retournes le steak.':(f==='tofu'?'Presse le tofu, coupe-le en dés, enrobe-le.':'Sèche au papier absorbant, frotte sur les deux faces.');
+    st.push({w:f==='beef'?'Pendant la cuisson':half?'Avant de servir':'Avant la cuisson',on:the(f),name:'Épices : '+sp.n.charAt(0).toLowerCase()+sp.n.slice(1),rows:spices().concat(half?[]:[salt]),how}); }
+  else if(!can&&f!=='shrimp') st.push({w:'Avant la cuisson',on:the(f),rows:[salt],how:'Éponge le poisson au papier absorbant. Pas d\'épices : c\'est la sauce qui donne le goût.'});
+  /* 2. la cuisson, avec l'huile de la poêle */
+  const cook={w:can||half?'Sans cuisson':'Cuisson',on:the(f),rows:po?[['Huile d\'olive, dans la poêle',oq(po)]]:[],how:(can?'Égoutte bien.':cookOf(f,k))+(po?(f==='cod'?' Au four, garde cette huile pour les légumes.':''):(can||half||(f==='shrimp'&&!din)?'':' Poêle antiadhésive, sans huile'+(!din&&oil?' : celle du repas va dans la vinaigrette.':'.')))};
+  if(f==='beef'){ st.unshift(cook); } else if(!half) st.push(cook);
+  /* 3. la sauce froide ou la vinaigrette */
+  if(din&&sauce){ const fl=rubbed?'nature':fishSauce(K.week(p),d,f), tah=sauce.food==='tahini';
+    st.push({w:can?'La sauce froide':'La sauce froide, pendant que ça cuit',on:the(f),name:fl==='nature'?'Sauce nature, citronnée':'Sauce '+fl.replace(' + ',' et '),rows:[[F[sauce.food].n,qty({food:sauce.food,g:sauce.g})],['Eau',tah?'2 c.s.':'1 c.s.'],['Jus de citron','¼ citron']].concat(SAUCE_ING[fl]||[],fl==='persil + câpres'||can?[]:[salt]),how:'Mélange à la fourchette, verse froide sur '+the(f)+(can?'':' au moment de servir')+'. Ne la chauffe pas.'+(fl==='persil + câpres'||can?' Sans sel ajouté : '+(can?'la conserve':'les câpres')+' en apporte'+(can?'':'nt')+' déjà.':'')}); }
+  /* 4. au service */
+  const fin=rubbed?sp.end.filter(x=>!(din&&sauce&&x[0]==='Jus de citron')):[];
+  if(!din){ const raw=m.items.some(i=>i.role==='veg'), box=m.items.filter(i=>i.role==='legume'||i.role==='starch');
+    if(fin.length) st.push({w:'Au service',on:the(f),rows:fin.map(x=>[x[0],spQ(x[1],half)]),how:''});
+    if(raw) st.push({w:'Au service',on:'les crudités',name:'Vinaigrette',rows:[['Jus de citron','1 c.s.']].concat(rest?[['Huile d\'olive',oq(rest)]]:[],[salt]),how:'Verse directement dessus, mélange. Mange-les en premier.'});
+    if(box.length) st.push({w:'Au service',on:theAll(box),rows:[['Jus de citron','1 c.c.'],['Persil ou coriandre','1 c.s., haché']],how:'Sur la boîte réchauffée. Rien d\'autre à ajouter.'}); }
+  else { if(fin.length) st.push({w:'Au service',on:the(f),rows:fin,how:''});
+    const box=m.items.filter(i=>i.role==='starch').concat(m.items.filter(i=>i.role==='veg')); if(box.length) st.push({w:'Au service',on:theAll(box),rows:(rest?[['Huile d\'olive',oq(rest)]]:[['Jus de citron','1 c.c.']]).concat([['Persil ou ciboulette','1 c.s., haché']]),how:rest?'Après le micro-ondes, jamais avant.':'Sur la boîte réchauffée.'}); }
+  return st;
+}
+function tasteHTML(k,m,d,p){ const T=tasteSteps(k,m,d,p); if(!T.length) return ''; const oil=m.items.filter(i=>i.food==='oil').reduce((a,i)=>a+i.g,0);
+  return '<div class="over" style="margin:18px 0 2px">Le goût, étape par étape</div><ol class="taste">'+T.map(s=>'<li><div class="tw">'+s.w+'</div><div class="to">'+(/^(Cuisson|Sans cuisson)$/.test(s.w)?s.on.charAt(0).toUpperCase()+s.on.slice(1):'Sur '+s.on)+'</div>'+(s.name?'<div class="tn">'+s.name+'</div>':'')+(s.rows.length?'<div class="tr">'+s.rows.map(x=>'<div><span>'+x[0]+'</span><b>'+x[1]+'</b></div>').join('')+'</div>':'')+(s.how?'<p>'+s.how+'</p>':'')+'</li>').join('')+'</ol>'+(oil?'<p class="sm muted" style="margin:8px 0 0">Huile d\'olive : <b>'+qty({food:'oil',g:oil}).replace(/ <small>.*/,'')+' en tout</b> pour ce repas, déjà comptée dans les calories.</p>':''); }
+/* même contenu en texte, pour que le coach réponde juste */
+const tasteText=(k,m,d,p)=>tasteSteps(k,m,d,p).map((s,i)=>(i+1)+') '+s.w+', sur '+s.on+' : '+s.rows.map(x=>x[0]+' '+String(x[1]).replace(/ ?<small>.*<\/small>/,'')).join(', ')).join(' ; ');
 function spiceCard(p,W){
   const L=p.coverage!=='soir', D=p.coverage!=='midi'&&[0,1,2,3,4,5,6].some(d=>!W[d].free&&dinRub(W[d].dinProt)), SEA=p.coverage!=='midi'&&[0,1,2,3,4,5,6].some(d=>!W[d].free&&isSea(W[d].dinProt));
   if(!L&&!D) return '';
   const when=L&&D?'midi et soir':(L?'chaque midi':'chaque soir');
   return '<details class="card tight"><summary>Tes épices de la semaine</summary><div class="sm" style="margin-top:10px"><p>La même protéine, un goût différent à chaque fois. Les quantités ne bougent pas, seule l\'assiette change de caractère. C\'est le moyen le plus simple de ne pas se lasser d\'un plan qui se répète.</p>'+
     '<table><tr><th>Signature</th><th>Pour une portion</th></tr>'+SPICE.map(x=>'<tr><td><b>'+x.n+'</b></td><td style="white-space:normal">'+x.mix+'<br><span class="muted">au service : '+x.fin+'</span></td></tr>').join('')+'</table>'+
-    '<p style="margin-top:10px"><b>Quel jour, quelle signature.</b> C\'est écrit sous chaque protéine dans le tableau « Ta rotation », juste au-dessus, '+when+'. Les doses te sont rappelées sur la carte du repas, dans <a href="#" data-a="tab|now">l\'onglet Maintenant</a>.'+(L&&D?' Le soir n\'a jamais la signature du midi.':'')+'</p>'+
+    '<p style="margin-top:10px"><b>Quel jour, quelle signature.</b> C\'est écrit sous chaque protéine dans le tableau « Ta rotation », juste au-dessus, '+when+'. Les doses et le geste sont détaillés à chaque repas, ici et dans <a href="#" data-a="tab|now">l\'onglet Maintenant</a>.'+(L&&D?' Le soir n\'a jamais la signature du midi.':'')+'</p>'+
     '<p><b>Le geste, 30 secondes.</b> Sèche la protéine avec un papier absorbant, frotte les épices avec ta pincée de sel habituelle, puis cuis à feu moyen-vif : paprika et curry brûlent vite à feu fort. Herbes fraîches et citron au service seulement, la chaleur les éteint.</p>'+
     (D?'<p><b>Le soir.</b> Quand la protéine est épicée, la sauce froide reste nature, avec un trait de citron : un seul goût fort par assiette.</p>':'')+(SEA?'<p><b>Poissons et fruits de mer.</b> Pas d\'épices frottées, elles écrasent leur goût. C\'est la sauce froide qui change à chaque retour du même poisson : '+FISH_SAUCE.map(x=>x.replace(' + ',' et ')).join(', ')+'.</p>':'')+
     '<p><b>Jamais dans le batch.</b> Lentilles, féculents et légumes restent nature dans tes boîtes : épicés à la cuisson, ils auraient le même goût toute la semaine. Si tu veux, ajoute une pincée de l\'épice du jour au moment de manger.</p>'+
@@ -470,8 +514,8 @@ function prepSteps(C,k,m,t,P){
   const now=C.now, at=x=>'<b>'+(x<=now?'Maintenant':fm(x))+'</b>', end='<li><b>'+fm(t)+'</b> · À table.</li>', L=[];
   if(k==='pd') L.push(at(t-P)+' · '+({muffins:'Muffins 1 min au micro-ondes, pain, avocat et skyr à côté.',bol:'Sors le bocal, ajoute les amandes et les noix.',nordique:'Œufs, tartines de cottage, crudités, puis le smoothie.',oeufs:'Œufs, pain et avocat, puis le smoothie.'}[m.kind]||'Prépare le bol.'));
   else { const pr=m.items.find(i=>i.role==='prot'&&K.PROT[i.food]), last=(k==='dej'?'Boîte au micro-ondes 2 min 30, crudités et vinaigrette.':'Boîte au micro-ondes 2 min 30, '+(m.sauce&&C.dm!=='minimal'?'sauce froide, ':'')+'tu dresses.');
-    if(pr&&P>5){ L.push(at(t-P)+' · '+sn(pr.food)+' : '+K.PROT[pr.food].cook+'.'); L.push(at(t-5)+' · '+last); } else L.push(at(t-P)+' · '+(pr?sn(pr.food)+' : '+K.PROT[pr.food].cook+'. ':'')+last); }
-  return '<ol class="psteps">'+L.map(x=>'<li>'+x+'</li>').join('')+end+'</ol>'; }
+    if(pr&&P>5){ L.push(at(t-P)+' · '+sn(pr.food)+(pr.food==='beef'?' : tu lances la cuisson, les épices en retournant.':' : tu assaisonnes, puis tu lances la cuisson.')); L.push(at(t-5)+' · '+last); } else L.push(at(t-P)+' · '+last); }
+  return '<ol class="psteps">'+L.map(x=>'<li>'+x+'</li>').join('')+end+'</ol>'+(k==='pd'?'':'<p class="sm muted" style="margin:6px 0 0">Doses et gestes, dans l\'ordre : « Le goût, étape par étape », plus bas.</p>'); }
 function mealCard(C,k){
   const now=C.now, sc=C.sc;
   const names={pd:'Petit-déjeuner',dej:'Déjeuner',din:'Dîner'}, ics={pd:'',dej:'',din:''};
@@ -489,15 +533,8 @@ function mealCard(C,k){
   if(k==='din'&&(C.dm==='light'||C.dm==='minimal')){ c.tone='adjust'; c.title=C.dm==='light'?'Dîner allégé':'Dîner minimal'; c.why=dinWhy(C); }
   if(k==='din'&&C.dm==='boost'){ c.tone='boost'; c.title='Dîner de récupération'; }
   if(ph==='prep'){ c.title='Prépare ton '+c.title.charAt(0).toLowerCase()+c.title.slice(1); c.html=prepSteps(C,k,m,t,P); }
-  c.html+=groupedHTML(k,m)+macroHTML(m.mac)+(ph==='table'?tableTips(C,k,running):'');
+  const tst=running?'':tasteHTML(k,m,C.d,C.p); c.html+=groupedHTML(k,m,!!tst&&k!=='pd')+tst+macroHTML(m.mac)+(ph==='table'?tableTips(C,k,running):'');
   if(m.boost&&(m.boost.g||m.boost.protG)) c.lines.push((C.boosted?'Booster inclus : ':'Faim forte : ')+(m.boost.g?'+'+qty({food:m.boost.food,g:m.boost.g,role:'starch'}).replace(/<small>.*<\/small>/,'')+' de '+F[m.boost.food].n.toLowerCase():'')+(m.boost.g&&m.boost.protG?' et ':'')+(m.boost.protG?'protéine en portion pleine':'')+'.');
-  const pr=m.items.find(i=>i.role==='prot'&&K.PROT[i.food]);
-  if(k!=='pd'&&pr&&ph!=='prep') c.lines.push('<span class="sm muted">'+K.PROT[pr.food].em+' Cuisson : '+K.PROT[pr.food].cook+'.</span>');
-  if(k==='dej'&&pr) c.lines.push('<span class="sm">'+spiceLine(C.d,pr.food)+'</span>');
-  if(k==='dej') c.lines.push('<span class="sm muted">Commence par les crudités. Assaisonne au moment de manger : huile, citron, herbes, sel léger.</span>');
-  const rub=k==='din'&&pr&&dinRub(pr.food);
-  if(rub) c.lines.push('<span class="sm">'+spiceLine(C.d,pr.food==='egg'?'omelette':pr.food,true)+'</span>');
-  if(k==='din'&&m.sauce&&C.dm!=='minimal') c.lines.push('<span class="sm muted">Sauce froide sur la protéine chaude : '+(rub?'nature, avec un trait de citron. Le goût du jour est déjà sur la protéine':(pr&&isSea(pr.food)?fishSauce(K.week(C.p),C.d,pr.food):m.sauce))+'.</span>');
   if(k==='pd'&&m.kind==='oeufs'&&ph!=='prep') c.lines.push('<span class="sm muted">Smoothie : lait végétal, protéine, banane, myrtilles, lin. Le reste à côté.</span>');
   return c;
 }
@@ -667,6 +704,7 @@ function coachContext(C){
   L.push('Cible du jour : '+nf(C.kcal)+' kcal'+(C.boosted?' (booster de sport inclus)':' (hors sport)')+', protéines '+T.p+' g.');
   line('Petit-déjeuner',C.base.pd,'pd'); line('Déjeuner',C.dej,'dej'); if(C.col) line('Collation',C.col,'col'); line('Dîner ('+({base:'normal',light:'version allégée',minimal:'version minimale',boost:'récupération après sport',skip:'trop tard pour dîner',done:'déjà pris',soiree:'soirée prévue'}[C.mode]||'normal')+')',C.dinShown,'din');
   if(C.mode!=='done') L.push('Consigne du dîner affichée en ce moment dans l\'app : '+({base:'dîner normal',boost:'dîner de récupération complet',light:'dîner allégé',minimal:'dîner minimal',skip:'pas de dîner, trop tard',soiree:'soirée'}[C.mode])+'. '+dinWhy(C));
+  [['Déjeuner',C.dej,'dej'],['Dîner',C.dinShown,'din']].forEach(x=>{ if(t[x[2]]==null){ const tx=tasteText(x[2],x[1],C.d,p); if(tx) L.push('Assaisonnement affiché, '+x[0].toLowerCase()+' (huile comprise dans le total) : '+tx+'.'); } });
   if(!C.col) L.push('Snack optionnel : ½ pomme + 5 amandes'+(t.snack!=null?' [pris]':'')+'.');
   const sp=C.ctx.sport; L.push(sp?'Sport déclaré aujourd\'hui : '+K.SPORT_FR[sp.type]+', '+sp.dur+' min, intensité '+K.INT_FR[sp.int]+', à '+sp.time+(C.boosted?'. Booster : +'+nf(C.b.extra)+' kcal.':'. Séance légère, pas de booster.'):'Aucun sport déclaré aujourd\'hui.');
   if(C.ctx.off) L.push('Repas hors plan déjà déclaré : '+(C.ctx.off.meal==='dej'?'ce midi':'ce soir')+', taille '+K.OFF_SIZE[C.ctx.off.size].n.toLowerCase()+(C.off?', estimation affichée ≈ '+nf(C.off.est)+' kcal':'')+'.');
@@ -921,10 +959,10 @@ function pdRecipe(pdK,p){
   if(pdK==='nordique') return rec('Assiette nordique','5 min',['Pain de seigle complet','Cottage cheese','Œufs durs ou mollets','Concombre, radis','Noix','Petit smoothie : lait végétal, protéine, fruits rouges, lin'],['Œufs : 9 min pour durs, 6 min pour mollets (ou cuits d\'avance au batch).','Tartine le cottage sur le seigle, crudités et œufs par-dessus, noix à côté.','Smoothie : tout dans le blender, 30 secondes.'],'La plus salée des formules (cottage, seigle) : pas de sel ajouté ailleurs dans l\'assiette.');
   return rec('Bol du matin','2 min',['Flocons d\'avoine',pdK==='skyr'?'Skyr':'Protéine et lait végétal','Fruits','Lin moulu','Oléagineux'],['Flocons au fond du bol.',pdK==='skyr'?'Skyr par-dessus.':'Protéine délayée dans le lait végétal, versée dessus.','Fruits, lin et oléagineux pour finir.'],'Se prépare la veille, au frigo.');
 }
-function mealBlock(title,m,extra,key){
+function mealBlock(title,m,extra,key,d){
   if(!m) return '';
   if(m.type!=='ks') return '<div class="card tight"><h2>'+title+'</h2><p class="sm">'+(m.type==='free'?'Repas libre cadré : ≈ '+nf(m.target.kcal*1.3)+' kcal, une vraie source de protéines.':'Hors système. Repère : ≈ '+nf(m.target.kcal)+' kcal et '+nf(m.target.p)+' g de protéines. '+ownGuide(S.profile))+'</p></div>';
-  return '<div class="card tight"><h2>'+title+'</h2>'+(key?groupedHTML(key,m):itemsHTML(m.items,m.boost))+macroHTML(m.mac)+(extra||'')+'</div>';
+  return '<div class="card tight"><h2>'+title+'</h2>'+(key?groupedHTML(key,m,d!=null&&key!=='pd')+(d!=null?tasteHTML(key,m,d,S.profile):''):itemsHTML(m.items,m.boost))+macroHTML(m.mac)+(extra||'')+'</div>';
 }
 /* ---------- micronutriments : apports dominants par aliment (ordres de grandeur, tables de composition, ± 20 %) ---------- */
 const MICRO={
@@ -1039,8 +1077,8 @@ function urgentMeals(p,forK){
   const p3=ok('egg')?'egg':(ok('tofu')?'tofu':(ok('cod')?'cod':'chicken'));
   const tor=gl?'tortilla':'gftortilla';
   const defs={wrap:{name:'Wrap complet',min:3,how:'Tartine le houmous, garnis, roule. Aucune cuisson.',why:'Aucune cuisson, se prépare et se mange partout.',fix:[['hummus',40],['rocket',30],['cucumber',100]],starch:{id:tor,opts:[62,93,124,155,186,217,248]},prot:{id:p1,opts:protOpt(p1)}},
-    bowl:{name:'Bol express',min:3,how:'Sachet 2 min au micro-ondes, protéine dessus, huile, citron, persil.',why:'Un vrai bol chaud en 3 minutes, riche en fibres.',fix:[['oil',5]],starch:{id:gl?'pouch':'gfpouch',opts:[125,190,250,315,375]},prot:{id:p2,opts:protOpt(p2)}},
-    hot:{name:({egg:'Œufs, riz, épinards',tofu:'Tofu, riz, épinards',cod:'Poisson blanc, riz, épinards',chicken:'Poulet, riz, épinards'})[p3],min:p3==='egg'?5:8,how:(p3==='egg'?'Omelette ou œufs brouillés à feu moyen':(p3==='tofu'?'Tofu en dés à la poêle, feu moyen-vif':(p3==='cod'?'Filet surgelé à la poêle, feu moyen':'Filet aplati à la poêle, feu moyen-vif')))+', épinards réchauffés, riz 2 min au micro-ondes.',why:'Chaud, digeste, peu de gras : le plus proche d\'un dîner du plan.',fix:[['spinach',150],['oil',5]],starch:{id:'ricepouch',opts:range(75,350,25)},prot:{id:p3,opts:p3==='egg'?range(110,275,55):range(100,280,20)},extra:p3==='egg'&&(!K.has(p,'milk')&&p.diet!=='vegan')?{id:'skyr',opts:[0,150,200,250,300]}:null}};
+    bowl:{name:'Bol express',min:3,how:'Sachet 2 min au micro-ondes. Verse dessus l\'huile, 1 c.s. de jus de citron et 1 c.s. de persil, mélange, puis pose la protéine.',why:'Un vrai bol chaud en 3 minutes, riche en fibres.',fix:[['oil',5]],starch:{id:gl?'pouch':'gfpouch',opts:[125,190,250,315,375]},prot:{id:p2,opts:protOpt(p2)}},
+    hot:{name:({egg:'Œufs, riz, épinards',tofu:'Tofu, riz, épinards',cod:'Poisson blanc, riz, épinards',chicken:'Poulet, riz, épinards'})[p3],min:p3==='egg'?5:8,how:(p3==='egg'?'Omelette ou œufs brouillés à feu moyen':(p3==='tofu'?'Tofu en dés à la poêle, feu moyen-vif':(p3==='cod'?'Filet surgelé à la poêle, feu moyen':'Filet aplati à la poêle, feu moyen-vif')))+', avec l\'huile, 1 pincée de sel et 1 c.c. de paprika doux. Épinards réchauffés, riz 2 min au micro-ondes, un filet de citron sur le tout.',why:'Chaud, digeste, peu de gras : le plus proche d\'un dîner du plan.',fix:[['spinach',150],['oil',5]],starch:{id:'ricepouch',opts:range(75,350,25)},prot:{id:p3,opts:p3==='egg'?range(110,275,55):range(100,280,20)},extra:p3==='egg'&&(!K.has(p,'milk')&&p.diet!=='vegan')?{id:'skyr',opts:[0,150,200,250,300]}:null}};
   const order=forK==='din'?['hot','bowl','wrap']:['wrap','bowl','hot'];
   return {order,defs,can};
 }
@@ -1112,14 +1150,14 @@ function renderMeals(){
   let h='<div class="card tight"><div class="daysel">'+[1,2,3,4,5,6,0].map(d=>'<button data-a="mealday|'+d+'" class="'+(d===sel?'on':'')+(d===C.d?' today':'')+'">'+K.DOW[d]+'</button>').join('')+'</div>'+
     '<div><div class="row between" style="align-items:baseline"><b style="font-family:var(--serif);font-weight:500;font-size:21px">'+(isToday?'Aujourd\'hui':K.DOW_FR[sel][0].toUpperCase()+K.DOW_FR[sel].slice(1))+'</b><span class="sm muted">'+nf(tot.kcal)+' / '+nf(kT)+' kcal</span></div><div class="bar"><i style="width:'+Math.min(100,tot.kcal/kT*100)+'%"></i></div>'+macroHTML(tot)+
     '<p class="sm muted" style="margin-bottom:0">'+(mm.kcal>0?'Lipides '+nf(mm.l*9/mm.kcal*100)+' % de l\'énergie'+(partial?' des repas Keystone':'')+' · ':'')+'protéines '+Math.round(tot.p)+' g pour un minimum de '+T.p+' g.'+(partial?' Les repas hors système comptent pour leur repère.':'')+(isToday&&C.boosted?' Booster du jour inclus.':' Hors booster.')+'</p></div></div>';
-  h+=mealBlock('Petit-déjeuner',pl.pd, pdNote(p)+(pl.pd&&pl.pd.kind==='oeufs'?'<div class="field" style="margin:10px 0 0"><label>Graisse du matin</label>'+seg('profile.pdFat',[['avocat','½ avocat · conseillé'],['huile','Huile d\'olive']],p.pdFat||'avocat','set')+'<span class="hint">L\'avocat apporte en plus des fibres et du potassium. L\'huile d\'olive est plus simple à stocker, pour la même énergie.</span></div>':''),'pd');
-  h+=mealBlock('Déjeuner',pl.dej,isToday?swapSel(C,'dej'):'','dej');
+  h+=mealBlock('Petit-déjeuner',pl.pd, pdNote(p)+(pl.pd&&pl.pd.kind==='oeufs'?'<div class="field" style="margin:10px 0 0"><label>Graisse du matin</label>'+seg('profile.pdFat',[['avocat','½ avocat · conseillé'],['huile','Huile d\'olive']],p.pdFat||'avocat','set')+'<span class="hint">L\'avocat apporte en plus des fibres et du potassium. L\'huile d\'olive est plus simple à stocker, pour la même énergie.</span></div>':''),'pd',sel);
+  h+=mealBlock('Déjeuner',pl.dej,isToday?swapSel(C,'dej'):'','dej',sel);
   const snk=K.SNACK_STD(p);
   const colCard=pl.col?'<div class="card tight"><h2>Collation <span class="muted sm" style="font-weight:400">comprise dans le total</span></h2>'+itemsHTML(pl.col.items)+macroHTML(pl.col.mac)+'<p class="sm muted" style="margin-bottom:0">Vers le milieu de l\'après-midi, tout dans un bol. Ta cible d\'énergie est élevée : une quatrième prise évite des assiettes démesurées midi et soir.</p></div>':'';
   const sportCard=around.length?'<div class="card tight"><h2>Autour de ta séance <span class="muted sm" style="font-weight:400">compris dans le total</span></h2>'+itemsHTML(around)+macroHTML(K.sum(around))+'<p class="sm muted" style="margin-bottom:0">'+[C.b.pre?'Banane 30 à 45 min avant.':'',C.b.snack?'Pomme et amandes au snack de l\'après-midi.':'',C.b.recov?'Skyr ou yaourt dans l\'heure qui suit.':''].filter(Boolean).join(' ')+'</p></div>':'';
   const snackCard=(pl.col||(isToday&&C.boosted&&C.b.snack))?'':'<div class="card tight"><h2>Snack <span class="muted sm" style="font-weight:400">optionnel, hors total</span></h2>'+itemsHTML(snk)+macroHTML(K.sum(snk))+'<p class="sm muted" style="margin-bottom:0">Seulement si faim réelle, et s\'il reste 2 h avant le dîner.</p></div>';
   h+=colCard+sportCard+snackCard;
-  h+=mealBlock('Dîner',pl.din,(isToday?swapSel(C,'din'):'')+(pl.din.type==='ks'?'<details style="margin-top:10px"><summary class="sm">Versions allégée et minimale</summary><p class="sm muted">Allégé (dîner tardif, peu de faim, écart le midi) :</p>'+groupedHTML('din',K.lighten(pl.din,'light'))+'<p class="sm muted" style="margin-top:14px">Minimal (très tard) : la protéine réduite et les légumes, rien d\'autre.</p>'+itemsHTML(K.lighten(pl.din,'minimal').items)+'</details>':''),'din');
+  h+=mealBlock('Dîner',pl.din,(isToday?swapSel(C,'din'):'')+(pl.din.type==='ks'?'<details style="margin-top:10px"><summary class="sm">Versions allégée et minimale</summary><p class="sm muted">Allégé (dîner tardif, peu de faim, écart le midi) :</p>'+groupedHTML('din',K.lighten(pl.din,'light'))+'<p class="sm muted" style="margin-top:14px">Minimal (très tard) : la protéine réduite et les légumes, rien d\'autre.</p>'+itemsHTML(K.lighten(pl.din,'minimal').items)+'</details>':''),'din',sel);
   h+='<div class="card tight"><h2>Ta rotation</h2>'+weekTable(p,W)+spiceNote(p,W)+'<p class="sm muted" style="margin-bottom:0">Un poisson gras et un poisson maigre par semaine quand ton régime le permet (repère ANSES). Viande rouge : deux fois au plus.</p></div>';
   const dairy=!K.has(p,'milk');
   h+=spiceCard(p,W);
@@ -1127,8 +1165,8 @@ function renderMeals(){
   if(pdK) R.push(pdRecipe(pdK,p));
   if(p.coverage!=='soir'){ R.push(rec('Crudités du midi','3 min',['Carotte','Concombre','Jeunes pousses'],['Râpe la carotte.','Coupe le concombre en rondelles.','Ajoute les jeunes pousses.'],'À la minute, jamais à l\'avance : elles rendent de l\'eau.'));
     R.push(rec('Vinaigrette','30 s',['1 c.s. de jus de citron','L\'huile d\'olive de ta portion','Une petite pincée de sel','Herbes'],['Verse directement sur les crudités.','Mélange.'],'Moutarde douce si tu veux.')); }
-  if(p.coverage!=='midi'){ R.push(rec('Sauce du soir','1 min',[dairy?'100 g de skyr nature':(K.has(p,'soy')?'1 c.s. de tahini':'100 g de yaourt de soja nature'),dairy?'1 c.s. d\'eau':(K.has(p,'soy')?'2 c.s. d\'eau':null),'Un quart de citron','Herbes ou épices du jour','Sel léger'].filter(Boolean),['Détends au fouet ou à la fourchette.','Assaisonne.'],'Servie froide, sur la protéine chaude.'));
-    R.push(rec('Réchauffer la boîte','2 min 30',[],['Retire le couvercle, pose une assiette dessus.','Micro-ondes 2 min à 2 min 30.','Remue à mi-temps.','Ajoute l\'huile d\'olive à la sortie.'],'L\'huile d\'olive après, jamais avant.')); }
+  if(p.coverage!=='midi'){ R.push(rec('Sauce du soir','1 min',[dairy?'100 g de skyr nature':(K.has(p,'soy')?'1 c.s. de tahini':'100 g de yaourt de soja nature'),dairy?'1 c.s. d\'eau':(K.has(p,'soy')?'2 c.s. d\'eau':null),'Un quart de citron','Les herbes ou l\'épice du jour (« Le goût » de ton dîner)','1 pincée de sel'].filter(Boolean),['Détends au fouet ou à la fourchette.','Assaisonne.'],'Servie froide, sur la protéine chaude.'));
+    R.push(rec('Réchauffer la boîte','2 min 30',[],['Retire le couvercle, pose une assiette dessus.','Micro-ondes 2 min à 2 min 30.','Remue à mi-temps.','Ajoute l\'huile d\'olive qui te reste à la sortie.'],'L\'huile d\'olive après, jamais avant.')); }
   h+='<details class="card tight" '+(S.recOpen?'open':'')+' data-keep="recOpen"><summary>Recettes de base</summary><div style="margin-top:10px">'+
     '<p class="sm muted">'+R.length+' gestes à connaître, rien de plus. Les quantités sont celles de tes repas, plus haut.</p>'+R.join('')+
     '<p class="rec-tip" style="margin-top:14px"><b>Le sel.</b> Léger par défaut, un peu plus les jours où tu transpires beaucoup. Iodé de préférence.</p></div></details>';
@@ -1791,7 +1829,7 @@ function renderBatch(){
   const all=[].concat.apply([],B.shop.map(s=>s.items)), done=all.filter(i=>o.checked[i.id]).length;
   h+='<details class="card tight" id="sec-shop" style="scroll-margin-top:72px" open><summary><span>Courses</span><span class="sm muted" style="font-weight:400;margin-left:auto;margin-right:8px">'+done+' / '+all.length+'</span></summary>'+
     (()=>{ const m=URG_STOCK(S.profile).filter(x=>!(S.urg||{})[x[0]]); return m.length&&(S.urg||S.urgOpen)?'<h3 style="margin:14px 0 4px">Placard d\'urgence</h3>'+m.map(x=>'<label class="check"><input type="checkbox" data-a="urg|'+x[0]+'"><span>'+x[1]+'</span><b>'+x[2]+'</b></label>').join(''):''; })()+B.shop.map(s=>'<h3 style="margin:14px 0 4px">'+s.aisle+'</h3>'+s.items.map(i=>'<label class="check'+(o.checked[i.id]?' on':'')+'"><input type="checkbox" data-a="shop|'+i.id+'" '+(o.checked[i.id]?'checked':'')+'><span>'+esc(fname(i.id))+(portionTxt(B,i.id,i.basis)||packTxt(i)||(i.basis?' <small>('+i.basis+')</small>':''))+'</span><b>'+i.qty+'</b></label>').join('')).join('')+
-    '<p class="sm muted">Citron, herbes fraîches (aneth, persil, ciboulette, coriandre), câpres et sel iodé : à avoir sous la main.'+(true?' <b>Épices, à acheter une fois</b> (pures, sans sel ni sucre ajoutés) : '+[].concat.apply([],SPICE.map(x=>x.buy)).filter((v,i,a)=>a.indexOf(v)===i).join(', ')+', poivre noir.':' Épices au choix.')+' Pain au levain : complet, vérifie l\'étiquette.</p><button class="btn sm" data-a="shopreset">Tout décocher</button></details>';
+    '<p class="sm muted">Pour les sauces : '+(p.coverage==='both'?'environ 1 citron par jour':'environ 1 citron pour 2 jours')+', herbes (aneth, persil, ciboulette, coriandre, fraîches ou surgelées), câpres et sel iodé.'+(true?' <b>Épices, à acheter une fois</b> (pures, sans sel ni sucre ajoutés) : '+[].concat.apply([],SPICE.map(x=>x.buy)).filter((v,i,a)=>a.indexOf(v)===i).join(', ')+', poivre noir.':' Épices au choix.')+' Pain au levain : complet, vérifie l\'étiquette.</p><button class="btn sm" data-a="shopreset">Tout décocher</button></details>';
   /* à cuire */
   if(B.cook.length){
     h+='<details class="card tight" open><summary>À cuire : cru et cuit</summary><table style="margin-top:8px"><tr><th>Aliment</th><th class="n">À peser</th><th class="n">≈ Cuit</th><th class="n">Boîtes</th></tr>'+

@@ -522,3 +522,15 @@ button.pchip:after{content:"";grid-column:3;grid-row:1/3;width:5px;height:5px;bo
 .cuc>.fc.ft,.car>.fc.ft{display:flex;align-items:center;justify-content:center} .cuc .lbl,.car .lbl{margin:0}
 .crisp>.fc.ft{background:rgba(255,255,255,.12)}
 .psteps{list-style:none;margin:12px 0 4px;padding:0} .psteps li{padding:8px 0;border-bottom:1px solid var(--line);font-size:15px;line-height:1.45}
+/* « Le goût, étape par étape » (v2.01) : le moment, sur quoi, les doses, le geste */
+.taste{list-style:none;counter-reset:t;margin:10px 0 4px;padding:0;border-top:1px solid var(--ink)}
+.taste>li{counter-increment:t;position:relative;padding:14px 0 14px 34px;border-bottom:1px solid var(--line)}
+.taste>li:before{content:counter(t);position:absolute;left:2px;top:12px;font-family:var(--serif);font-style:italic;font-size:19px;color:var(--primary)}
+.tw{font-size:10.5px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
+.to{font-family:var(--serif);font-size:19px;line-height:1.25;margin-top:3px}
+.tn{font-size:14px;font-weight:600;margin-top:5px}
+.tr{margin-top:6px}
+.tr>div{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:5px 0;font-size:14.5px}
+.tr b{font-weight:600;text-align:right;white-space:nowrap}
+.tr b small{font-weight:400;color:var(--muted);margin-left:4px}
+.taste p{margin:6px 0 0;font-size:13.5px;line-height:1.5;color:var(--muted)}

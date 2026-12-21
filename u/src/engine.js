@@ -74,9 +74,9 @@ const FOODS = {
 /* ---------- protéines : listes fermées de substitution ---------- */
 const PROT = {
   chicken:{em:'',t:['meat'],lunch:1,dinner:1,cook:'aplati à 1,5 cm · poêle à feu moyen-vif, 3–4 min par face · cuit à cœur',keep:'frais 2 j, sinon congélateur'},
-  turkey:{em:'',t:['meat'],lunch:1,dinner:1,cook:'aplatie à 1,5 cm · poêle à feu moyen-vif + 1 c.c. huile, 3–4 min par face · cuite à cœur',keep:'fraîche 2 j, sinon congélateur'},
+  turkey:{em:'',t:['meat'],lunch:1,dinner:1,cook:'aplatie à 1,5 cm · poêle à feu moyen-vif, 3–4 min par face · cuite à cœur',keep:'fraîche 2 j, sinon congélateur'},
   tuna:{em:'',t:['fish'],lunch:1,dinner:0,cook:'aucune cuisson · égoutter',keep:'placard'},
-  cod:{em:'',t:['fish'],lunch:0,dinner:1,cook:'décongelé la veille · four 200 °C en papillote + citron 12 min, ou poêle bien chaude à feu moyen, filet d\'huile, 3–4 min par face (poisson épongé)',keep:'congélateur'},
+  cod:{em:'',t:['fish'],lunch:0,dinner:1,cook:'décongelé la veille · four 200 °C en papillote + citron 12 min, ou poêle bien chaude à feu moyen, 3–4 min par face (poisson épongé)',keep:'congélateur'},
   salmon:{em:'',t:['fish','fatty','premium'],lunch:0,dinner:1,cook:'four 200 °C 12–14 min (papillote) ou poêle à feu moyen, côté peau 3–4 min + chair 2–3 min',keep:'frais, à manger sous 24–48 h'},
   mackerel:{em:'',t:['fish','fatty'],lunch:0,dinner:1,cook:'aucune cuisson · égoutter, citron',keep:'placard'},
   sardine:{em:'',t:['fish','fatty'],lunch:0,dinner:1,cook:'aucune cuisson · égoutter, citron',keep:'placard'},
@@ -84,7 +84,7 @@ const PROT = {
   pork:{em:'',t:['meat','pork'],lunch:0,dinner:1,cook:'médaillons 2 cm · poêle à feu moyen-vif, 3–4 min par face · cuit à cœur',keep:'frais 2 j, sinon congélateur'},
   shrimp:{em:'',t:['shell','premium'],lunch:1,dinner:1,cook:'déjà cuites · 1 min à la poêle à feu moyen, ou froides',keep:'frais 2 j, sinon congélateur'},
   egg:{em:'',t:['egg'],lunch:1,dinner:1,cook:'midi : œufs durs 9–10 min (se font au batch) · soir : omelette à feu moyen, 2–3 min',keep:'frigo'},
-  tofu:{em:'',t:['veg','soy'],lunch:1,dinner:1,cook:'pressé 5 min, dés · poêle à feu moyen-vif, 6–8 min avec sauce soja faible sel ou épices',keep:'frigo'},
+  tofu:{em:'',t:['veg','soy'],lunch:1,dinner:1,cook:'pressé 5 min, dés · poêle à feu moyen-vif, 6–8 min, en remuant',keep:'frigo'},
   tempeh:{em:'',t:['veg','soy','premium'],lunch:1,dinner:1,cook:'tranches · poêle à feu moyen, 3 min par face',keep:'frigo'},
   seitan:{em:'',t:['veg','gluten'],lunch:1,dinner:1,cook:'tranches · poêle à feu moyen, 2–3 min par face',keep:'frigo'}
 };
