@@ -342,6 +342,7 @@ function dietOK(id,p){
 }
 function allowed(p,slot){ return (slot==='lunch'?ORDER_L:ORDER_D).filter(id=>PROT[id][slot] && dietOK(id,p)); }
 function starchOK(id,p){ return !(has(p,'gluten') && FOODS[id].gluten); }
+let _wk=0;   // garde-fou : week() appelle basePlan() pour peser la viande rouge, sans boucler
 function week(p){
   const sys=SYSTEMS[p.system]||SYSTEMS.focus;
   let L=allowed(p,'lunch');
@@ -381,6 +382,15 @@ function week(p){
   }
   /* thon : 3 midis par semaine au plus (s'il en a plus : lundi, mercredi, vendredi), poisson prédateur ; les autres midis gardent la protéine d'origine */
   if(fbT) out.forEach(s=>{ if(s.lunchProt==='tuna'&&[0,2,4].indexOf(s.pos)<0){ s.lunchProt=(s.lunchOrig&&s.lunchOrig!=='tuna')?s.lunchOrig:fbT; s.tunaCap=1; } });
+  /* viande rouge (bœuf, porc) : 500 g par semaine au plus dans le plan conseillé (repère PNNS, viandes hors volaille). Le porc part en premier, puis le dernier soir de bœuf ; remplacés par la première protéine du soir conseillée, ni rouge ni poisson, pas plus de 4 soirs */
+  if(!_wk){ _wk=1; try{
+    const isRed=id=>!!id&&PROT[id]&&(PROT[id].t.indexOf('red')>=0||PROT[id].t.indexOf('pork')>=0), p0=Object.assign({},p,{rot:null});
+    const reds=out.filter(s=>!s.free&&isRed(s.dinProt)).map(s=>{ const pl=basePlan(p0,s.dow), it=pl&&pl.din&&pl.din.items&&pl.din.items.find(i=>i.food===s.dinProt); return {s,g:it?it.g:150}; });
+    let tot=reds.reduce((a,r)=>a+r.g,0);
+    reds.sort((a,b)=>((PROT[b.s.dinProt].t.indexOf('pork')>=0)-(PROT[a.s.dinProt].t.indexOf('pork')>=0))||(b.s.pos-a.s.pos));
+    const nD=id=>out.filter(s=>!s.free&&s.dinProt===id).length, cand=allowed(p,'dinner').filter(id=>!isRed(id)&&PROT[id].t.indexOf('fish')<0);
+    while(tot>500&&reds.length){ const r=reds.shift(), ok=cand.filter(id=>id!==r.s.lunchProt), rep=ok.find(id=>nD(id)<4)||ok[0]; if(!rep) break; r.s.dinProt=rep; r.s.redCap=1; tot-=r.g; }
+  } finally { _wk=0; } }
   /* soir et légumes : échangés sur toute la semaine ; l'origine reste connue pour proposer le conseillé */
   out.forEach(s=>{ s.dinOrig=s.dinProt; s.vegOrig=s.veg;
     const d=R.D&&R.D[s.dinProt]; if(d&&!s.free&&PROT[d]&&PROT[d].dinner&&dietOK(d,p)) s.dinProt=d;

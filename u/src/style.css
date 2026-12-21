@@ -485,3 +485,14 @@ button.pchip:after{content:"";grid-column:3;grid-row:1/3;width:5px;height:5px;bo
 .gx .gt{height:14px;background:none} .gx em{position:absolute;font-style:normal;font-size:10px;color:var(--muted);transform:translateX(-50%)}
 .fdet.pdet b{display:inline;font-family:var(--sans);font-size:inherit;font-weight:600;margin:0}
 .fdet.pdet span{display:block;margin-top:6px;line-height:1.55}
+
+/* rappel des systèmes (v1.92) */
+.syscmp{margin:10px 0 14px;font-size:12.5px;line-height:1.35}
+.syscmp>div{display:grid;grid-template-columns:1.35fr 1fr 1fr 1fr;align-items:center;gap:4px;padding:5px 0;border-bottom:1px solid var(--line)}
+.syscmp>div:last-of-type{border-bottom:0}
+.syscmp .sch b{font-family:var(--serif);font-weight:500;font-size:14px;text-align:center;color:var(--muted)}
+.syscmp span{color:var(--muted)}
+.syscmp i{font-style:normal;text-align:center;font-variant-numeric:tabular-nums;color:var(--muted)}
+.syscmp .on{color:var(--ink);font-weight:600}
+.syscmp .sch b.on{color:var(--ink);border-bottom:2px solid var(--primary);padding-bottom:2px}
+.syscmp p{margin:8px 0 0;color:var(--ink)}

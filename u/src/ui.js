@@ -5,7 +5,7 @@
 (function(){
 "use strict";
 const K=KS, pm=K.pm, fm=K.fm, F=K.FOODS;
-const KEY='keystone_u_v1', VERSION='1.91';
+const KEY='keystone_u_v1', VERSION='1.92';
 /* ---------- réglages de mise sur le marché (vides = app ouverte à tous) ----------
    payUrl      : lien de paiement (ex. lien Stripe). Vide = aucun accès payant.
    price       : libellé du prix affiché, ex. « 9 € par mois ».
@@ -1271,6 +1271,17 @@ function cfgMeal(p,s,k,m,old){
   if(k==='dej') c+='<div class="pchip fix"><i style="background:'+CAT_C.veg+'"></i><span>Crudités</span><b>à la minute</b></div>';
   return '<div class="pmeal"><div class="pml">'+lbl+'</div>'+plateSVG(m,62)+'<div class="pchips">'+c+'</div></div>';
 }
+/* rappel des systèmes (v1.92) : compté sur une semaine de 7 jours, avec tes régime et allergies, sans tes échanges */
+function cfgCompare(p,q){
+  const ks=Object.keys(K.SYSTEMS), C={};
+  ks.forEach(x=>{ const W=K.week(Object.assign({},p,{system:x,rot:null})), u=f=>new Set(W.filter(s=>f(s)!=null).map(f)).size;
+    C[x]={L:u(s=>s.lunchProt),D:u(s=>s.free?null:s.dinProt),SL:u(s=>s.lunchStarch),SD:u(s=>s.free?null:s.dinStarch),V:u(s=>s.free?null:s.veg),F:W.filter(s=>s.free).length}; });
+  const rows=[['Protéines du midi','L'],['Protéines du soir','D'],[p.coverage==='both'?'Féculents midi + soir':'Féculents','S'],['Légumes du soir','V'],['Repas libre','F']].filter(r=>!(p.coverage==='soir'&&r[1]==='L')&&!(p.coverage==='midi'&&(r[1]==='D'||r[1]==='V')));
+  const val=(c,k)=>k==='S'?(p.coverage==='soir'?c.SD:p.coverage==='midi'?c.SL:c.SL+' + '+c.SD):k==='F'?(c.F?c.F+' par sem.':'aucun'):c[k];
+  return '<div class="syscmp"><div class="sch"><span></span>'+ks.map(x=>'<b class="'+(q.system===x?'on':'')+'">'+K.SYSTEMS[x].n+'</b>').join('')+'</div>'+
+    rows.map(r=>'<div><span>'+r[0]+'</span>'+ks.map(x=>'<i class="'+(q.system===x?'on':'')+'">'+val(C[x],r[1])+'</i>').join('')+'</div>').join('')+
+    '<p>'+esc(K.SYSTEMS[q.system].d)+'</p></div>';
+}
 function cfgVariety(p,W,days){
   const L={}, D={}, V={}; days.forEach(d=>{ const s=W[d]; if(p.coverage!=='soir'&&s.lunchProt) L[s.lunchProt]=(L[s.lunchProt]||0)+1; if(p.coverage!=='midi'&&!s.free&&s.dinProt){ D[s.dinProt]=1; V[s.veg]=1; } });
   const n=days.length, top=Object.keys(L).sort((a,b)=>L[b]-L[a])[0], t=[];
@@ -1345,7 +1356,7 @@ function cfgCard(){
   const kpi='<div class="cfgk"><div><b>'+k.box+'</b><span>boîtes</span></div><div><b>≈ '+gap(k.min)+'</b><span>de cuisine</span></div><div><b>≈ '+k.eur+' €</b><span>de courses</span></div></div>';
   const bar=prev?'<div class="cfgbar"><div><b>Aperçu : '+K.SYSTEMS[_cfgPrev].n+'</b><span>'+nChg+' changement'+(nChg>1?'s':'')+' dans ton batch · '+cfgDelta(k0,k)+'</span></div><div class="row"><button class="btn sm" data-a="cfgsys|'+p.system+'">Garder '+K.SYSTEMS[p.system].n+'</button><button class="btn sm pri" data-a="cfgadopt">Adopter</button></div></div>'
     :(_cfgUndo?'<div class="cfgbar soft"><div><b>'+esc(_cfgUndo.msg)+'</b><span>'+cfgDelta(_cfgUndo.k,k)+'. Courses et boîtes du prochain batch à jour.</span></div><button class="btn sm" data-a="cfgundo">Annuler</button></div>':'');
-  return '<div class="card cfg" id="sec-cfg"><div class="over">Composer</div><h2 style="margin-top:4px">Ton prochain batch en un coup d\'œil</h2>'+when+sys+kpi+cfgVariety(q,W,days)+
+  return '<div class="card cfg" id="sec-cfg"><div class="over">Composer</div><h2 style="margin-top:4px">Ton prochain batch en un coup d\'œil</h2>'+when+sys+cfgCompare(p,q)+kpi+cfgVariety(q,W,days)+
     '<div class="legend"><span><i style="background:'+CAT_C.prot+'"></i>Protéine</span><span><i style="background:'+CAT_C.legume+'"></i>Légumineuse</span><span><i style="background:'+CAT_C.starch+'"></i>Féculent</span><span><i style="background:'+CAT_C.veg+'"></i>Légumes</span></div>'+
     bar+(G=>G.length?'<div class="banner warn cfgguide"><span></span><div><b>Pas optimal pour ta santé</b>'+G.map(w=>'<br>'+esc(w.t)).join('')+'<br><span class="muted">Tu restes libre : l\'échange vaut pour le prochain batch. Touche l\'aliment concerné pour revenir au conseillé.</span></div></div>':'')(swapGuide(q))+'<div class="pgrid n'+days.length+(p.coverage!=='both'?' one':'')+(prev?' prev':'')+'">'+cells+'</div>'+
     '<p class="sm muted" style="margin:12px 0 0">'+(prev?'Les pastilles entourées changent avec ce système. Rien n\'est modifié tant que tu n\'as pas adopté, et seulement à partir du prochain batch.':'Touche un aliment pour l\'échanger : le meilleur choix est en tête, et tout se recalcule (quantités, boîtes, courses du prochain batch). Le petit-déjeuner ne fait pas partie du batch.')+' Poids cuits, protéines en poids cru.</p></div>'+(prev?'':cfgSheet(p));
