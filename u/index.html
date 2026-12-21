@@ -1215,7 +1215,7 @@ if(typeof module!=='undefined') module.exports=KS;
 (function(){
 "use strict";
 const K=KS, pm=K.pm, fm=K.fm, F=K.FOODS;
-const KEY='keystone_u_v1', VERSION='1.93';
+const KEY='keystone_u_v1', VERSION='1.94';
 /* ---------- réglages de mise sur le marché (vides = app ouverte à tous) ----------
    payUrl      : lien de paiement (ex. lien Stripe). Vide = aucun accès payant.
    price       : libellé du prix affiché, ex. « 9 € par mois ».
@@ -2548,8 +2548,8 @@ function cfgSheet(p){
     const lunchClash=kind==='D'&&where.some(d=>W[d].lunchProt===o.id), dinClash=kind==='L'&&where.some(d=>W[d].dinProt===o.id&&!W[d].free);
     const nw=o.id===O.cur?[]:weekGuide(o.p).filter(w=>!G0.some(x=>x.k===w.k));
     const blk=!o.off&&nw.length;
-    const warn=o.off||(blk?'Non disponible : '+nw.map(w=>w.t.split('.')[0].toLowerCase()).join(' ; '):'')||(lunchClash?'déjà au déjeuner ces jours-là':dinClash?'déjà au dîner certains de ces jours':'');
-    return '<button class="opt sw'+(o.id===O.cur?' on':'')+(o.off||blk?' dis':'')+'" '+(o.off?'disabled':blk?'data-a="cfgblock|'+_cfg+'|'+o.id+'" aria-disabled="true"':'data-a="cfgpick|'+_cfg+'|'+o.id+'"')+'>'+(o.rec?'<span class="tag">Conseillé</span>':'')+'<b>'+esc(o.name)+(q?' <em>'+q+'</em>':'')+'</b><span>'+esc(o.note||'')+'</span>'+(warn||kd?'<span class="swd">'+(warn?'<i class="w">'+warn+'</i>':'')+(kd&&!o.off&&!blk?kd:'')+'</span>':'')+'</button>';
+    const warn=o.off||(lunchClash?'déjà au déjeuner ces jours-là':dinClash?'déjà au dîner certains de ces jours':'');
+    return '<button class="opt sw'+(o.id===O.cur?' on':'')+(o.off?' dis':'')+'" '+(o.off?'disabled':blk?'data-a="cfgblock|'+_cfg+'|'+o.id+'"':'data-a="cfgpick|'+_cfg+'|'+o.id+'"')+'>'+(o.rec?'<span class="tag">Conseillé</span>':'')+'<b>'+esc(o.name)+(q?' <em>'+q+'</em>':'')+'</b><span>'+esc(o.note||'')+'</span>'+(warn||kd?'<span class="swd">'+(warn?'<i class="w">'+warn+'</i>':'')+(kd&&!o.off&&!blk?kd:'')+'</span>':'')+'</button>';
   }).join('');
   return '<div class="sheet-bg" data-a="cfgclose"></div><div class="sheet" role="dialog" aria-label="Remplacer '+esc(O.title)+'"><div class="sheet-h"><div><div class="over">'+esc(scope)+'</div><h2 style="margin:4px 0 0">Remplacer : '+esc(O.title)+'</h2></div><button class="sheet-x" data-a="cfgclose" aria-label="Fermer">'+IC('<path d="M6 6l12 12M18 6L6 18"/>')+'</button></div>'+
     '<p class="sm muted" style="margin:0 0 4px">Classés du plus au moins adapté à une énergie stable. Les quantités se recalculent pour garder la même énergie et tes protéines.</p>'+rows+'</div>';
