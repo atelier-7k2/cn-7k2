@@ -5,7 +5,7 @@
 (function(){
 "use strict";
 const K=KS, pm=K.pm, fm=K.fm, F=K.FOODS;
-const KEY='keystone_u_v1', VERSION='1.87';
+const KEY='keystone_u_v1', VERSION='1.88';
 /* ---------- réglages de mise sur le marché (vides = app ouverte à tous) ----------
    payUrl      : lien de paiement (ex. lien Stripe). Vide = aucun accès payant.
    price       : libellé du prix affiché, ex. « 9 € par mois ».
@@ -1419,17 +1419,105 @@ function fridgeCard(){
   return '<div class="card cfg fcard" id="sec-fridge"><div class="over">Ton frigo</div><h2 style="margin-top:4px">'+sc.fr.length+' boîte'+(sc.fr.length>1?'s':'')+' au frigo, '+(sc.fz.length-sc.fresh.filter(x=>x.spot==='frz').length)+' au congélateur, et tout le frais</h2>'+tog+note+
     '<div class="fr3" id="fr3" aria-label="Vue 3D du frigo, du congélateur et des produits frais"><div class="frw" id="frw" style="--ry:'+_fry+'deg">'+sc.s+'</div></div>'+det+'</div>';
 }
+/* ============================================================
+   PLACARD EN 3D (v1.88) : l'épicerie du batch, en bocaux, paquets et flacons ; fruits en corbeille, tubercules en cagette
+============================================================ */
+const PANTRY_SKIP={zucchini:1,broccoli:1,greenbeans:1,greens:1,cucumber:1,carrot:1};
+const PL_COL={oats:'#e8dcc2',bread:'#9a6a3a',breadgf:'#b08758',whey:'#2a2b30',pea:'#5f7a4a',pmilk:'#f2efe8',almonds:'#b58457',pumpkin:'#5b7a3c',flax:'#8a5a32',tahini:'#d8bf94',olives:'#7f8a3a',chickpeas:'#e2c48c',mackerel:'#7f8d96',sardine:'#8b97a0',tuna:'#c9b8a6'};
+function pantryOf(B){ const o=[]; B.shop.forEach(s=>s.items.forEach(i=>{ const f=F[i.id]; if(!f||PANTRY_SKIP[i.id]) return; if(f.r==='epicerie') o.push({label:'P:'+i.id,id:i.id,qty:i.qty,spot:f.b==='sec'||i.id==='chickpeas'?'jar':'shelf'}); else if(f.r==='fruits') o.push({label:'P:'+i.id,id:i.id,qty:i.qty,spot:(i.id==='sweetpotato'||i.id==='potato')?'crate':'basket'}); })); return o; }
+function pantryCard(){
+  const p0=S.profile, p1=nextProf(), view=_fview==='next'?'next':'now', p=view==='next'?p1:p0;
+  const B=K.batch(p,S.batch), B0=K.batch(p0,S.batch), it=pantryOf(B), mk=b=>pantryOf(b).map(x=>x.label+'|'+x.qty), mark=view==='next'?mk(B0):null;
+  const nw=x=>mark&&mark.indexOf(x.label+'|'+x.qty)<0, nNew=mark?it.filter(nw).length:0;
+  const W=320, H=300, D=130;
+  const pl=(cls,w,h,t)=>'<i class="pl '+cls+'" style="width:'+w+'px;height:'+h+'px;margin:'+(-h/2)+'px 0 0 '+(-w/2)+'px;transform:'+t+'"></i>';
+  const lab=t=>'<span class="lbl">'+esc(t)+'</span>';
+  const put=(x,html,px,py,pz)=>'<b class="bx3 it3'+(_fbox===x.label?' on':'')+(nw(x)?' nw':'')+'" data-a="fbox|'+x.label+'" style="transform:translate3d('+px+'px,'+py+'px,'+pz+'px)">'+html+'</b>';
+  const shape=x=>{ const c=PL_COL[x.id]||'#d9c7a4', st=' style="--c:'+c+'"', nm=sn(x.id).split(' ')[0];
+    if(x.spot==='jar') return cub(34,40,34,'food '+(FTEX[x.id]||'f-gen'),0,4,0)+cub(38,50,38,'glass jar',0,0,0,'',lab(nm))+cub(40,6,40,'jlid',0,-28,0);
+    if(x.id==='oil') return cub(16,64,16,'btl',0,0,0,'',lab('Huile'));
+    if(x.id==='pmilk') return '<b class="cub"'+st+'>'+cub(22,46,14,'brk',0,0,0,'',lab('Lait'))+'</b>';
+    if(x.id==='whey'||x.id==='pea') return '<b class="cub"'+st+'>'+cub(34,40,34,'tub',0,0,0,'',lab(x.id==='whey'?'Whey':'Pois'))+'</b>';
+    if(x.id==='bread'||x.id==='breadgf') return '<b class="cub"'+st+'>'+cub(58,24,30,'brd',0,0,0)+'</b>';
+    if(x.spot==='crate') return cub(76,22,52,'crate',0,0,0,'',lab(nm))+cub(66,10,42,'food '+(x.id==='potato'?'f-pot':'f-spt'),0,-14,0);
+    if(x.spot==='basket') return '<b class="cub"'+st+'>'+cub(30,14,30,'frt f-'+x.id,0,0,0,'',lab(nm))+'</b>';
+    return '<b class="cub"'+st+'>'+cub(30,40,20,'pkt',0,0,0,'',lab(nm))+'</b>'; };
+  let s=pl('wood wall',W,H,'translateZ('+(-D/2)+'px)');
+  [-1,1].forEach(sd=>{ s+=pl('wood side',D,H,'translateX('+(sd*W/2)+'px) rotateY('+(sd*90)+'deg)'); });
+  const SY=[-60,40,H/2];   // trois niveaux : bocaux, paquets, cagettes et pain
+  SY.forEach(y=>{ s+=pl('wood shelf',W,D,'translateY('+y+'px) rotateX(90deg)'); }); s+=pl('wood shelf',W,D,'translateY('+(-H/2)+'px) rotateX(90deg)');
+  const jars=it.filter(x=>x.spot==='jar'), mid=it.filter(x=>x.spot==='shelf'&&x.id!=='bread'&&x.id!=='breadgf'), low=it.filter(x=>x.spot==='crate'||x.id==='bread'||x.id==='breadgf'), bas=it.filter(x=>x.spot==='basket');
+  jars.forEach((x,i)=>{ s+=put(x,shape(x),-120+i*48,SY[0]-25,20); });
+  /* épices de la semaine : petits pots alignés à droite du rayon des bocaux */
+  const sp=[].concat.apply([],SPICE.map(x=>x.buy)).filter((v,i,a)=>a.indexOf(v)===i).slice(0,8);
+  sp.forEach((n,i)=>{ s+='<b class="cub" style="transform:translate3d('+(60+(i%4)*22)+'px,'+(SY[0]-11)+'px,'+(i<4?34:4)+'px)">'+cub(14,22,14,'spj sp'+(i%6),0,0,0)+'</b>'; });
+  mid.forEach((x,i)=>{ const h=x.id==='oil'?64:x.id==='pmilk'?46:40; s+=put(x,shape(x),-122+i*42,SY[1]-h/2-1,18); });
+  low.forEach((x,i)=>{ s+=put(x,shape(x),-100+i*90,SY[2]-(x.spot==='crate'?11:12),14); });
+  /* corbeille de fruits posée sur le placard */
+  if(bas.length){ s+='<b class="cub" style="transform:translate3d(0,'+(-H/2-9)+'px,10px)">'+cub(130,18,64,'bskt',0,0,0)+'</b>'; bas.forEach((x,i)=>{ s+=put(x,shape(x),-40+i*40,-H/2-25,10); }); }
+  const sel=it.find(x=>x.label===_fbox);
+  const WHERE={jar:'Dans un bocal fermé, au placard. Le reste du paquet se garde pour le batch suivant.',crate:'Dans une cagette, au frais et à l\'abri de la lumière. Jamais au frigo : la patate douce y durcit.',basket:'Dans la corbeille, à température ambiante.',shelf:'Au placard.'};
+  const det=sel?'<div class="fdet"><div><div class="over">'+(nw(sel)?'Nouveau dans ton prochain batch · ':'')+'À avoir pour le batch</div><b>'+esc(F[sel.id].n)+' · '+sel.qty+'</b><span>'+WHERE[sel.spot]+(PACK_TIP[sel.id]?' '+PACK_TIP[sel.id]:'')+'</span></div><button class="sheet-x" data-a="fbox|" aria-label="Fermer">'+IC('<path d="M6 6l12 12M18 6L6 18"/>')+'</button></div>'
+    :'<p class="sm muted" style="margin:10px 0 0;text-align:center">Fais glisser pour tourner. Les petits pots à droite : tes épices de la semaine.</p>';
+  const note=view==='next'?'<p class="sm" style="margin:8px 0 0">'+(nNew?'<b>'+nNew+' nouveauté'+(nNew>1?'s':'')+'</b>, entourée'+(nNew>1?'s':'')+' en bordeaux.':'Aucun changement au placard pour ton prochain batch.')+'</p>':'';
+  return '<div class="card cfg fcard" id="sec-pantry"><div class="over">Ton placard</div><h2 style="margin-top:4px">L\'épicerie du batch, rangée</h2>'+note+
+    '<div class="fr3 pan3" id="pan3"><div class="frw" style="--ry:'+_fry+'deg">'+s+'</div></div>'+det+'</div>';
+}
+/* ============================================================
+   PRÉPARATION EN 3D (v1.88) : le plan de travail du jour de batch, les bons appareils, et la frise de cuisson minute par minute
+============================================================ */
+let _pstep=null;
+const CMIN={lentils:[8,25,2],quinoa:[6,12,5],brownrice:[8,22,0],basmati:[5,11,5],wwpasta:[8,10,0],bulgur:[5,11,3],sweetpotato:[5,16,0],potato:[5,20,0],zucchini:[0,7,0],broccoli:[0,6,0],greenbeans:[0,9,0]};   // mise à température, cuisson, repos (min), d'après les modes de cuisson de l'app
+function prepPlan(B){
+  const ids=B.cook.map(c=>c.food).sort((a,b)=>COOK_ORDER.indexOf(a)-COOK_ORDER.indexOf(b));
+  const dry=ids.filter(id=>F[id].b==='sec'), stm=ids.filter(id=>F[id].b==='cru');
+  const rows=[], burners=[0,0];
+  dry.forEach((id,i)=>{ const k=burners[0]<=burners[1]?0:1, st=burners[k]+(i===1&&k===1?3:0), t=CMIN[id]||[5,15,0], en=st+t[0]+t[1]+t[2]; rows.push({id,dev:'pot'+k,lane:'Plaque '+(k+1),st,en,cook:st+t[0]}); burners[k]=en; });
+  let sv=0; stm.forEach(id=>{ const t=CMIN[id]||[5,10,0], st=sv, en=st+(sv===0?t[0]:0)+t[1]; rows.push({id,dev:'steam',lane:'Vapeur',st,en,cook:st+(sv===0?t[0]:0)}); sv=en; });
+  const end=Math.max(10,...rows.map(r=>r.en));
+  rows.push({id:'portion',dev:'scale',lane:'Plan de travail',st:end,en:end+12});
+  return {rows,end:end+12,dry,stm};
+}
+function prepCard(){
+  const p=nextProf(), B=K.batch(p,S.batch); if(!B.cook.length) return '';
+  const P=prepPlan(B), sel=_pstep, devOn=d=>P.rows.some(r=>r.id===sel&&r.dev===d)?' on':'';
+  const W=340, D=150, Y=60;
+  const pl=(cls,w,h,t,inner)=>'<i class="pl '+cls+'" style="width:'+w+'px;height:'+h+'px;margin:'+(-h/2)+'px 0 0 '+(-w/2)+'px;transform:'+t+'">'+(inner||'')+'</i>';
+  const dev=(d,html,x,y,z,id)=>'<b class="bx3 dv'+devOn(d)+'"'+(id?' data-a="pstep|'+id+'"':'')+' style="transform:translate3d('+x+'px,'+y+'px,'+z+'px)">'+html+'</b>';
+  let s=pl('wtop',W,D,'translateY('+Y+'px) rotateX(90deg)')+pl('wfront',W,40,'translateY('+(Y+20)+'px) translateZ('+(D/2)+'px)')+pl('splash',W,150,'translateY('+(Y-75)+'px) translateZ('+(-D/2)+'px)');
+  /* plaque à deux feux, casseroles avec leur contenu */
+  s+=pl('hob',150,92,'translate3d(-82px,'+(Y-1)+'px,6px) rotateX(90deg)','<em class="ring" style="left:12px"></em><em class="ring" style="right:12px"></em>');
+  ['pot0','pot1'].map(d=>P.rows.find(r=>r.dev===d&&r.id===sel)||P.rows.find(r=>r.dev===d)).filter(Boolean).forEach(r=>{ const k=+r.dev.slice(3), x=-117+k*70, lid=r.id!=='lentils'&&r.id!=='wwpasta'&&r.id!=='brownrice';
+    s+=dev(r.dev,cub(50,26,50,'food '+(FTEX[r.id]||'f-gen'),0,-14,0)+cub(58,40,58,'pot3',0,-20,0,'','<span class="lbl">'+esc(sn(r.id))+'</span>')+(lid?cub(62,3,62,'plid',0,-41,0):'')+cub(34,4,6,'hdl',-44,-30,0),x,Y,6,r.id); });
+  if(P.dry.indexOf('lentils')>=0||P.dry.indexOf('quinoa')>=0) s+=dev('sieve',cub(34,14,34,'sieve',0,0,0)+cub(30,3,5,'hdl',-30,-6,0),-30,Y-8,58);
+  /* cuit-vapeur : deux étages */
+  if(P.stm.length){ const r0=P.rows.find(r=>r.dev==='steam'); s+=dev('steam',cub(76,18,76,'stbase',0,-9,0)+cub(70,22,70,'stm',0,-29,0,'','<span class="lbl">Vapeur</span>')+cub(70,22,70,'stm',0,-52,0)+cub(66,12,66,'food '+(FTEX[P.stm[0]]||'f-gen'),0,-36,0)+(P.stm[1]?cub(66,12,66,'food '+(FTEX[P.stm[1]]||'f-gen'),0,-59,0):'')+cub(74,4,74,'plid',0,-65,0),58,Y,-4,r0&&r0.id); }
+  /* balance et boîtes ouvertes, prêtes à remplir */
+  s+=dev('scale',cub(54,7,54,'scl',0,-4,0,'','<span class="lcd">'+(sel==='portion'?'250 g':'0 g')+'</span>'),132,Y,36,'portion');
+  const nb=Math.min(6,B.boxes.length); for(let i=0;i<nb;i++) s+='<b class="cub" style="transform:translate3d('+(-140+i*40)+'px,'+(Y-12)+'px,-52px)">'+cub(34,22,26,'glass open',0,0,0)+'</b>';
+  /* frise de cuisson */
+  const T=P.end, pc=m=>(m/T*100).toFixed(2)+'%', lanes=[...new Set(P.rows.map(r=>r.lane))];
+  const nm=id=>id==='portion'?'Portionner, étiqueter':sn(id);
+  const gantt='<div class="gantt">'+lanes.map(l=>'<div class="gl"><span>'+l+'</span><div class="gt">'+P.rows.filter(r=>r.lane===l).map(r=>'<button class="gb'+(sel===r.id?' on':'')+(r.id==='portion'?' end':'')+'" data-a="pstep|'+r.id+'" style="left:'+pc(r.st)+';width:'+pc(r.en-r.st)+'"><b>'+esc(nm(r.id))+'</b><i>'+(r.en-r.st)+' min</i></button>').join('')+'</div></div>').join('')+
+    '<div class="gl gx"><span></span><div class="gt">'+[0,15,30,45,60,75,90].filter(m=>m<=T).map(m=>'<em style="left:'+pc(m)+'">'+m+'</em>').join('')+'</div></div></div>';
+  const r=P.rows.find(x=>x.id===sel), c=B.cook.find(x=>x.food===sel);
+  const det=r?'<div class="fdet pdet"><div><div class="over">'+r.lane+' · de la minute '+r.st+' à '+r.en+'</div><span class="sm" style="color:var(--ink)">'+(sel==='portion'?'<b>Portionne.</b> Pèse le total cuit des lentilles et du féculent du midi, divise par le nombre de boîtes. Le soir, pèse la portion affichée directement dans chaque boîte. Laisse tiédir, ferme, et mets au froid dans les 2 h. Étiquette chaque boîte.':(COOK[sel]?COOK[sel](Math.round(c.raw/10)*10):''))+'</span></div><button class="sheet-x" data-a="pstep|" aria-label="Fermer">'+IC('<path d="M6 6l12 12M18 6L6 18"/>')+'</button></div>'
+    :'<p class="sm muted" style="margin:10px 0 0;text-align:center">Touche une barre de la frise ou un appareil : il s\'allume et tu vois quoi faire.</p>';
+  return '<div class="card cfg fcard" id="sec-prep"><div class="over">Ta séance de batch</div><h2 style="margin-top:4px">≈ '+gap(Math.round(P.end/5)*5)+' de cuisson, '+(P.dry.length?P.dry.length+' casserole'+(P.dry.length>1?'s':''):'')+(P.dry.length&&P.stm.length?' et ':'')+(P.stm.length?'le cuit-vapeur':'')+'</h2>'+
+    '<div class="fr3 prep3"><div class="frw" style="--ry:'+_fry+'deg">'+s+'</div></div>'+gantt+det+
+    '<p class="sm muted" style="margin:10px 0 0">Temps indicatifs, eau mise à chauffer comprise. Les protéines ne se cuisent pas au batch : à la minute, le jour même.</p></div>';
+}
 /* rotation au doigt ou à la souris, bornée pour rester lisible */
 (function(){ let x0=null, r0=0, moved=false;
-  document.addEventListener('pointerdown',e=>{ const sc=e.target.closest&&e.target.closest('#fr3'); if(!sc) return; x0=e.clientX; r0=_fry; moved=false; },{passive:true});
-  document.addEventListener('pointermove',e=>{ if(x0==null) return; const dx=e.clientX-x0; if(Math.abs(dx)>4) moved=true; _fry=Math.max(-60,Math.min(60,r0+dx*0.35)); const w=document.getElementById('frw'); if(w) w.style.setProperty('--ry',_fry+'deg'); },{passive:true});
+  document.addEventListener('pointerdown',e=>{ const sc=e.target.closest&&e.target.closest('.fr3'); if(!sc) return; x0=e.clientX; r0=_fry; moved=false; },{passive:true});
+  document.addEventListener('pointermove',e=>{ if(x0==null) return; const dx=e.clientX-x0; if(Math.abs(dx)>4) moved=true; _fry=Math.max(-60,Math.min(60,r0+dx*0.35)); document.querySelectorAll('.frw').forEach(w=>w.style.setProperty('--ry',_fry+'deg')); },{passive:true});
   document.addEventListener('pointerup',()=>{ x0=null; },{passive:true});
-  document.addEventListener('click',e=>{ if(moved&&e.target.closest&&e.target.closest('#fr3')){ e.stopPropagation(); e.preventDefault(); moved=false; } },true);
+  document.addEventListener('click',e=>{ if(moved&&e.target.closest&&e.target.closest('.fr3')){ e.stopPropagation(); e.preventDefault(); moved=false; } },true);
 })();
 function renderBatch(){
   const p=nextProf(), o=S.batch, B=K.batch(p,o);
   const startName=K.DOW_FR[o.start];
-  let h=cfgCard()+fridgeCard()+'<div class="card"><h2>Ton batch</h2>'+
+  let h=cfgCard()+fridgeCard()+pantryCard()+prepCard()+'<div class="card"><h2>Ton batch</h2>'+
     '<div class="field"><label>Jours couverts</label>'+seg('batch.days',[[3,'3'],[4,'4'],[5,'5'],[6,'6'],[7,'7']],o.days,'setn')+(frzOf(p)!=='full'?freezerMsg(p,B,o):'')+'</div>'+
     '<div class="grid2"><div class="field"><label>Premier jour couvert</label><select data-b="batch.start" data-n="1">'+K.DOW_FR.map((n,i)=>'<option value="'+i+'"'+(o.start===i?' selected':'')+'>'+n[0].toUpperCase()+n.slice(1)+'</option>').join('')+'</select></div>'+
     '<div class="field"><label>Séances de sport prévues</label><div class="stepper"><button data-a="step|batch.sessions|-1">−</button><b>'+o.sessions+'</b><button data-a="step|batch.sessions|1">+</button></div></div></div>'+
@@ -1679,6 +1767,7 @@ document.addEventListener('click',ev=>{
     case 'sim': S.sim=null; break;
     case 'cfg': _cfg=_cfg===a[1]?null:a[1]; render(); return;
     case 'cfgclose': _cfg=null; render(); return;
+    case 'pstep': _pstep=a[1]&&_pstep!==a[1]?a[1]:null; render(); return;
     case 'fview': _fview=a[1]; _fbox=null; render(); return;
     case 'fbox': _fbox=a[1]&&_fbox!==a[1]?a[1]:null; render(); return;
     case 'cfgpick': cfgPick(a[1],a[2]); break;
