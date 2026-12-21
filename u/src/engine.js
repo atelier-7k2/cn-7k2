@@ -95,7 +95,7 @@ const PROT_ORDER=ORDER_L.concat(ORDER_D.filter(x=>ORDER_L.indexOf(x)<0));
 const PROT_NOTE={
   chicken:'Maigre, digeste, goût neutre, facile à cuire en série.',
   turkey:'Équivalente au poulet, un peu plus sèche. Bonne alternance.',
-  tuna:'Aucune cuisson. 3 midis par semaine au plus, c\'est un poisson prédateur (mercure) : lundi, mercredi, vendredi, et ta protéine actuelle les autres midis.',
+  tuna:'Aucune cuisson. 3 midis par semaine au plus, c\'est un poisson prédateur (mercure) : lundi, mercredi, vendredi, et une autre protéine les autres midis.',
   shrimp:'Maigres, riches en iode. Plus chères, se gardent moins longtemps.',
   egg:'Pratiques et complets. Déjà présents le matin, plus gras.',
   tofu:'La meilleure option végétale au quotidien : protéines complètes, calcium s\'il est coagulé au calcium.',
@@ -190,7 +190,9 @@ const PD_FORMS={A:{n:'Keystone',d:'Œufs, pain au levain, avocat, amandes, et le
 const PD_ROT={focus:['A'],equi:['A','C'],vari:['A','C','B','D']};
 function pdFormOK(f,p){ if(f==='A') return true; if(has(p,'milk')) return false; if((f==='C'||f==='D')&&has(p,'egg')) return false; return true; }
 /* v1.98 : en Équilibre et Variété, la formule alterne jour après jour dans le batch (décidée une fois, au batch) ; pdF = formule du 1er jour, pdS = jour de début du batch */
-function pdForm(p,dow){ const r=(PD_ROT[p.system]||PD_ROT.focus).filter(f=>pdFormOK(f,p)); if(!r.length) return 'A'; const f0=pdFormOK(p.pdF||'A',p)&&r.indexOf(p.pdF||'A')>=0?(p.pdF||'A'):r[0]; if(dow==null||r.length<2) return f0; const k=((dow-(p.pdS==null?1:p.pdS))%7+7)%7; return r[(r.indexOf(f0)+k)%r.length]; }
+/* v1.99 : un petit-déjeuner échangé dans le configurateur (rot.P, par jour) passe avant la rotation du système */
+function pdForm(p,dow){ const o=dow!=null&&p.rot&&p.rot.P&&p.rot.P[dow]; return o&&PD_FORMS[o]&&pdFormOK(o,p)?o:pdBase(p,dow); }
+function pdBase(p,dow){ const r=(PD_ROT[p.system]||PD_ROT.focus).filter(f=>pdFormOK(f,p)); if(!r.length) return 'A'; const f0=pdFormOK(p.pdF||'A',p)&&r.indexOf(p.pdF||'A')>=0?(p.pdF||'A'):r[0]; if(dow==null||r.length<2) return f0; const k=((dow-(p.pdS==null?1:p.pdS))%7+7)%7; return r[(r.indexOf(f0)+k)%r.length]; }
 /* formule de la semaine : n = numéro du batch, compté par le programme ; une formule impossible pour le profil passe son tour */
 function pdRot(p,n){ const r=(PD_ROT[p.system]||PD_ROT.focus).filter(f=>pdFormOK(f,p)); return r.length?r[((n%r.length)+r.length)%r.length]:'A'; }
 function tplPd(p,dow){
@@ -692,7 +694,7 @@ function trend(log,p){
 }
 
 return {pm,fm,clamp,rnd,DOW,DOW_FR,FOODS,PROT,PROT_ORDER,ORDER_L,ORDER_D,PROT_NOTE,STARCH_L,STARCH_D,VEGS,SYSTEMS,PAF,PACE,MET,SPORT_FR,INT_FR,OFF_SIZE,
-  CUT_STD,CUT_UNIT,PD_FORMS,PD_ROT,pdForm,pdRot,pdFormOK,factors,mac,add,sum,has,bmi,suggestRef,targets,shares,breakfast,lunch,dinner,lighten,SNACK_STD,SNACK_SPORT,bridge,dietOK,allowed,starchOK,week,warnings,
+  CUT_STD,CUT_UNIT,PD_FORMS,PD_ROT,pdForm,pdBase,pdRot,pdFormOK,factors,mac,add,sum,has,bmi,suggestRef,targets,shares,breakfast,lunch,dinner,lighten,SNACK_STD,SNACK_SPORT,bridge,dietOK,allowed,starchOK,week,warnings,
   KEEP,booster,applyBoost,mainStarch,cookedOf,collation,FCAP,offPlan,basePlan,total,bedAbs,schedule,dinnerDecision,sleepRange,sleepPlanned,batch,trend};
 })();
 if(typeof module!=='undefined') module.exports=KS;

@@ -348,7 +348,7 @@ button.pchip:after{content:"";grid-column:3;grid-row:1/3;width:5px;height:5px;bo
 .sheet-x{border:1px solid var(--line2);background:transparent;border-radius:50%;width:38px;height:38px;flex:none;display:flex;align-items:center;justify-content:center;cursor:pointer}
 .sheet-x svg{width:16px;height:16px}
 .opt.sw b em{font-family:var(--sans);font-style:normal;font-size:12.5px;color:var(--muted);font-weight:400;margin-left:6px}
-.opt.sw .swd{margin-top:8px;font-size:12px;color:var(--ink)} .opt.sw .swd i.w{font-style:normal;color:var(--adjust);margin-right:8px}
+.opt.sw .swx{display:block;margin-top:4px;font-size:12px;color:var(--muted)} .opt.sw .swd{margin-top:8px;font-size:12px;color:var(--ink)} .opt.sw .swd i.w{font-style:normal;color:var(--adjust);margin-right:8px}
 .opt.dis{opacity:.45;cursor:not-allowed}
 @media (min-width:700px){.sheet{left:50%;right:auto;bottom:auto;top:50%;width:520px;transform:translate(-50%,-50%);border-radius:16px;animation:fadeIn .2s ease;max-height:86vh}}
 @keyframes sheetUp{from{transform:translateY(40px);opacity:0}to{transform:none;opacity:1}}
@@ -436,7 +436,7 @@ button.pchip:after{content:"";grid-column:3;grid-row:1/3;width:5px;height:5px;bo
 @media (prefers-color-scheme: dark){.dpanel{background:linear-gradient(90deg,#cfc6b8,#ddd5c8)}}
 .door,.door>.pl,.dbin,.dbin .fc,.crisp .fc{pointer-events:none}
 /* placard (v1.88) */
-.pan3{height:420px} @media (min-width:900px){.pan3{height:520px}}
+.pan3{height:440px} @media (min-width:900px){.pan3{height:520px}}
 .pl.wood{background:linear-gradient(180deg,#e9dcc6,#dccab0);border:1px solid rgba(120,90,60,.25)}
 .pl.wood.wall{background:linear-gradient(180deg,#efe4d2,#e2d3bb)} .pl.wood.side{background:linear-gradient(90deg,rgba(214,196,168,.85),rgba(230,216,194,.7))}
 .pl.wood.shelf{background:linear-gradient(180deg,#e4d4ba,#d6c3a3);border-top:2px solid #b89b74}
@@ -452,12 +452,9 @@ button.pchip:after{content:"";grid-column:3;grid-row:1/3;width:5px;height:5px;bo
 .frt>.fc{background:var(--c);border-radius:40%} .frt>.fc.ft{display:flex;align-items:flex-end;justify-content:center} .frt .lbl{margin:0 0 -14px}
 .f-banana>.fc{--c:#efd25a} .f-apple>.fc{--c:#c8413a} .f-avocado>.fc{--c:#3f5a2a}
 .spj>.fc{background:rgba(255,255,255,.3);border:1px solid rgba(110,100,85,.45)} .spj>.fc.tp{background:#2b2a28}
-.sp0>.fc.ft,.sp0>.fc.lf,.sp0>.fc.rt{background:linear-gradient(180deg,transparent 30%,#b3402a 30%)} .sp1>.fc.ft,.sp1>.fc.lf,.sp1>.fc.rt{background:linear-gradient(180deg,transparent 30%,#d9a21e 30%)}
-.sp2>.fc.ft,.sp2>.fc.lf,.sp2>.fc.rt{background:linear-gradient(180deg,transparent 30%,#6b7a3a 30%)} .sp3>.fc.ft,.sp3>.fc.lf,.sp3>.fc.rt{background:linear-gradient(180deg,transparent 30%,#8a5a32 30%)}
-.sp4>.fc.ft,.sp4>.fc.lf,.sp4>.fc.rt{background:linear-gradient(180deg,transparent 30%,#c87a3a 30%)} .sp5>.fc.ft,.sp5>.fc.lf,.sp5>.fc.rt{background:linear-gradient(180deg,transparent 30%,#7a2e2a 30%)}
 .bx3.nw .jar>.fc,.bx3.nw .btl>.fc,.bx3.nw .brk>.fc,.bx3.nw .tub>.fc,.bx3.nw .pkt>.fc,.bx3.nw .crate>.fc,.bx3.nw .frt>.fc,.bx3.nw .brd>.fc{border-color:#7a2e2a!important;box-shadow:0 0 0 1.5px #7a2e2a}
 .bx3.on .jar>.fc,.bx3.on .btl>.fc,.bx3.on .brk>.fc,.bx3.on .tub>.fc,.bx3.on .pkt>.fc,.bx3.on .crate>.fc,.bx3.on .frt>.fc{box-shadow:0 0 0 2px #1c1d21}
-.bskt .fc,.spj .fc{pointer-events:none}
+.bskt .fc{pointer-events:none}
 /* préparation (v1.88) */
 .prep3{height:340px} @media (min-width:900px){.prep3{height:440px}}
 .prep3 .frw{transform:translateY(-30px) translateZ(-120px) rotateX(-28deg) rotateY(var(--ry))}
@@ -503,7 +500,25 @@ button.pchip:after{content:"";grid-column:3;grid-row:1/3;width:5px;height:5px;bo
 .opt.dis[data-a^="cfgblock"]{cursor:pointer}
 
 /* petit-déjeuner dans la mosaïque (v1.97) */
-.pbk{grid-column:1/-1;display:grid;grid-template-columns:auto auto 1fr;align-items:center;gap:10px;padding:2px 2px 8px;border-bottom:1px solid var(--line);margin-bottom:2px}
-.pbk .pml{writing-mode:horizontal-tb}
-.pbk b{display:block;font-size:13px;font-weight:600}
-.pbk span{display:block;font-size:12px;color:var(--muted);line-height:1.4}
+.pbk{grid-column:1/-1;display:grid;grid-template-columns:auto auto 1fr 5px;align-items:center;gap:10px;width:100%;text-align:left;font:inherit;color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:8px 10px;margin-bottom:2px;cursor:pointer}
+.pbk:hover{border-color:var(--line2)} .pbk:active{transform:scale(.99)}
+.pbk:after{content:"";width:5px;height:5px;border-right:1px solid var(--muted);border-bottom:1px solid var(--muted);transform:rotate(-45deg)}
+.pbk.chg{border-color:var(--primary);box-shadow:inset 0 0 0 1px var(--primary)}
+.pbt b{display:block;font-size:13px;font-weight:600}
+.pbt span{display:block;font-size:12px;color:var(--muted);line-height:1.4}
+.pdhow{margin-top:16px;border-top:1px solid var(--line);padding-top:12px} .pdhow summary{cursor:pointer;font-size:14px;font-weight:600}
+
+/* v1.99 : légende tactile sous le frigo et le placard, gradins du rayon frais */
+.leg3{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.leg3 button{font:inherit;font-size:13px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:999px;padding:7px 12px;min-height:34px;cursor:pointer}
+.leg3 button.nw{border-color:var(--primary)} .leg3 button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.spj>.fc.ft,.spj>.fc.lf,.spj>.fc.rt,.spj>.fc.bk{background:linear-gradient(180deg,rgba(255,255,255,.35) 18%,var(--c) 18%)} .spj>.fc.ft{display:flex;align-items:center;justify-content:center}
+#pan3 .spj .lbl{margin:0;white-space:normal;max-width:44px;text-align:center;line-height:1.15;font-size:6.4px}
+.it3.on .spj>.fc{border-color:var(--ink)}
+.ftag{position:absolute;left:0;top:0;width:0;height:0;display:flex;align-items:center;justify-content:center;font-style:normal} #pan3 .ftag .lbl{margin:0}
+.brd>.fc.ft{display:flex;align-items:center;justify-content:center} .brd .lbl{margin:0}
+.riser{pointer-events:none} .riser>.fc{background:rgba(255,255,255,.22);border:1px solid rgba(110,100,85,.18)}
+#fr3 .it3 .lbl,#pan3 .it3 .lbl{font-size:6.8px;letter-spacing:.03em;padding:1px 3px}
+.cuc>.fc.ft,.car>.fc.ft{display:flex;align-items:center;justify-content:center} .cuc .lbl,.car .lbl{margin:0}
+.crisp>.fc.ft{background:rgba(255,255,255,.12)}
+.psteps{list-style:none;margin:12px 0 4px;padding:0} .psteps li{padding:8px 0;border-bottom:1px solid var(--line);font-size:15px;line-height:1.45}
