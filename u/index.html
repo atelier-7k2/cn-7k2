@@ -514,6 +514,11 @@ button.pchip:after{content:"";grid-column:3;grid-row:1/3;width:5px;height:5px;bo
 .syscmp .sch b.on{color:var(--ink);border-bottom:2px solid var(--primary);padding-bottom:2px}
 .syscmp p{margin:8px 0 0;color:var(--ink)}
 
+/* fenêtre de blocage (v1.93) */
+.pop-bg{z-index:70}
+.pop{position:fixed;z-index:71;left:50%;top:50%;transform:translate(-50%,-50%);width:min(420px,calc(100% - 32px));background:var(--surface);border:1px solid var(--line);border-top:3px solid var(--rouge);border-radius:var(--radius);padding:20px;box-shadow:0 20px 60px rgba(0,0,0,.35);animation:fadeIn .2s ease}
+.opt.dis[data-a^="cfgblock"]{cursor:pointer}
+
 </style>
 </head>
 <body>
@@ -1210,7 +1215,7 @@ if(typeof module!=='undefined') module.exports=KS;
 (function(){
 "use strict";
 const K=KS, pm=K.pm, fm=K.fm, F=K.FOODS;
-const KEY='keystone_u_v1', VERSION='1.92';
+const KEY='keystone_u_v1', VERSION='1.93';
 /* ---------- réglages de mise sur le marché (vides = app ouverte à tous) ----------
    payUrl      : lien de paiement (ex. lien Stripe). Vide = aucun accès payant.
    price       : libellé du prix affiché, ex. « 9 € par mois ».
@@ -2542,8 +2547,9 @@ function cfgSheet(p){
     const kd=o.id===O.cur?'':cfgDelta(k0,cfgKpi(o.p));
     const lunchClash=kind==='D'&&where.some(d=>W[d].lunchProt===o.id), dinClash=kind==='L'&&where.some(d=>W[d].dinProt===o.id&&!W[d].free);
     const nw=o.id===O.cur?[]:weekGuide(o.p).filter(w=>!G0.some(x=>x.k===w.k));
-    const warn=o.off||(lunchClash?'déjà au déjeuner ces jours-là':dinClash?'déjà au dîner certains de ces jours':'')||(nw.length?'Moins conseillé : '+nw.map(w=>w.t.split('.')[0].toLowerCase()).join(' ; '):'');
-    return '<button class="opt sw'+(o.id===O.cur?' on':'')+(o.off?' dis':'')+'" '+(o.off?'disabled':'data-a="cfgpick|'+_cfg+'|'+o.id+'"')+'>'+(o.rec?'<span class="tag">Conseillé</span>':'')+'<b>'+esc(o.name)+(q?' <em>'+q+'</em>':'')+'</b><span>'+esc(o.note||'')+'</span>'+(warn||kd?'<span class="swd">'+(warn?'<i class="w">'+warn+'</i>':'')+(kd&&!o.off?kd:'')+'</span>':'')+'</button>';
+    const blk=!o.off&&nw.length;
+    const warn=o.off||(blk?'Non disponible : '+nw.map(w=>w.t.split('.')[0].toLowerCase()).join(' ; '):'')||(lunchClash?'déjà au déjeuner ces jours-là':dinClash?'déjà au dîner certains de ces jours':'');
+    return '<button class="opt sw'+(o.id===O.cur?' on':'')+(o.off||blk?' dis':'')+'" '+(o.off?'disabled':blk?'data-a="cfgblock|'+_cfg+'|'+o.id+'" aria-disabled="true"':'data-a="cfgpick|'+_cfg+'|'+o.id+'"')+'>'+(o.rec?'<span class="tag">Conseillé</span>':'')+'<b>'+esc(o.name)+(q?' <em>'+q+'</em>':'')+'</b><span>'+esc(o.note||'')+'</span>'+(warn||kd?'<span class="swd">'+(warn?'<i class="w">'+warn+'</i>':'')+(kd&&!o.off&&!blk?kd:'')+'</span>':'')+'</button>';
   }).join('');
   return '<div class="sheet-bg" data-a="cfgclose"></div><div class="sheet" role="dialog" aria-label="Remplacer '+esc(O.title)+'"><div class="sheet-h"><div><div class="over">'+esc(scope)+'</div><h2 style="margin:4px 0 0">Remplacer : '+esc(O.title)+'</h2></div><button class="sheet-x" data-a="cfgclose" aria-label="Fermer">'+IC('<path d="M6 6l12 12M18 6L6 18"/>')+'</button></div>'+
     '<p class="sm muted" style="margin:0 0 4px">Classés du plus au moins adapté à une énergie stable. Les quantités se recalculent pour garder la même énergie et tes protéines.</p>'+rows+'</div>';
@@ -2563,11 +2569,28 @@ function cfgCard(){
     :(_cfgUndo?'<div class="cfgbar soft"><div><b>'+esc(_cfgUndo.msg)+'</b><span>'+cfgDelta(_cfgUndo.k,k)+'. Courses et boîtes du prochain batch à jour.</span></div><button class="btn sm" data-a="cfgundo">Annuler</button></div>':'');
   return '<div class="card cfg" id="sec-cfg"><div class="over">Composer</div><h2 style="margin-top:4px">Ton prochain batch en un coup d\'œil</h2>'+when+sys+cfgCompare(p,q)+kpi+cfgVariety(q,W,days)+
     '<div class="legend"><span><i style="background:'+CAT_C.prot+'"></i>Protéine</span><span><i style="background:'+CAT_C.legume+'"></i>Légumineuse</span><span><i style="background:'+CAT_C.starch+'"></i>Féculent</span><span><i style="background:'+CAT_C.veg+'"></i>Légumes</span></div>'+
-    bar+(G=>G.length?'<div class="banner warn cfgguide"><span></span><div><b>Pas optimal pour ta santé</b>'+G.map(w=>'<br>'+esc(w.t)).join('')+'<br><span class="muted">Tu restes libre : l\'échange vaut pour le prochain batch. Touche l\'aliment concerné pour revenir au conseillé.</span></div></div>':'')(swapGuide(q))+'<div class="pgrid n'+days.length+(p.coverage!=='both'?' one':'')+(prev?' prev':'')+'">'+cells+'</div>'+
-    '<p class="sm muted" style="margin:12px 0 0">'+(prev?'Les pastilles entourées changent avec ce système. Rien n\'est modifié tant que tu n\'as pas adopté, et seulement à partir du prochain batch.':'Touche un aliment pour l\'échanger : le meilleur choix est en tête, et tout se recalcule (quantités, boîtes, courses du prochain batch). Le petit-déjeuner ne fait pas partie du batch.')+' Poids cuits, protéines en poids cru.</p></div>'+(prev?'':cfgSheet(p));
+    bar+(G=>G.length?'<div class="banner stop cfgguide"><span></span><div><b>À corriger avant ton prochain batch</b>'+G.map(w=>'<br>'+esc(w.t)).join('')+'<br><button class="btn sm pri" style="margin-top:10px" data-a="cfgfix">Corriger pour moi</button></div></div>':'')(swapGuide(q))+'<div class="pgrid n'+days.length+(p.coverage!=='both'?' one':'')+(prev?' prev':'')+'">'+cells+'</div>'+
+    '<p class="sm muted" style="margin:12px 0 0">'+(prev?'Les pastilles entourées changent avec ce système. Rien n\'est modifié tant que tu n\'as pas adopté, et seulement à partir du prochain batch.':'Touche un aliment pour l\'échanger : le meilleur choix est en tête, et tout se recalcule (quantités, boîtes, courses du prochain batch). Le petit-déjeuner ne fait pas partie du batch.')+' Poids cuits, protéines en poids cru.</p></div>'+(prev?'':cfgSheet(p))+cfgBlockPop();
+}
+let _cfgBlock=null;
+function cfgBlockPop(){
+  if(!_cfgBlock) return '';
+  return '<div class="sheet-bg pop-bg" data-a="cfgblockx"></div><div class="pop" role="alertdialog" aria-modal="true" aria-label="Combinaison non retenue"><div class="over">Combinaison non retenue</div><h2 style="margin:6px 0 10px">'+esc(_cfgBlock.name)+' : pas cette fois</h2>'+
+    _cfgBlock.w.map(w=>'<p class="sm" style="margin:0 0 8px">'+esc(w.t)+'</p>').join('')+
+    '<p class="sm muted" style="margin:0 0 14px">Keystone ne propose que des semaines qui tiennent les repères de santé. Choisis une autre option : elles sont classées, la meilleure en tête.</p><button class="btn pri" style="width:100%" data-a="cfgblockx">Compris</button></div>';
+}
+/* un batch déjà composé avant la v1.93 peut dépasser un repère : on retire les échanges fautifs, un par un */
+function cfgFix(){
+  const p=nextProf(); if(!p.rot) return; let R=JSON.parse(JSON.stringify(p.rot));
+  const n=r=>swapGuide(Object.assign({},p,{rot:r})).length;
+  for(let guard=0; n(R)>0&&guard<20; guard++){
+    let best=null; ['D','L','V'].forEach(k=>Object.keys(R[k]||{}).forEach(f=>{ const T=JSON.parse(JSON.stringify(R)); delete T[k][f]; const v=n(T); if(!best||v<best.v) best={T,v}; }));
+    if(!best) break; R=best.T; }
+  setNext('rot',R);
 }
 function cfgPick(key,id){
   const p=nextProf(), O=cfgOptions(p,key), o=O&&O.list.find(x=>x.id===id); if(!o||o.off) return;
+  if(id!==O.cur){ const g0=weekGuide(p), nw=weekGuide(o.p).filter(w=>!g0.some(x=>x.k===w.k)); if(nw.length){ _cfgBlock={name:sn(id),w:nw}; return; } }
   if(id===O.cur){ _cfg=null; return; }
   _cfgUndo={k:cfgKpi(p),next:S.next?JSON.parse(JSON.stringify(S.next)):null,from:S.nextFrom,msg:'Nouveau choix : '+sn(id).toLowerCase()+', au lieu de '+sn(O.cur).toLowerCase()};
   ['rot','starchL','starchD'].forEach(f=>{ if(o.p[f]!==undefined&&o.p[f]!==p[f]) setNext(f,o.p[f]); });
@@ -3054,6 +3077,9 @@ document.addEventListener('click',ev=>{
     case 'fview': _fview=a[1]; _fbox=null; render(); return;
     case 'fbox': _fbox=a[1]&&_fbox!==a[1]?a[1]:null; render(); return;
     case 'cfgpick': cfgPick(a[1],a[2]); break;
+    case 'cfgblock': cfgPick(a[1],a[2]); render(); return;
+    case 'cfgblockx': _cfgBlock=null; render(); return;
+    case 'cfgfix': _cfgUndo=null; cfgFix(); break;
     case 'cfgsys': _cfg=null; _cfgUndo=null; _cfgPrev=a[1]===nextProf().system?null:a[1]; render(); return;
     case 'cfgadopt': if(_cfgPrev&&K.SYSTEMS[_cfgPrev]){ const k=cfgKpi(nextProf()); _cfgUndo={k,next:S.next?JSON.parse(JSON.stringify(S.next)):null,from:S.nextFrom,msg:'Système '+K.SYSTEMS[_cfgPrev].n+' pour ton prochain batch'}; setNext('system',_cfgPrev); } _cfgPrev=null; break;
     case 'cfgundo': if(_cfgUndo){ S.next=_cfgUndo.next; S.nextFrom=_cfgUndo.from; } _cfgUndo=null; break;
@@ -3139,7 +3165,7 @@ $('#verTop').textContent='v'+VERSION;
 window.__KSU={get S(){return S;},render,compute,rollover};
 })();
 
-document.addEventListener('keydown',ev=>{ if(ev.key==='Escape'&&_cfg){ _cfg=null; render(); return; } if((ev.key==='Enter'||ev.key===' ')&&ev.target.matches&&ev.target.matches('tr[role=button][data-a]')){ ev.preventDefault(); ev.target.click(); } });
+document.addEventListener('keydown',ev=>{ if(ev.key==='Escape'&&_cfgBlock){ _cfgBlock=null; render(); return; } if(ev.key==='Escape'&&_cfg){ _cfg=null; render(); return; } if((ev.key==='Enter'||ev.key===' ')&&ev.target.matches&&ev.target.matches('tr[role=button][data-a]')){ ev.preventDefault(); ev.target.click(); } });
 
 </script>
 </body>
