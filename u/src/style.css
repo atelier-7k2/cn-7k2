@@ -405,3 +405,8 @@ button.pchip:after{content:"";grid-column:3;grid-row:1/3;width:5px;height:5px;bo
   .fr3{background:radial-gradient(ellipse at 50% 45%,#2e3034,transparent 70%)}
 }
 @media (prefers-reduced-motion: reduce){.frw,.bx3{transition:none}}
+.pl,.drawer,.drawer .fc{pointer-events:none}
+.cmp>.fc.ft{background:linear-gradient(180deg,rgba(225,235,240,.92) 0 15%,rgba(235,242,245,.12) 15%);align-items:flex-start!important}
+.cmp .dl{margin:3px 0 0}
+.cmp>.fc.tp{display:block;background:rgba(225,233,236,.6)}
+.cmp>.fc.bt{background:rgba(200,212,218,.75)}

@@ -422,6 +422,11 @@ button.pchip:after{content:"";grid-column:3;grid-row:1/3;width:5px;height:5px;bo
   .fr3{background:radial-gradient(ellipse at 50% 45%,#2e3034,transparent 70%)}
 }
 @media (prefers-reduced-motion: reduce){.frw,.bx3{transition:none}}
+.pl,.drawer,.drawer .fc{pointer-events:none}
+.cmp>.fc.ft{background:linear-gradient(180deg,rgba(225,235,240,.92) 0 15%,rgba(235,242,245,.12) 15%);align-items:flex-start!important}
+.cmp .dl{margin:3px 0 0}
+.cmp>.fc.tp{display:block;background:rgba(225,233,236,.6)}
+.cmp>.fc.bt{background:rgba(200,212,218,.75)}
 
 </style>
 </head>
@@ -1105,7 +1110,7 @@ if(typeof module!=='undefined') module.exports=KS;
 (function(){
 "use strict";
 const K=KS, pm=K.pm, fm=K.fm, F=K.FOODS;
-const KEY='keystone_u_v1', VERSION='1.83';
+const KEY='keystone_u_v1', VERSION='1.84';
 /* ---------- réglages de mise sur le marché (vides = app ouverte à tous) ----------
    payUrl      : lien de paiement (ex. lien Stripe). Vide = aucun accès payant.
    price       : libellé du prix affiché, ex. « 9 € par mois ».
@@ -2455,19 +2460,28 @@ function fridgeCard(){
   s+='<i class="pl wall" style="width:'+W+'px;height:'+H+'px;margin:'+(-H/2)+'px 0 0 '+(-W/2)+'px;transform:translateZ('+(-D/2)+'px)"></i>';
   [-1,1].forEach(sd=>{ s+='<i class="pl side" style="width:'+D+'px;height:'+H+'px;margin:'+(-H/2)+'px 0 0 '+(-D/2)+'px;transform:translateX('+(sd*W/2)+'px) rotateY('+(sd*90)+'deg)"></i>'; });
   s+='<i class="pl ceil" style="width:'+W+'px;height:'+D+'px;margin:'+(-D/2)+'px 0 0 '+(-W/2)+'px;transform:translateY('+(-H/2)+'px) rotateX(-90deg)"><em class="lamp"></em></i>';
-  const SH=[-110,-20,70];   // étagères du frigo (surface)
-  SH.forEach(y=>{ s+='<i class="pl shelf" style="width:'+W+'px;height:'+D+'px;margin:'+(-D/2)+'px 0 0 '+(-W/2)+'px;transform:translateY('+y+'px) rotateX(90deg)"></i>'; });
+  /* deux agencements : petit compartiment = congélateur en haut, dans le frigo ; vrai congélateur = tiroir en bas (frigo combiné) */
+  const top=frzOf(p)==='small'&&fz.length>0;
+  const SH=top?[-20,70,209]:[-110,-20,70];   // surfaces où posent les boîtes du frigo
+  SH.forEach((y,k)=>{ if(top&&k===2) return; s+='<i class="pl shelf" style="width:'+W+'px;height:'+D+'px;margin:'+(-D/2)+'px 0 0 '+(-W/2)+'px;transform:translateY('+y+'px) rotateX(90deg)"></i>'; });
   s+='<i class="pl shelf solid" style="width:'+W+'px;height:'+D+'px;margin:'+(-D/2)+'px 0 0 '+(-W/2)+'px;transform:translateY('+(H/2)+'px) rotateX(90deg)"></i>';
-  /* boîtes du frigo : 4 par rangée, de l'avant vers le fond, étagère du haut = les premiers jours */
+  /* boîtes du frigo : 4 par étagère, étagère du haut = les premiers jours ; au-delà, une rangée au fond */
   fr.forEach((b,i)=>{ const sh=Math.floor(i/4)%3, row=Math.floor(i/12), col=i%4; if(row>1) return; s+=box3d(b,X[col],SH[sh]-BH/2-1,row?-34:38,b.dow===td); });
-  /* tiroir du congélateur : sorti de 40 px, boîtes empilées par deux */
-  const dz=40, dy0=H/2;
-  s+='<b class="drawer" style="transform:translate3d(0,'+(dy0-44)+'px,'+dz+'px)">'+cub(W-14,88,D-20,'drw',0,0,0,'','<span class="dl">Congélateur</span>')+'</b>';
-  fz.forEach((b,i)=>{ const lv=Math.floor(i/8), r=i%8, row=Math.floor(r/4), col=r%4; if(lv>1) return; s+=box3d(b,X[col]*0.98,dy0-BH/2-6-lv*(BH+6),dz+(row?-32:34),false); });
+  if(top){
+    /* compartiment du haut, porte rabattable ouverte, boîtes empilées par deux */
+    const fy=-112;
+    s+='<b class="drawer" style="transform:translate3d(0,-160px,6px)">'+cub(W-10,96,D-14,'drw cmp',0,0,0,'','<span class="dl">Congélateur</span>')+'</b>';
+    fz.forEach((b,i)=>{ const lv=Math.floor(i/8)%2, r=i%8, row=Math.floor(r/4), col=r%4; if(i>=16) return; s+=box3d(b,X[col]*0.97,fy-BH/2-3-lv*(BH+6),row?-30:30,false); });
+  } else if(fz.length){
+    /* tiroir du bas, sorti de 40 px, boîtes empilées par deux */
+    const dz=40, dy0=H/2;
+    s+='<b class="drawer" style="transform:translate3d(0,'+(dy0-44)+'px,'+dz+'px)">'+cub(W-14,88,D-20,'drw',0,0,0,'','<span class="dl">Congélateur</span>')+'</b>';
+    fz.forEach((b,i)=>{ const lv=Math.floor(i/8), r=i%8, row=Math.floor(r/4), col=r%4; if(lv>1) return; s+=box3d(b,X[col]*0.98,dy0-BH/2-6-lv*(BH+6),dz+(row?-32:34),false); });
+  }
   const sel=B.boxes.concat(B.boost).find(b=>b.label===_fbox);
   let det='<p class="sm muted" style="margin:10px 0 0;text-align:center">Fais glisser pour tourner. Touche une boîte pour voir ce qu\'elle contient.</p>';
   if(sel){ const c=sel.content||[{food:sel.food,cooked:sel.cooked}], fz1=sel.store!=='frigo'||!sel.content, dn=sel.dow!=null?K.DOW_FR[sel.dow]:'';
-    det='<div class="fdet"><div><div class="over">'+(sel.content?(sel.meal==='dej'?'Boîte du midi':'Boîte du soir')+' · '+dn:'Boîte BOOST')+'</div><b>'+c.map(i=>sn(i.food)+' '+i.cooked+' g').join(' · ')+'</b><span>'+(fz1?'Au congélateur. Sors-la la veille au soir et mets-la au frigo, jamais à température ambiante.':'Au frigo, sur l\'étagère '+(['du haut','du milieu','du bas'][Math.floor(fr.indexOf(sel)/4)%3])+'. À manger '+(sel.dow===td?'aujourd\'hui':dn)+'.')+' Poids cuits.</span></div><button class="sheet-x" data-a="fbox|" aria-label="Fermer">'+IC('<path d="M6 6l12 12M18 6L6 18"/>')+'</button></div>'; }
+    det='<div class="fdet"><div><div class="over">'+(sel.content?(sel.meal==='dej'?'Boîte du midi':'Boîte du soir')+' · '+dn:'Boîte BOOST')+'</div><b>'+c.map(i=>sn(i.food)+' '+i.cooked+' g').join(' · ')+'</b><span>'+(fz1?'Au congélateur'+(top?', le compartiment du haut':'')+'. Sors-la la veille au soir et mets-la au frigo, jamais à température ambiante.':'Au frigo, sur l\'étagère '+((top?['du milieu','du bas','du fond (bac)']:['du haut','du milieu','du bas'])[Math.floor(fr.indexOf(sel)/4)%3])+'. À manger '+(sel.dow===td?'aujourd\'hui':dn)+'.')+' Poids cuits.</span></div><button class="sheet-x" data-a="fbox|" aria-label="Fermer">'+IC('<path d="M6 6l12 12M18 6L6 18"/>')+'</button></div>'; }
   return '<div class="card cfg fcard" id="sec-fridge"><div class="over">Ton frigo</div><h2 style="margin-top:4px">'+fr.length+' boîte'+(fr.length>1?'s':'')+' au frigo, '+fz.length+' au congélateur</h2>'+
     '<div class="fr3" id="fr3" aria-label="Vue 3D du frigo et du congélateur"><div class="frw" id="frw" style="--ry:'+_fry+'deg">'+s+'</div></div>'+det+'</div>';
 }
