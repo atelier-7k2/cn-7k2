@@ -609,7 +609,7 @@ const PROT_ORDER=ORDER_L.concat(ORDER_D.filter(x=>ORDER_L.indexOf(x)<0));
 const PROT_NOTE={
   chicken:'Maigre, digeste, goût neutre, facile à cuire en série.',
   turkey:'Équivalente au poulet, un peu plus sèche. Bonne alternance.',
-  tuna:'Aucune cuisson. Pas tous les jours : c\'est un poisson prédateur (mercure).',
+  tuna:'Aucune cuisson. 3 midis par semaine au plus, c\'est un poisson prédateur (mercure) : lundi, mercredi, vendredi, et ta protéine actuelle les autres midis.',
   shrimp:'Maigres, riches en iode. Plus chères, se gardent moins longtemps.',
   egg:'Pratiques et complets. Déjà présents le matin, plus gras.',
   tofu:'La meilleure option végétale au quotidien : protéines complètes, calcium s\'il est coagulé au calcium.',
@@ -874,7 +874,9 @@ function week(p){
   const fatty=D.find(id=>PROT[id].t.indexOf('fatty')>=0);
   const lean=D.find(id=>PROT[id].t.indexOf('fish')>=0 && PROT[id].t.indexOf('fatty')<0);
   let others=D.filter(id=>PROT[id].t.indexOf('fish')<0);
-  const notLunch=others.filter(id=>L.indexOf(id)<0);
+  const ti=L.indexOf('tuna'), tDays=ti<0?0:[0,1,2,3,4,5,6].filter(q=>Math.min(L.length-1,Math.floor(q*L.length/7))===ti).length;
+  const fbT=tDays>3?(Lo.find(id=>id!=='tuna')||allowed(p,'lunch').find(id=>id!=='tuna')):null;   // thon plafonné : cette protéine revient les autres midis
+  const notLunch=others.filter(id=>L.indexOf(id)<0&&id!==fbT);
   if(notLunch.length>=2) others=notLunch; else others=notLunch.concat(others.filter(id=>notLunch.indexOf(id)<0));
   if(eggAM){ const ne=others.filter(id=>id!=='egg'); if(ne.length>=2) others=ne; }   // déjà des œufs le matin : pas d'œufs le soir tant qu'il reste deux autres choix
   others=others.slice(0,sys.din);
@@ -895,6 +897,8 @@ function week(p){
     out[dow]={dow, pos, lunchProt:L.length?L[blk(L.length)]:null, lunchOrig:L.length?Lo[blk(L.length)]:null, lunchStarch:sL[pos%sL.length], dinProt:dp, dinStarch:sD[pos%sD.length],
       veg:vegs[pos%vegs.length], free:(p.system==='vari'&&pos===5), fixed:(pos===6&&!!fatty)||(pos===0&&!!lean)};
   }
+  /* thon : 3 midis par semaine au plus (s'il en a plus : lundi, mercredi, vendredi), poisson prédateur ; les autres midis gardent la protéine d'origine */
+  if(fbT) out.forEach(s=>{ if(s.lunchProt==='tuna'&&[0,2,4].indexOf(s.pos)<0){ s.lunchProt=(s.lunchOrig&&s.lunchOrig!=='tuna')?s.lunchOrig:fbT; s.tunaCap=1; } });
   /* soir et légumes : échangés sur toute la semaine ; l'origine reste connue pour proposer le conseillé */
   out.forEach(s=>{ s.dinOrig=s.dinProt; s.vegOrig=s.veg;
     const d=R.D&&R.D[s.dinProt]; if(d&&!s.free&&PROT[d]&&PROT[d].dinner&&dietOK(d,p)) s.dinProt=d;
@@ -1185,7 +1189,7 @@ if(typeof module!=='undefined') module.exports=KS;
 (function(){
 "use strict";
 const K=KS, pm=K.pm, fm=K.fm, F=K.FOODS;
-const KEY='keystone_u_v1', VERSION='1.89';
+const KEY='keystone_u_v1', VERSION='1.90';
 /* ---------- réglages de mise sur le marché (vides = app ouverte à tous) ----------
    payUrl      : lien de paiement (ex. lien Stripe). Vide = aucun accès payant.
    price       : libellé du prix affiché, ex. « 9 € par mois ».
