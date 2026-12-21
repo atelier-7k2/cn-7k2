@@ -413,3 +413,25 @@ button.pchip:after{content:"";grid-column:3;grid-row:1/3;width:5px;height:5px;bo
 .cmp>.fc.bk,.cmp>.fc.lf,.cmp>.fc.rt{background:rgba(230,240,246,.55)}
 .cfgwhen{display:flex;flex-wrap:wrap;gap:10px 12px;align-items:center;justify-content:space-between;margin:2px 0 14px;padding:12px 14px;border-radius:var(--radius);background:var(--wait-bg);border-left:3px solid var(--wait);font-size:13px;line-height:1.5}
 .cfgwhen span{color:var(--wait);font-weight:600}
+/* frais du batch dans le frigo (v1.87) */
+.fseg{margin:6px 0 0;max-width:360px}
+.it3 .lbl{font-size:6px;margin-bottom:2px}
+.pk>.fc{background:var(--c)} .pk>.fc.tp{background:linear-gradient(135deg,rgba(255,255,255,.45),rgba(255,255,255,.1) 60%),var(--c)}
+.pk>.fc.ft{display:flex;align-items:flex-end;justify-content:center}
+.tray>.fc{background:#f7f4ee;border:1px solid rgba(0,0,0,.08)} .tray>.fc.ft{display:flex;align-items:center;justify-content:center} .tray .lbl{margin:0}
+.bag>.fc{background:linear-gradient(160deg,rgba(255,255,255,.35),rgba(255,255,255,0) 50%),var(--c);border:1px solid rgba(0,0,0,.12);border-radius:3px} .bag>.fc.ft{display:flex;align-items:center;justify-content:center} .bag .lbl{margin:0}
+.egg>.fc{background:#cdbfa8;border:1px solid rgba(0,0,0,.1)} .egg>.fc.tp{background:radial-gradient(circle,#e9e0cf 3.2px,#b9aa92 4.2px,transparent 4.6px) 0 0/10.3px 13px,#cdbfa8}
+.egg>.fc.ft{display:flex;align-items:center;justify-content:center} .egg .lbl{margin:0}
+.pot>.fc{background:#fbfaf6;border:1px solid rgba(0,0,0,.1);border-radius:2px} .pot>.fc.tp{background:radial-gradient(circle,#dfe7ef 40%,#c9d4de 70%)}
+.pot>.fc.ft{display:flex;align-items:center;justify-content:center} .pot .lbl{margin:0;padding:1px 3px}
+.leaf>.fc{background:radial-gradient(circle,#9cc46a 3px,transparent 3.6px) 0 0/8px 7px,radial-gradient(circle,#5d8f3a 3px,transparent 3.6px) 4px 3px/8px 7px,rgba(220,235,210,.7);border:1px solid rgba(80,120,60,.35)}
+.leaf>.fc.ft{display:flex;align-items:flex-end;justify-content:center}
+.cuc>.fc{background:repeating-linear-gradient(90deg,#2f5a2a 0 4px,#3d6e33 4px 6px);border-radius:5px}
+.car>.fc{background:repeating-linear-gradient(90deg,#e8792a 0 9px,#d8691f 9px 10px,transparent 10px 12px)}
+.crisp>.fc{background:rgba(250,246,238,.35);border:1px solid rgba(150,135,115,.5)} .crisp>.fc.ft{background:linear-gradient(180deg,rgba(250,246,238,.15) 0 55%,rgba(246,240,230,.85) 55%);display:flex;align-items:flex-end;justify-content:center} .crisp>.fc.tp{display:none}
+.dpanel{background:linear-gradient(90deg,#efe8dc,#f8f4ec);border:1px solid rgba(150,135,115,.4);border-radius:6px}
+.dbin>.fc{background:rgba(250,246,238,.4);border:1px solid rgba(150,135,115,.55)} .dbin>.fc.tp{display:none}
+.bx3.nw .glass>.fc,.bx3.nw .tray>.fc,.bx3.nw .bag>.fc,.bx3.nw .pk>.fc,.bx3.nw .egg>.fc,.bx3.nw .pot>.fc,.bx3.nw .leaf>.fc{border-color:#7a2e2a!important;box-shadow:0 0 0 1.5px #7a2e2a}
+.bx3.on .tray>.fc,.bx3.on .bag>.fc,.bx3.on .pk>.fc,.bx3.on .egg>.fc,.bx3.on .pot>.fc,.bx3.on .leaf>.fc{box-shadow:0 0 0 2px #1c1d21}
+@media (prefers-color-scheme: dark){.dpanel{background:linear-gradient(90deg,#cfc6b8,#ddd5c8)}}
+.door,.door>.pl,.dbin,.dbin .fc,.crisp .fc{pointer-events:none}

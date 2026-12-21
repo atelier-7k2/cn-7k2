@@ -430,6 +430,28 @@ button.pchip:after{content:"";grid-column:3;grid-row:1/3;width:5px;height:5px;bo
 .cmp>.fc.bk,.cmp>.fc.lf,.cmp>.fc.rt{background:rgba(230,240,246,.55)}
 .cfgwhen{display:flex;flex-wrap:wrap;gap:10px 12px;align-items:center;justify-content:space-between;margin:2px 0 14px;padding:12px 14px;border-radius:var(--radius);background:var(--wait-bg);border-left:3px solid var(--wait);font-size:13px;line-height:1.5}
 .cfgwhen span{color:var(--wait);font-weight:600}
+/* frais du batch dans le frigo (v1.87) */
+.fseg{margin:6px 0 0;max-width:360px}
+.it3 .lbl{font-size:6px;margin-bottom:2px}
+.pk>.fc{background:var(--c)} .pk>.fc.tp{background:linear-gradient(135deg,rgba(255,255,255,.45),rgba(255,255,255,.1) 60%),var(--c)}
+.pk>.fc.ft{display:flex;align-items:flex-end;justify-content:center}
+.tray>.fc{background:#f7f4ee;border:1px solid rgba(0,0,0,.08)} .tray>.fc.ft{display:flex;align-items:center;justify-content:center} .tray .lbl{margin:0}
+.bag>.fc{background:linear-gradient(160deg,rgba(255,255,255,.35),rgba(255,255,255,0) 50%),var(--c);border:1px solid rgba(0,0,0,.12);border-radius:3px} .bag>.fc.ft{display:flex;align-items:center;justify-content:center} .bag .lbl{margin:0}
+.egg>.fc{background:#cdbfa8;border:1px solid rgba(0,0,0,.1)} .egg>.fc.tp{background:radial-gradient(circle,#e9e0cf 3.2px,#b9aa92 4.2px,transparent 4.6px) 0 0/10.3px 13px,#cdbfa8}
+.egg>.fc.ft{display:flex;align-items:center;justify-content:center} .egg .lbl{margin:0}
+.pot>.fc{background:#fbfaf6;border:1px solid rgba(0,0,0,.1);border-radius:2px} .pot>.fc.tp{background:radial-gradient(circle,#dfe7ef 40%,#c9d4de 70%)}
+.pot>.fc.ft{display:flex;align-items:center;justify-content:center} .pot .lbl{margin:0;padding:1px 3px}
+.leaf>.fc{background:radial-gradient(circle,#9cc46a 3px,transparent 3.6px) 0 0/8px 7px,radial-gradient(circle,#5d8f3a 3px,transparent 3.6px) 4px 3px/8px 7px,rgba(220,235,210,.7);border:1px solid rgba(80,120,60,.35)}
+.leaf>.fc.ft{display:flex;align-items:flex-end;justify-content:center}
+.cuc>.fc{background:repeating-linear-gradient(90deg,#2f5a2a 0 4px,#3d6e33 4px 6px);border-radius:5px}
+.car>.fc{background:repeating-linear-gradient(90deg,#e8792a 0 9px,#d8691f 9px 10px,transparent 10px 12px)}
+.crisp>.fc{background:rgba(250,246,238,.35);border:1px solid rgba(150,135,115,.5)} .crisp>.fc.ft{background:linear-gradient(180deg,rgba(250,246,238,.15) 0 55%,rgba(246,240,230,.85) 55%);display:flex;align-items:flex-end;justify-content:center} .crisp>.fc.tp{display:none}
+.dpanel{background:linear-gradient(90deg,#efe8dc,#f8f4ec);border:1px solid rgba(150,135,115,.4);border-radius:6px}
+.dbin>.fc{background:rgba(250,246,238,.4);border:1px solid rgba(150,135,115,.55)} .dbin>.fc.tp{display:none}
+.bx3.nw .glass>.fc,.bx3.nw .tray>.fc,.bx3.nw .bag>.fc,.bx3.nw .pk>.fc,.bx3.nw .egg>.fc,.bx3.nw .pot>.fc,.bx3.nw .leaf>.fc{border-color:#7a2e2a!important;box-shadow:0 0 0 1.5px #7a2e2a}
+.bx3.on .tray>.fc,.bx3.on .bag>.fc,.bx3.on .pk>.fc,.bx3.on .egg>.fc,.bx3.on .pot>.fc,.bx3.on .leaf>.fc{box-shadow:0 0 0 2px #1c1d21}
+@media (prefers-color-scheme: dark){.dpanel{background:linear-gradient(90deg,#cfc6b8,#ddd5c8)}}
+.door,.door>.pl,.dbin,.dbin .fc,.crisp .fc{pointer-events:none}
 
 </style>
 </head>
@@ -1113,7 +1135,7 @@ if(typeof module!=='undefined') module.exports=KS;
 (function(){
 "use strict";
 const K=KS, pm=K.pm, fm=K.fm, F=K.FOODS;
-const KEY='keystone_u_v1', VERSION='1.86';
+const KEY='keystone_u_v1', VERSION='1.87';
 /* ---------- réglages de mise sur le marché (vides = app ouverte à tous) ----------
    payUrl      : lien de paiement (ex. lien Stripe). Vide = aucun accès payant.
    price       : libellé du prix affiché, ex. « 9 € par mois ».
@@ -2457,48 +2479,75 @@ function cub(w,h,d,cls,x,y,z,extra,front){
     f('tp',w,d,'rotateX(90deg) translateZ('+h/2+'px)')+f('bt',w,d,'rotateX(-90deg) translateZ('+h/2+'px)')+'</b>';
 }
 const BW=66, BH=32, BD=46;
-function box3d(b,x,y,z,today){
+function box3d(b,x,y,z,today,nw){
   /* couches : volume cuit de chaque aliment, la plus lourde au fond */
   const c=b.content||[{food:b.food,cooked:b.cooked}], tot=c.reduce((s,i)=>s+(i.cooked||0),0)||1, fill=Math.min(BH-6,8+tot/22);
   let layers='', yb=BH/2-1;
   c.slice().sort((a,b2)=>(F[b2.food].b==='sec'?1:0)-(F[a.food].b==='sec'?1:0)).forEach(i=>{ const h=Math.max(3,fill*(i.cooked||0)/tot); layers+=cub(BW-6,h,BD-6,'food '+(FTEX[i.food]||'f-gen'),0,yb-h/2,0); yb-=h; });
   const lab=b.boostLabel||((b.meal==='dej'?'Midi':'Soir')+' · '+K.DOW[b.dow].charAt(0)+K.DOW[b.dow].slice(1).toLowerCase());
-  return '<b class="bx3'+(_fbox===b.label?' on':'')+(today?' today':'')+'" data-a="fbox|'+b.label+'" style="transform:translate3d('+x+'px,'+y+'px,'+z+'px)">'+layers+
+  return '<b class="bx3'+(_fbox===b.label?' on':'')+(today?' today':'')+(nw?' nw':'')+'" data-a="fbox|'+b.label+'" style="transform:translate3d('+x+'px,'+y+'px,'+z+'px)">'+layers+
     cub(BW,BH,BD,'glass',0,0,0,'','<span class="lbl">'+esc(lab)+'</span>')+cub(BW+2,5,BD+2,'lid',0,-BH/2-2.5,0)+'</b>';
 }
-function fridgeCard(){
-  const p=S.profile, B=K.batch(p,S.batch), td=K.DOW.indexOf(K.DOW[new Date().getDay()]);
-  const fr=B.boxes.filter(b=>b.store==='frigo'), fz=B.boxes.filter(b=>b.store!=='frigo').concat(B.boost.map(b=>Object.assign({},b,{boostLabel:'Boost',content:[{food:b.food,cooked:b.cooked}]})));
+let _fview='now';
+/* le frais du batch, à sa vraie place : porte, bac à légumes, étagère du bas, congélateur ; l'épicerie et les fruits restent au placard */
+const FRESH_SPOT=id=>{ const r=F[id].r; if(id==='egg'||id==='skyr'||id==='soyyog') return 'door'; if(id==='greens'||id==='cucumber'||id==='carrot') return 'crisp'; if(r==='surgele') return 'frz'; if(r==='viande'||(r==='frais'&&K.PROT[id])) return 'shelf'; return null; };
+const PK_COL={chicken:'#efc3b0',turkey:'#ebcab6',salmon:'#f09a76',beef:'#a8443b',pork:'#e8ae9f',shrimp:'#f3a985',cod:'#f4efe6',tofu:'#f4eedb',tempeh:'#cfa970',seitan:'#bf9162',berries:'#3f4270',greenbeans:'#4f8c3d',mackerel:'#8d9aa3',sardine:'#9aa6ad',tuna:'#c9b8a6'};
+function freshOf(B){ const o=[]; B.shop.forEach(s=>s.items.forEach(i=>{ const sp=FRESH_SPOT(i.id); if(sp) o.push({label:'F:'+i.id,id:i.id,qty:i.qty,spot:sp}); })); return o; }
+function fridgeScene(p,B,mark,td){
+  const fr=B.boxes.filter(b=>b.store==='frigo'), fresh=freshOf(B);
+  const fz=B.boxes.filter(b=>b.store!=='frigo').concat(B.boost.map(b=>Object.assign({},b,{boostLabel:'Boost',content:[{food:b.food,cooked:b.cooked}]}))).concat(fresh.filter(x=>x.spot==='frz'));
   const W=300, H=420, D=170, X=[-111,-37,37,111];
-  let s='';
-  /* caisson : fond, côtés, plafond, étagères en verre, tiroir du congélateur */
-  s+='<i class="pl wall" style="width:'+W+'px;height:'+H+'px;margin:'+(-H/2)+'px 0 0 '+(-W/2)+'px;transform:translateZ('+(-D/2)+'px)"></i>';
-  [-1,1].forEach(sd=>{ s+='<i class="pl side" style="width:'+D+'px;height:'+H+'px;margin:'+(-H/2)+'px 0 0 '+(-D/2)+'px;transform:translateX('+(sd*W/2)+'px) rotateY('+(sd*90)+'deg)"></i>'; });
-  s+='<i class="pl ceil" style="width:'+W+'px;height:'+D+'px;margin:'+(-D/2)+'px 0 0 '+(-W/2)+'px;transform:translateY('+(-H/2)+'px) rotateX(-90deg)"><em class="lamp"></em></i>';
-  /* deux agencements : petit compartiment = congélateur en haut, dans le frigo ; vrai congélateur = tiroir en bas (frigo combiné) */
+  const nw=x=>mark&&mark.indexOf(x.label+'|'+(x.content?x.content.map(c=>c.food).join('+'):x.qty))<0;
+  const pl=(cls,w,h,t,inner)=>'<i class="pl '+cls+'" style="width:'+w+'px;height:'+h+'px;margin:'+(-h/2)+'px 0 0 '+(-w/2)+'px;transform:'+t+'">'+(inner||'')+'</i>';
+  const item=(x,html,pos)=>'<b class="bx3 it3'+(_fbox===x.label?' on':'')+(nw(x)?' nw':'')+'" data-a="fbox|'+x.label+'" style="transform:translate3d('+pos+')">'+html+'</b>';
+  const lab=t=>'<span class="lbl">'+esc(t)+'</span>';
+  /* un aliment frais, en volume simple : barquette, bloc, sachet, pot, boîte d'œufs, légumes */
+  const shape=x=>{ const c=PK_COL[x.id]||'#d8cbb8', st=' style="--c:'+c+'"';
+    if(x.id==='egg') return cub(46,14,30,'egg',0,0,0,'',lab('Œufs '+x.qty.replace(' œufs','')));
+    if(x.id==='skyr'||x.id==='soyyog') return '<b class="cub" style="transform:translate3d(-11px,0,0)">'+cub(21,28,21,'pot',0,0,0,'',lab(x.id==='skyr'?'Skyr':'Soja'))+'</b><b class="cub" style="transform:translate3d(11px,0,0)">'+cub(21,28,21,'pot',0,0,0)+'</b>';
+    if(x.spot==='frz') return '<b class="cub"'+st+'>'+cub(56,12,40,'bag',0,0,0,'',lab(sn(x.id)))+'</b>';
+    if(x.id==='greens') return cub(58,22,40,'leaf',0,0,0,'',lab('Salade'));
+    if(x.id==='cucumber') return cub(70,12,12,'cuc',0,0,0);
+    if(x.id==='carrot') return cub(60,9,22,'car',0,0,0);
+    if(K.PROT[x.id]&&F[x.id].r==='frais') return '<b class="cub"'+st+'>'+cub(42,16,32,'pk',0,0,0,'',lab(sn(x.id)))+'</b>';
+    return '<b class="cub"'+st+'>'+cub(46,7,38,'tray',0,0,0,'',lab(sn(x.id).split(' ')[0]))+cub(38,6,30,'pk',0,-6,0)+'</b>'; };
+  let s=pl('wall',W,H,'translateZ('+(-D/2)+'px)');
+  [-1,1].forEach(sd=>{ s+=pl('side',D,H,'translateX('+(sd*W/2)+'px) rotateY('+(sd*90)+'deg)'); });
+  s+=pl('ceil',W,D,'translateY('+(-H/2)+'px) rotateX(-90deg)','<em class="lamp"></em>');
   const top=frzOf(p)==='small'&&fz.length>0;
-  const SH=top?[-20,70,209]:[-110,-20,70];   // surfaces où posent les boîtes du frigo
-  SH.forEach((y,k)=>{ if(top&&k===2) return; s+='<i class="pl shelf" style="width:'+W+'px;height:'+D+'px;margin:'+(-D/2)+'px 0 0 '+(-W/2)+'px;transform:translateY('+y+'px) rotateX(90deg)"></i>'; });
-  s+='<i class="pl shelf solid" style="width:'+W+'px;height:'+D+'px;margin:'+(-D/2)+'px 0 0 '+(-W/2)+'px;transform:translateY('+(H/2)+'px) rotateX(90deg)"></i>';
-  /* boîtes du frigo : 4 par étagère, étagère du haut = les premiers jours ; au-delà, une rangée au fond */
-  fr.forEach((b,i)=>{ const sh=Math.floor(i/4)%3, row=Math.floor(i/12), col=i%4; if(row>1) return; s+=box3d(b,X[col],SH[sh]-BH/2-1,row?-34:38,b.dow===td); });
-  if(top){
-    /* compartiment du haut, porte rabattable ouverte, boîtes empilées par deux */
-    const fy=-112;
-    s+='<b class="drawer" style="transform:translate3d(0,-160px,6px)">'+cub(W-10,96,D-14,'drw cmp',0,0,0,'','<span class="dl">Congélateur</span>')+'</b>';
-    fz.forEach((b,i)=>{ const lv=Math.floor(i/8)%2, r=i%8, row=Math.floor(r/4), col=r%4; if(i>=16) return; s+=box3d(b,X[col]*0.97,fy-BH/2-3-lv*(BH+6),row?-30:30,false); });
-  } else if(fz.length){
-    /* tiroir du bas, sorti de 40 px, boîtes empilées par deux */
-    const dz=40, dy0=H/2;
-    s+='<b class="drawer" style="transform:translate3d(0,'+(dy0-44)+'px,'+dz+'px)">'+cub(W-14,88,D-20,'drw',0,0,0,'','<span class="dl">Congélateur</span>')+'</b>';
-    fz.forEach((b,i)=>{ const lv=Math.floor(i/8), r=i%8, row=Math.floor(r/4), col=r%4; if(lv>1) return; s+=box3d(b,X[col]*0.98,dy0-BH/2-6-lv*(BH+6),dz+(row?-32:34),false); });
-  }
-  const sel=B.boxes.concat(B.boost).find(b=>b.label===_fbox);
-  let det='<p class="sm muted" style="margin:10px 0 0;text-align:center">Fais glisser pour tourner. Touche une boîte pour voir ce qu\'elle contient.</p>';
-  if(sel){ const c=sel.content||[{food:sel.food,cooked:sel.cooked}], fz1=sel.store!=='frigo'||!sel.content, dn=sel.dow!=null?K.DOW_FR[sel.dow]:'';
-    det='<div class="fdet"><div><div class="over">'+(sel.content?(sel.meal==='dej'?'Boîte du midi':'Boîte du soir')+' · '+dn:'Boîte BOOST')+'</div><b>'+c.map(i=>sn(i.food)+' '+i.cooked+' g').join(' · ')+'</b><span>'+(fz1?'Au congélateur'+(top?', le compartiment du haut':'')+'. Sors-la la veille au soir et mets-la au frigo, jamais à température ambiante.':'Au frigo, sur l\'étagère '+((top?['du milieu','du bas','du fond (bac)']:['du haut','du milieu','du bas'])[Math.floor(fr.indexOf(sel)/4)%3])+'. À manger '+(sel.dow===td?'aujourd\'hui':dn)+'.')+' Poids cuits.</span></div><button class="sheet-x" data-a="fbox|" aria-label="Fermer">'+IC('<path d="M6 6l12 12M18 6L6 18"/>')+'</button></div>'; }
-  return '<div class="card cfg fcard" id="sec-fridge"><div class="over">Ton frigo</div><h2 style="margin-top:4px">'+fr.length+' boîte'+(fr.length>1?'s':'')+' au frigo, '+fz.length+' au congélateur</h2>'+
-    '<div class="fr3" id="fr3" aria-label="Vue 3D du frigo et du congélateur"><div class="frw" id="frw" style="--ry:'+_fry+'deg">'+s+'</div></div>'+det+'</div>';
+  /* surfaces : 2 étagères pour les boîtes, la dernière pour le frais (protéines à gauche, bac à légumes à droite) */
+  const SH=top?[-20,70]:[-110,-20], SF=top?209:70;
+  SH.forEach(y=>{ s+=pl('shelf',W,D,'translateY('+y+'px) rotateX(90deg)'); }); if(!top) s+=pl('shelf',W,D,'translateY('+SF+'px) rotateX(90deg)');
+  s+=pl('shelf solid',W,D,'translateY('+(H/2)+'px) rotateX(90deg)');
+  fr.forEach((b,i)=>{ const sh=Math.floor(i/4)%2, row=Math.floor(i/8), col=i%4; if(row>1) return; s+=box3d(b,X[col],SH[sh]-BH/2-1,row?-34:38,b.dow===td,nw(b)); });
+  const sf=fresh.filter(x=>x.spot==='shelf').concat(fresh.filter(x=>x.spot==='door')), cr=fresh.filter(x=>x.spot==='crisp');
+  sf.forEach((x,i)=>{ if(i>=9) return; const col=i%3, row=Math.floor(i/3); s+=item(x,shape(x),(-122+col*50)+'px,'+(SF-(x.id==='egg'?8:x.id==='skyr'||x.id==='soyyog'?15:K.PROT[x.id]&&F[x.id].r==='frais'?9:8))+'px,'+(48-row*44)+'px'); });
+  if(cr.length){ s+='<b class="drawer" style="transform:translate3d(72px,'+(SF-17)+'px,10px)">'+cub(140,32,130,'crisp',0,0,0,'','<span class="dl">Crudités</span>')+'</b>';
+    cr.forEach(x=>{ const z={greens:-32,carrot:4,cucumber:40}[x.id]||0; s+=item(x,shape(x),(x.id==='greens'?40:x.id==='carrot'?100:70)+'px,'+(SF-(x.id==='greens'?13:x.id==='cucumber'?8:6))+'px,'+z+'px'); }); }
+  const slot=(x,i,yb,dz)=>{ const lv=Math.floor(i/8)%2, r=i%8, row=Math.floor(r/4), col=r%4; if(i>=16) return '';
+    const y=yb-lv*(BH+6); return x.content?box3d(x,X[col]*0.97,y-BH/2,dz+(row?-30:32),false,nw(x)):item(x,shape(x),(X[col]*0.97)+'px,'+(y-7)+'px,'+(dz+(row?-30:32))+'px'); };
+  const nbx=fz.filter(x=>x.content).length; fz.forEach((x,i)=>{ x._i=x.content?i:Math.max(nbx,8)+(i-nbx); });   // sachets surgelés posés sur les boîtes, bien visibles
+  if(top){ s+='<b class="drawer" style="transform:translate3d(0,-160px,6px)">'+cub(W-10,96,D-14,'drw cmp',0,0,0,'','<span class="dl">Congélateur</span>')+'</b>'; fz.forEach(x=>{ s+=slot(x,x._i,-115,0); }); }
+  else if(fz.length){ const dz=40; s+='<b class="drawer" style="transform:translate3d(0,'+(H/2-44)+'px,'+dz+'px)">'+cub(W-14,88,D-20,'drw',0,0,0,'','<span class="dl">Congélateur</span>')+'</b>'; fz.forEach(x=>{ s+=slot(x,x._i,H/2-6,dz); }); }
+  return {s,fr,fz,fresh,top};
+}
+function fridgeCard(){
+  const p0=S.profile, p1=nextProf(), view=_fview==='next'?'next':'now', p=view==='next'?p1:p0, td=new Date().getDay();
+  const B=K.batch(p,S.batch), B0=K.batch(p0,S.batch);
+  const keys=b=>b.boxes.concat(b.boost.map(x=>Object.assign({},x,{content:[{food:x.food}]}))).map(x=>x.label+'|'+x.content.map(c=>c.food).join('+')).concat(freshOf(b).map(x=>x.label+'|'+x.qty));
+  const mark=view==='next'?keys(B0):null, sc=fridgeScene(p,B,mark,view==='now'?td:-1);
+  const nNew=mark?keys(B).filter(k=>mark.indexOf(k)<0).length:0;
+  const all=B.boxes.concat(B.boost).concat(sc.fresh), sel=all.find(b=>b.label===_fbox);
+  let det='<p class="sm muted" style="margin:10px 0 0;text-align:center">Fais glisser pour tourner. Touche une boîte ou un aliment pour voir ce qu\'il contient.</p>';
+  const x0='<button class="sheet-x" data-a="fbox|" aria-label="Fermer">'+IC('<path d="M6 6l12 12M18 6L6 18"/>')+'</button>';
+  if(sel&&sel.spot){ const where={door:'Au frigo, sur l\'étagère du frais.',crisp:'Dans le bac à légumes. Les crudités se coupent à la minute, au moment du midi.',frz:'Au congélateur.',shelf:'Sur l\'étagère du bas, la plus froide.'}[sel.spot], kp=K.PROT[sel.id]?' '+K.PROT[sel.id].keep.charAt(0).toUpperCase()+K.PROT[sel.id].keep.slice(1)+'.':'';
+    det='<div class="fdet"><div><div class="over">'+(mark&&mark.indexOf(sel.label+'|'+sel.qty)<0?'Nouveau dans ton prochain batch · ':'')+'À acheter pour le batch</div><b>'+esc(F[sel.id].n)+' · '+sel.qty+'</b><span>'+where+kp+'</span></div>'+x0+'</div>'; }
+  else if(sel){ const c=sel.content||[{food:sel.food,cooked:sel.cooked}], fz1=sel.store!=='frigo'||!sel.content, dn=sel.dow!=null?K.DOW_FR[sel.dow]:'';
+    det='<div class="fdet"><div><div class="over">'+(sel.content?(sel.meal==='dej'?'Boîte du midi':'Boîte du soir')+' · '+dn:'Boîte BOOST')+'</div><b>'+c.map(i=>sn(i.food)+' '+i.cooked+' g').join(' · ')+'</b><span>'+(fz1?'Au congélateur'+(sc.top?', le compartiment du haut':'')+'. Sors-la la veille au soir et mets-la au frigo, jamais à température ambiante.':'Au frigo, sur l\'étagère '+(sc.top?['du milieu','du bas']:['du haut','du milieu'])[Math.floor(sc.fr.indexOf(sel)/4)%2]+'. À manger '+(sel.dow===td&&view==='now'?'aujourd\'hui':dn)+'.')+' Poids cuits.</span></div>'+x0+'</div>'; }
+  const tog='<div class="seg fseg"><button data-a="fview|now" class="'+(view==='now'?'on':'')+'">Cette semaine</button><button data-a="fview|next" class="'+(view==='next'?'on':'')+'">Prochain batch</button></div>';
+  const note=view==='next'?'<p class="sm" style="margin:8px 0 0">'+(nNew?'<b>'+nNew+' nouveauté'+(nNew>1?'s':'')+'</b>, entourée'+(nNew>1?'s':'')+' en bordeaux, par rapport à cette semaine.':'Aucun changement prévu : ton prochain batch sera identique. Change un aliment dans le configurateur, juste au-dessus, pour le voir ici.')+'</p>':'';
+  return '<div class="card cfg fcard" id="sec-fridge"><div class="over">Ton frigo</div><h2 style="margin-top:4px">'+sc.fr.length+' boîte'+(sc.fr.length>1?'s':'')+' au frigo, '+(sc.fz.length-sc.fresh.filter(x=>x.spot==='frz').length)+' au congélateur, et tout le frais</h2>'+tog+note+
+    '<div class="fr3" id="fr3" aria-label="Vue 3D du frigo, du congélateur et des produits frais"><div class="frw" id="frw" style="--ry:'+_fry+'deg">'+sc.s+'</div></div>'+det+'</div>';
 }
 /* rotation au doigt ou à la souris, bornée pour rester lisible */
 (function(){ let x0=null, r0=0, moved=false;
@@ -2760,6 +2809,7 @@ document.addEventListener('click',ev=>{
     case 'sim': S.sim=null; break;
     case 'cfg': _cfg=_cfg===a[1]?null:a[1]; render(); return;
     case 'cfgclose': _cfg=null; render(); return;
+    case 'fview': _fview=a[1]; _fbox=null; render(); return;
     case 'fbox': _fbox=a[1]&&_fbox!==a[1]?a[1]:null; render(); return;
     case 'cfgpick': cfgPick(a[1],a[2]); break;
     case 'cfgsys': _cfg=null; _cfgUndo=null; _cfgPrev=a[1]===nextProf().system?null:a[1]; render(); return;
