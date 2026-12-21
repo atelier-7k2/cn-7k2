@@ -5,7 +5,7 @@
 (function(){
 "use strict";
 const K=KS, pm=K.pm, fm=K.fm, F=K.FOODS;
-const KEY='keystone_u_v1', VERSION='1.82';
+const KEY='keystone_u_v1', VERSION='1.83';
 /* ---------- réglages de mise sur le marché (vides = app ouverte à tous) ----------
    payUrl      : lien de paiement (ex. lien Stripe). Vide = aucun accès payant.
    price       : libellé du prix affiché, ex. « 9 € par mois ».
@@ -1323,10 +1323,65 @@ function cfgPick(key,id){
   ['rot','starchL','starchD'].forEach(f=>{ if(o.p[f]!==undefined) S.profile[f]=o.p[f]; });
   S.day.swap={}; _cfg=null;
 }
+/* ============================================================
+   FRIGO EN 3D (v1.83) : les boîtes du batch, en verre, avec leurs couches d'aliments. CSS 3D pur, aucune bibliothèque
+============================================================ */
+let _fbox=null, _fry=-24;
+const FTEX={lentils:'f-len',quinoa:'f-qui',bulgur:'f-bul',wwpasta:'f-pas',brownrice:'f-ric',basmati:'f-bas',sweetpotato:'f-spt',potato:'f-pot',zucchini:'f-zuc',broccoli:'f-bro',greenbeans:'f-gbn'};
+/* un pavé : 6 faces, centré sur son origine */
+function cub(w,h,d,cls,x,y,z,extra,front){
+  const f=(c,W,H,t,inner)=>'<i class="fc '+c+'" style="width:'+W+'px;height:'+H+'px;margin:'+(-H/2)+'px 0 0 '+(-W/2)+'px;transform:'+t+'">'+(inner||'')+'</i>';
+  return '<b class="cub '+cls+'" style="transform:translate3d('+x+'px,'+y+'px,'+z+'px)"'+(extra||'')+'>'+
+    f('ft',w,h,'translateZ('+d/2+'px)',front)+f('bk',w,h,'rotateY(180deg) translateZ('+d/2+'px)')+
+    f('lf',d,h,'rotateY(-90deg) translateZ('+w/2+'px)')+f('rt',d,h,'rotateY(90deg) translateZ('+w/2+'px)')+
+    f('tp',w,d,'rotateX(90deg) translateZ('+h/2+'px)')+f('bt',w,d,'rotateX(-90deg) translateZ('+h/2+'px)')+'</b>';
+}
+const BW=66, BH=32, BD=46;
+function box3d(b,x,y,z,today){
+  /* couches : volume cuit de chaque aliment, la plus lourde au fond */
+  const c=b.content||[{food:b.food,cooked:b.cooked}], tot=c.reduce((s,i)=>s+(i.cooked||0),0)||1, fill=Math.min(BH-6,8+tot/22);
+  let layers='', yb=BH/2-1;
+  c.slice().sort((a,b2)=>(F[b2.food].b==='sec'?1:0)-(F[a.food].b==='sec'?1:0)).forEach(i=>{ const h=Math.max(3,fill*(i.cooked||0)/tot); layers+=cub(BW-6,h,BD-6,'food '+(FTEX[i.food]||'f-gen'),0,yb-h/2,0); yb-=h; });
+  const lab=b.boostLabel||((b.meal==='dej'?'Midi':'Soir')+' · '+K.DOW[b.dow].charAt(0)+K.DOW[b.dow].slice(1).toLowerCase());
+  return '<b class="bx3'+(_fbox===b.label?' on':'')+(today?' today':'')+'" data-a="fbox|'+b.label+'" style="transform:translate3d('+x+'px,'+y+'px,'+z+'px)">'+layers+
+    cub(BW,BH,BD,'glass',0,0,0,'','<span class="lbl">'+esc(lab)+'</span>')+cub(BW+2,5,BD+2,'lid',0,-BH/2-2.5,0)+'</b>';
+}
+function fridgeCard(){
+  const p=S.profile, B=K.batch(p,S.batch), td=K.DOW.indexOf(K.DOW[new Date().getDay()]);
+  const fr=B.boxes.filter(b=>b.store==='frigo'), fz=B.boxes.filter(b=>b.store!=='frigo').concat(B.boost.map(b=>Object.assign({},b,{boostLabel:'Boost',content:[{food:b.food,cooked:b.cooked}]})));
+  const W=300, H=420, D=170, X=[-111,-37,37,111];
+  let s='';
+  /* caisson : fond, côtés, plafond, étagères en verre, tiroir du congélateur */
+  s+='<i class="pl wall" style="width:'+W+'px;height:'+H+'px;margin:'+(-H/2)+'px 0 0 '+(-W/2)+'px;transform:translateZ('+(-D/2)+'px)"></i>';
+  [-1,1].forEach(sd=>{ s+='<i class="pl side" style="width:'+D+'px;height:'+H+'px;margin:'+(-H/2)+'px 0 0 '+(-D/2)+'px;transform:translateX('+(sd*W/2)+'px) rotateY('+(sd*90)+'deg)"></i>'; });
+  s+='<i class="pl ceil" style="width:'+W+'px;height:'+D+'px;margin:'+(-D/2)+'px 0 0 '+(-W/2)+'px;transform:translateY('+(-H/2)+'px) rotateX(-90deg)"><em class="lamp"></em></i>';
+  const SH=[-110,-20,70];   // étagères du frigo (surface)
+  SH.forEach(y=>{ s+='<i class="pl shelf" style="width:'+W+'px;height:'+D+'px;margin:'+(-D/2)+'px 0 0 '+(-W/2)+'px;transform:translateY('+y+'px) rotateX(90deg)"></i>'; });
+  s+='<i class="pl shelf solid" style="width:'+W+'px;height:'+D+'px;margin:'+(-D/2)+'px 0 0 '+(-W/2)+'px;transform:translateY('+(H/2)+'px) rotateX(90deg)"></i>';
+  /* boîtes du frigo : 4 par rangée, de l'avant vers le fond, étagère du haut = les premiers jours */
+  fr.forEach((b,i)=>{ const sh=Math.floor(i/4)%3, row=Math.floor(i/12), col=i%4; if(row>1) return; s+=box3d(b,X[col],SH[sh]-BH/2-1,row?-34:38,b.dow===td); });
+  /* tiroir du congélateur : sorti de 40 px, boîtes empilées par deux */
+  const dz=40, dy0=H/2;
+  s+='<b class="drawer" style="transform:translate3d(0,'+(dy0-44)+'px,'+dz+'px)">'+cub(W-14,88,D-20,'drw',0,0,0,'','<span class="dl">Congélateur</span>')+'</b>';
+  fz.forEach((b,i)=>{ const lv=Math.floor(i/8), r=i%8, row=Math.floor(r/4), col=r%4; if(lv>1) return; s+=box3d(b,X[col]*0.98,dy0-BH/2-6-lv*(BH+6),dz+(row?-32:34),false); });
+  const sel=B.boxes.concat(B.boost).find(b=>b.label===_fbox);
+  let det='<p class="sm muted" style="margin:10px 0 0;text-align:center">Fais glisser pour tourner. Touche une boîte pour voir ce qu\'elle contient.</p>';
+  if(sel){ const c=sel.content||[{food:sel.food,cooked:sel.cooked}], fz1=sel.store!=='frigo'||!sel.content, dn=sel.dow!=null?K.DOW_FR[sel.dow]:'';
+    det='<div class="fdet"><div><div class="over">'+(sel.content?(sel.meal==='dej'?'Boîte du midi':'Boîte du soir')+' · '+dn:'Boîte BOOST')+'</div><b>'+c.map(i=>sn(i.food)+' '+i.cooked+' g').join(' · ')+'</b><span>'+(fz1?'Au congélateur. Sors-la la veille au soir et mets-la au frigo, jamais à température ambiante.':'Au frigo, sur l\'étagère '+(['du haut','du milieu','du bas'][Math.floor(fr.indexOf(sel)/4)%3])+'. À manger '+(sel.dow===td?'aujourd\'hui':dn)+'.')+' Poids cuits.</span></div><button class="sheet-x" data-a="fbox|" aria-label="Fermer">'+IC('<path d="M6 6l12 12M18 6L6 18"/>')+'</button></div>'; }
+  return '<div class="card cfg fcard" id="sec-fridge"><div class="over">Ton frigo</div><h2 style="margin-top:4px">'+fr.length+' boîte'+(fr.length>1?'s':'')+' au frigo, '+fz.length+' au congélateur</h2>'+
+    '<div class="fr3" id="fr3" aria-label="Vue 3D du frigo et du congélateur"><div class="frw" id="frw" style="--ry:'+_fry+'deg">'+s+'</div></div>'+det+'</div>';
+}
+/* rotation au doigt ou à la souris, bornée pour rester lisible */
+(function(){ let x0=null, r0=0, moved=false;
+  document.addEventListener('pointerdown',e=>{ const sc=e.target.closest&&e.target.closest('#fr3'); if(!sc) return; x0=e.clientX; r0=_fry; moved=false; },{passive:true});
+  document.addEventListener('pointermove',e=>{ if(x0==null) return; const dx=e.clientX-x0; if(Math.abs(dx)>4) moved=true; _fry=Math.max(-60,Math.min(60,r0+dx*0.35)); const w=document.getElementById('frw'); if(w) w.style.setProperty('--ry',_fry+'deg'); },{passive:true});
+  document.addEventListener('pointerup',()=>{ x0=null; },{passive:true});
+  document.addEventListener('click',e=>{ if(moved&&e.target.closest&&e.target.closest('#fr3')){ e.stopPropagation(); e.preventDefault(); moved=false; } },true);
+})();
 function renderBatch(){
   const p=S.profile, o=S.batch, B=K.batch(p,o);
   const startName=K.DOW_FR[o.start];
-  let h=cfgCard()+'<div class="card"><h2>Ton batch</h2>'+
+  let h=cfgCard()+fridgeCard()+'<div class="card"><h2>Ton batch</h2>'+
     '<div class="field"><label>Jours couverts</label>'+seg('batch.days',[[3,'3'],[4,'4'],[5,'5'],[6,'6'],[7,'7']],o.days,'setn')+(frzOf(p)!=='full'?freezerMsg(p,B,o):'')+'</div>'+
     '<div class="grid2"><div class="field"><label>Premier jour couvert</label><select data-b="batch.start" data-n="1">'+K.DOW_FR.map((n,i)=>'<option value="'+i+'"'+(o.start===i?' selected':'')+'>'+n[0].toUpperCase()+n.slice(1)+'</option>').join('')+'</select></div>'+
     '<div class="field"><label>Séances de sport prévues</label><div class="stepper"><button data-a="step|batch.sessions|-1">−</button><b>'+o.sessions+'</b><button data-a="step|batch.sessions|1">+</button></div></div></div>'+
@@ -1576,6 +1631,7 @@ document.addEventListener('click',ev=>{
     case 'sim': S.sim=null; break;
     case 'cfg': _cfg=_cfg===a[1]?null:a[1]; render(); return;
     case 'cfgclose': _cfg=null; render(); return;
+    case 'fbox': _fbox=a[1]&&_fbox!==a[1]?a[1]:null; render(); return;
     case 'cfgpick': cfgPick(a[1],a[2]); break;
     case 'cfgsys': _cfg=null; _cfgUndo=null; _cfgPrev=a[1]===S.profile.system?null:a[1]; render(); return;
     case 'cfgadopt': if(_cfgPrev&&K.SYSTEMS[_cfgPrev]){ const k=cfgKpi(S.profile), was=S.profile.system; S.profile.system=_cfgPrev; S.day.swap={}; _cfgUndo={k,prof:{system:was},msg:'Système '+K.SYSTEMS[_cfgPrev].n+' adopté'}; } _cfgPrev=null; break;
