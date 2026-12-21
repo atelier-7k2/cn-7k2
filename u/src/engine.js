@@ -406,7 +406,7 @@ function week(p){
   if(fbT) out.forEach(s=>{ if(s.lunchProt==='tuna'&&[0,2,4].indexOf(s.pos)<0){ s.lunchProt=(s.lunchOrig&&s.lunchOrig!=='tuna')?s.lunchOrig:fbT; s.tunaCap=1; } });
   /* viande rouge (bœuf, porc) : 500 g par semaine au plus dans le plan conseillé (repère PNNS, viandes hors volaille). Le porc part en premier, puis le dernier soir de bœuf ; remplacés par la première protéine du soir conseillée, ni rouge ni poisson, pas plus de 4 soirs */
   if(!_wk){ _wk=1; try{
-    const isRed=id=>!!id&&PROT[id]&&(PROT[id].t.indexOf('red')>=0||PROT[id].t.indexOf('pork')>=0), p0=Object.assign({},p,{rot:null});
+    const isRed=id=>!!id&&PROT[id]&&(PROT[id].t.indexOf('red')>=0||PROT[id].t.indexOf('pork')>=0), p0=Object.assign({},p,{rot:null,_nocap:1});   // clé de cache distincte : sinon le plan sans plafond prend la place du vrai
     const reds=out.filter(s=>!s.free&&isRed(s.dinProt)).map(s=>{ const pl=basePlan(p0,s.dow), it=pl&&pl.din&&pl.din.items&&pl.din.items.find(i=>i.food===s.dinProt); return {s,g:it?it.g:150}; });
     let tot=reds.reduce((a,r)=>a+r.g,0);
     reds.sort((a,b)=>((PROT[b.s.dinProt].t.indexOf('pork')>=0)-(PROT[a.s.dinProt].t.indexOf('pork')>=0))||(b.s.pos-a.s.pos));

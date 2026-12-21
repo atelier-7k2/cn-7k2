@@ -519,6 +519,12 @@ button.pchip:after{content:"";grid-column:3;grid-row:1/3;width:5px;height:5px;bo
 .pop{position:fixed;z-index:71;left:50%;top:50%;transform:translate(-50%,-50%);width:min(420px,calc(100% - 32px));background:var(--surface);border:1px solid var(--line);border-top:3px solid var(--rouge);border-radius:var(--radius);padding:20px;box-shadow:0 20px 60px rgba(0,0,0,.35);animation:fadeIn .2s ease}
 .opt.dis[data-a^="cfgblock"]{cursor:pointer}
 
+/* petit-déjeuner dans la mosaïque (v1.97) */
+.pbk{grid-column:1/-1;display:grid;grid-template-columns:auto auto 1fr;align-items:center;gap:10px;padding:2px 2px 8px;border-bottom:1px solid var(--line);margin-bottom:2px}
+.pbk .pml{writing-mode:horizontal-tb}
+.pbk b{display:block;font-size:13px;font-weight:600}
+.pbk span{display:block;font-size:12px;color:var(--muted);line-height:1.4}
+
 </style>
 </head>
 <body>
@@ -940,7 +946,7 @@ function week(p){
   if(fbT) out.forEach(s=>{ if(s.lunchProt==='tuna'&&[0,2,4].indexOf(s.pos)<0){ s.lunchProt=(s.lunchOrig&&s.lunchOrig!=='tuna')?s.lunchOrig:fbT; s.tunaCap=1; } });
   /* viande rouge (bœuf, porc) : 500 g par semaine au plus dans le plan conseillé (repère PNNS, viandes hors volaille). Le porc part en premier, puis le dernier soir de bœuf ; remplacés par la première protéine du soir conseillée, ni rouge ni poisson, pas plus de 4 soirs */
   if(!_wk){ _wk=1; try{
-    const isRed=id=>!!id&&PROT[id]&&(PROT[id].t.indexOf('red')>=0||PROT[id].t.indexOf('pork')>=0), p0=Object.assign({},p,{rot:null});
+    const isRed=id=>!!id&&PROT[id]&&(PROT[id].t.indexOf('red')>=0||PROT[id].t.indexOf('pork')>=0), p0=Object.assign({},p,{rot:null,_nocap:1});   // clé de cache distincte : sinon le plan sans plafond prend la place du vrai
     const reds=out.filter(s=>!s.free&&isRed(s.dinProt)).map(s=>{ const pl=basePlan(p0,s.dow), it=pl&&pl.din&&pl.din.items&&pl.din.items.find(i=>i.food===s.dinProt); return {s,g:it?it.g:150}; });
     let tot=reds.reduce((a,r)=>a+r.g,0);
     reds.sort((a,b)=>((PROT[b.s.dinProt].t.indexOf('pork')>=0)-(PROT[a.s.dinProt].t.indexOf('pork')>=0))||(b.s.pos-a.s.pos));
@@ -1237,7 +1243,7 @@ if(typeof module!=='undefined') module.exports=KS;
 (function(){
 "use strict";
 const K=KS, pm=K.pm, fm=K.fm, F=K.FOODS;
-const KEY='keystone_u_v1', VERSION='1.96';
+const KEY='keystone_u_v1', VERSION='1.97';
 /* ---------- réglages de mise sur le marché (vides = app ouverte à tous) ----------
    payUrl      : lien de paiement (ex. lien Stripe). Vide = aucun accès payant.
    price       : libellé du prix affiché, ex. « 9 € par mois ».
@@ -2502,6 +2508,12 @@ function plateSVG(m,size){
 }
 function cfgChip(key,label,q,cat,sel,changed){ return '<button class="pchip'+(sel?' sel':'')+(changed?' chg':'')+'" data-a="cfg|'+key+'"><i style="background:'+CAT_C[cat]+'"></i><span>'+esc(label)+'</span><b>'+q+'</b></button>'; }
 /* une case = un repas du batch ; old = semaine d'avant (aperçu) pour marquer ce qui change */
+/* petit-déjeuner du jour dans la mosaïque (v1.97) : la formule du batch, ses aliments principaux et ses kcal ; il change avec le batch, pas au jour */
+function cfgBk(p,m){
+  if(!m||m.type!=='ks'||p.breakfast==='none'||p.breakfast==='own') return '';
+  const f=K.pdForm(p), main=m.items.filter(i=>i.role==='prot'||i.role==='starch'||i.food==='avocado'||i.food==='apple'||i.food==='mveg');
+  return '<div class="pbk"><div class="pml">Matin</div>'+plateSVG(m,44)+'<div><b>'+esc(K.PD_FORMS[f].n)+'</b><span>'+main.map(i=>i.food==='egg'?cfgQ(i):esc(({bread:'Pain au levain',breadgf:'Pain sans gluten',rye:'Pain de seigle',whey:'Whey',pea:'Protéine de pois',mveg:'Légumes',oats:'Avoine',cottage:'Cottage'})[i.food]||sn(i.food))+' '+cfgQ(i)).join(' · ')+'</span></div></div>';
+}
 function cfgMeal(p,s,k,m,old){
   const lbl=k==='dej'?'Midi':'Soir';
   if(!m) return '';
@@ -2540,23 +2552,27 @@ function cfgVariety(p,W,days){
 /* les choix d'une pastille, du conseillé au moins adapté */
 /* repères de santé sur la semaine entière (v1.91) : un échange peut éloigner des recommandations ; on prévient, on ne bloque pas.
    Sources : PNNS / Santé publique France (viande hors volaille ≤ 500 g par semaine) ; ANSES (poisson 2 fois par semaine dont 1 gras, en variant espèces et lieux d'approvisionnement). */
-function weekGuide(p){
-  /* compté sur les jours de ton batch, ceux que tu vois dans la mosaïque */
-  const days=(S.batch?K.batch(p,S.batch).days:[0,1,2,3,4,5,6]), W=K.week(p), N=days.length, cnt={}, where={}, red={g:0,d:[]}, out=[];
-  const dl=a=>'('+a.map(d=>K.DOW[d].toLowerCase()).join(', ')+')';
+function weekGuide(p,base){
+  /* compté sur les jours de ton batch, ceux que tu vois dans la mosaïque ; avec base (le batch avant le changement), on sépare ce qui était déjà prévu de ce que le changement ajoute */
+  const days=(S.batch?K.batch(p,S.batch).days:[0,1,2,3,4,5,6]), W=K.week(p), W0=base?K.week(base):null, N=days.length, cnt={}, where={}, red={g:0,d:[]}, out=[];
+  const dn=d=>K.DOW[d].toLowerCase(), lst=a=>a.length>1?a.slice(0,-1).join(', ')+' et '+a[a.length-1]:a[0]||'';
+  const dl=(id,ms)=>{ if(!W0) return '('+ms.map(x=>dn(x.d)).join(', ')+')'; const a=ms.filter(x=>has0(x.d,id,x.m)).map(x=>dn(x.d)), b=ms.filter(x=>!has0(x.d,id,x.m)).map(x=>dn(x.d));
+    return ' : '+[a.length?lst(a)+' (déjà prévu'+(a.length>1?'s':'')+')':'',b.length?lst(b)+' (ce changement)':''].filter(Boolean).join(', ')+'.'; };
+  /* la protéine comptée est celle de l'assiette affichée (basePlan), exactement comme dans la mosaïque */
+  const pid=(q,d,m)=>{ let pl=null; try{ pl=K.basePlan(q,d); }catch(e){} const ml=pl&&pl[m]; if(!ml||ml.type!=='ks'||!ml.items) return null; const it=ml.items.find(i=>i.role==='prot'); return it?it.food:null; };
+  const has0=(d,id,m)=>!!base&&pid(base,d,m)===id;
   days.forEach(dw=>{ const s=W[dw]; let pl=null; try{ pl=K.basePlan(p,s.dow); }catch(e){}
-    [[s.lunchProt,'dej'],[s.free?null:s.dinProt,'din']].forEach(([id,m])=>{ if(!id||(m==='dej'&&p.coverage==='soir')||(m==='din'&&p.coverage==='midi')) return; cnt[id]=(cnt[id]||0)+1; (where[id]=where[id]||[]).push(s.dow);
-      if(id==='beef'||id==='pork'){ const it=pl&&pl[m]&&pl[m].items&&pl[m].items.find(i=>i.food===id); red.g+=it?it.g:150; red.d.push(s.dow); } }); });
+    [[pid(p,dw,'dej'),'dej'],[pid(p,dw,'din'),'din']].forEach(([id,m])=>{ if(!id||(m==='dej'&&p.coverage==='soir')||(m==='din'&&p.coverage==='midi')) return; cnt[id]=(cnt[id]||0)+1; (where[id]=where[id]||[]).push({d:s.dow,m});
+      if(id==='beef'||id==='pork'){ const it=pl&&pl[m]&&pl[m].items&&pl[m].items.find(i=>i.food===id); red.g+=it?it.g:150; red.d.push({d:s.dow,m,id}); } }); });
   const lim=Math.round(500*N/7);
-  if(red.g>lim) out.push({k:'red',t:'Avec ce choix, ton batch aurait environ '+nf(g10(red.g))+' g de viande rouge en '+N+' jours '+dl(red.d)+'. Le repère : 500 g par semaine au plus, soit environ '+nf(g10(lim))+' g sur '+N+' jours.'});
+  if(red.g>lim){ const rd=red.d.map(x=>dn(x.d)); out.push({k:'red',t:'Avec ce choix, ton batch aurait environ '+nf(g10(red.g))+' g de viande rouge en '+N+' jours ('+rd.join(', ')+'). Le repère : 500 g par semaine au plus, soit environ '+nf(g10(lim))+' g sur '+N+' jours.'}); }
   const fish=Object.keys(cnt).filter(id=>K.PROT[id]&&K.PROT[id].t.indexOf('fish')>=0&&id!=='tuna');
-  fish.forEach(id=>{ if(cnt[id]>=3) out.push({k:'fish-'+id,t:'Avec ce choix, ton batch aurait '+sn(id).toLowerCase()+' '+cnt[id]+' fois en '+N+' jours '+dl(where[id])+'. Le repère : du poisson 2 fois par semaine, dont 1 gras, en variant les espèces.'}); });
+  fish.forEach(id=>{ if(cnt[id]>=3) out.push({k:'fish-'+id,t:'Avec ce choix, ton batch aurait '+sn(id).toLowerCase()+' '+cnt[id]+' fois en '+N+' jours'+dl(id,where[id])+(W0?'':'.')+' Le repère : du poisson 2 fois par semaine, dont 1 gras, en variant les espèces.'}); });
   const fatIds=fish.filter(id=>K.PROT[id].t.indexOf('fatty')>=0), fat=fatIds.reduce((a,id)=>a+cnt[id],0);
   if(fat>=3&&!fatIds.some(id=>cnt[id]>=3)) out.push({k:'fatty',t:'Avec ce choix, ton batch aurait du poisson gras '+fat+' fois en '+N+' jours. Le repère : 1 fois par semaine suffit, en variant les espèces.'});
-  Object.keys(cnt).forEach(id=>{ const dd=days.filter(d=>!W[d].free&&W[d].dinProt===id); if(p.coverage!=='midi'&&dd.length>=4&&K.PROT[id].t.indexOf('fish')<0) out.push({k:'var-'+id,t:'Avec ce choix, ton batch aurait '+sn(id).toLowerCase()+' '+dd.length+' soirs sur '+N+' '+dl(dd)+'. Varier les protéines du soir aide à couvrir tous les micronutriments et évite la lassitude.'}); });
+  Object.keys(cnt).forEach(id=>{ const dd=days.filter(d=>pid(p,d,'din')===id); if(p.coverage!=='midi'&&dd.length>=4&&K.PROT[id].t.indexOf('fish')<0) out.push({k:'var-'+id,t:'Avec ce choix, ton batch aurait '+sn(id).toLowerCase()+' '+dd.length+' soirs sur '+N+dl(id,dd.map(d=>({d,m:'din'})))+(W0?'':'.')+' Varier les protéines du soir aide à couvrir tous les micronutriments et évite la lassitude.'}); });
   return out;
 }
-/* seulement ce que tes échanges ajoutent, par rapport au système tel que conseillé */
 function swapGuide(p){ const g0=weekGuide(Object.assign({},p,{rot:null})); return weekGuide(p).filter(w=>!g0.some(x=>x.k===w.k)); }
 function cfgOptions(p,key){
   const [kind,orig]=key.split('.'), rot=p.rot||{}, W=K.week(p);
@@ -2586,7 +2602,7 @@ function cfgSheet(p){
     let q=''; try{ const m=K.basePlan(o.p,firstD)[meal]; const it=m&&m.items&&m.items.find(i=>i.food===o.id); if(it) q=cfgQ(it)+' par repas'; }catch(e){}
     const kd=o.id===O.cur?'':cfgDelta(k0,cfgKpi(o.p));
     const lunchClash=kind==='D'&&where.some(d=>W[d].lunchProt===o.id), dinClash=kind==='L'&&where.some(d=>W[d].dinProt===o.id&&!W[d].free);
-    const nw=o.id===O.cur?[]:weekGuide(o.p).filter(w=>!G0.some(x=>x.k===w.k));
+    const nw=o.id===O.cur?[]:weekGuide(o.p,p).filter(w=>!G0.some(x=>x.k===w.k));
     const blk=!o.off&&nw.length;
     const warn=o.off||(lunchClash?'déjà au déjeuner ces jours-là':dinClash?'déjà au dîner certains de ces jours':'');
     return '<button class="opt sw'+(o.id===O.cur?' on':'')+(o.off?' dis':'')+'" '+(o.off?'disabled':blk?'data-a="cfgblock|'+_cfg+'|'+o.id+'"':'data-a="cfgpick|'+_cfg+'|'+o.id+'"')+'>'+(o.rec?'<span class="tag">Conseillé</span>':'')+'<b>'+esc(o.name)+(q?' <em>'+q+'</em>':'')+'</b><span>'+esc(o.note||'')+'</span>'+(warn||kd?'<span class="swd">'+(warn?'<i class="w">'+warn+'</i>':'')+(kd&&!o.off&&!blk?kd:'')+'</span>':'')+'</button>';
@@ -2603,7 +2619,7 @@ function cfgCard(){
   const ns=nextStart(), cook=new Date(ns.getFullYear(),ns.getMonth(),ns.getDate()-1), dOf=i=>new Date(ns.getFullYear(),ns.getMonth(),ns.getDate()+i);
   const nCh=S.next?Object.keys(S.next).length:0;
   const when='<div class="cfgwhen"><div><b>Pour ton prochain batch</b>, à cuisiner '+K.DOW_FR[cook.getDay()]+' '+dShort(cook).replace(/\.$/,'')+'. Ta semaine en cours ne bouge pas : on décide une fois par batch, pas chaque jour.'+(nCh?'<br><span>Changement'+(nCh>1?'s':'')+' prévu'+(nCh>1?'s':'')+' : '+[S.next.system?'système '+K.SYSTEMS[S.next.system].n:'',S.next.rot||S.next.starchL||S.next.starchD?'aliments':''].filter(Boolean).join(', ')+'.</span>':'')+'</div>'+(nCh?'<button class="btn sm" data-a="cfgreset">Tout annuler</button>':'')+'</div>';
-  const cells=days.map((d,i)=>{ const pl=K.basePlan(q,d), s=W[d], o=W0?W0[d]:null; return '<div class="pday"><div class="pdh"><b>'+K.DOW_FR[d][0].toUpperCase()+K.DOW_FR[d].slice(1,3)+'. '+dOf(i).getDate()+'</b><span>'+((B.boxes.find(x=>x.dow===d)||{}).store||'')+'</span></div>'+(p.coverage!=='soir'?cfgMeal(q,s,'dej',pl.dej,o):'')+(p.coverage!=='midi'?cfgMeal(q,s,'din',pl.din,o):'')+'</div>'; }).join('');
+  const cells=days.map((d,i)=>{ const pl=K.basePlan(q,d), s=W[d], o=W0?W0[d]:null; return '<div class="pday"><div class="pdh"><b>'+K.DOW_FR[d][0].toUpperCase()+K.DOW_FR[d].slice(1,3)+'. '+dOf(i).getDate()+'</b><span>'+((B.boxes.find(x=>x.dow===d)||{}).store||'')+'</span></div>'+cfgBk(q,pl.pd)+(p.coverage!=='soir'?cfgMeal(q,s,'dej',pl.dej,o):'')+(p.coverage!=='midi'?cfgMeal(q,s,'din',pl.din,o):'')+'</div>'; }).join('');
   const kpi='<div class="cfgk"><div><b>'+k.box+'</b><span>boîtes</span></div><div><b>≈ '+gap(k.min)+'</b><span>de cuisine</span></div><div><b>≈ '+k.eur+' €</b><span>de courses</span></div></div>';
   const bar=prev?'<div class="cfgbar"><div><b>Aperçu : '+K.SYSTEMS[_cfgPrev].n+'</b><span>'+nChg+' changement'+(nChg>1?'s':'')+' dans ton batch · '+cfgDelta(k0,k)+'</span></div><div class="row"><button class="btn sm" data-a="cfgsys|'+p.system+'">Garder '+K.SYSTEMS[p.system].n+'</button><button class="btn sm pri" data-a="cfgadopt">Adopter</button></div></div>'
     :(_cfgUndo?'<div class="cfgbar soft"><div><b>'+esc(_cfgUndo.msg)+'</b><span>'+cfgDelta(_cfgUndo.k,k)+'. Courses et boîtes du prochain batch à jour.</span></div><button class="btn sm" data-a="cfgundo">Annuler</button></div>':'');
@@ -2630,7 +2646,7 @@ function cfgFix(){
 }
 function cfgPick(key,id){
   const p=nextProf(), O=cfgOptions(p,key), o=O&&O.list.find(x=>x.id===id); if(!o||o.off) return;
-  if(id!==O.cur){ const g0=weekGuide(p), nw=weekGuide(o.p).filter(w=>!g0.some(x=>x.k===w.k)); if(nw.length){ _cfgBlock={name:sn(id),w:nw}; return; } }
+  if(id!==O.cur){ const g0=weekGuide(p), nw=weekGuide(o.p,p).filter(w=>!g0.some(x=>x.k===w.k)); if(nw.length){ _cfgBlock={name:sn(id),w:nw}; return; } }
   if(id===O.cur){ _cfg=null; return; }
   _cfgUndo={k:cfgKpi(p),next:S.next?JSON.parse(JSON.stringify(S.next)):null,from:S.nextFrom,msg:'Nouveau choix : '+sn(id).toLowerCase()+', au lieu de '+sn(O.cur).toLowerCase()};
   ['rot','starchL','starchD'].forEach(f=>{ if(o.p[f]!==undefined&&o.p[f]!==p[f]) setNext(f,o.p[f]); });
