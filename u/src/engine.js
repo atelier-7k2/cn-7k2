@@ -349,6 +349,9 @@ function week(p){
   const eggAM=p.breakfast!=='none'&&p.breakfast!=='own'&&!has(p,'egg');
   if(eggAM&&p.lunchFirst!=='egg'){ const ne=L.filter(id=>id!=='egg'); if(ne.length>=sys.lunch) L=ne; }   // déjà des œufs le matin
   L=L.slice(0,sys.lunch);
+  /* échanges choisis dans le configurateur : p.rot = {L:{de:vers}, D:{…}, V:{…}}. Le midi est échangé avant de bâtir le soir, pour que le soir l'évite */
+  const R=p.rot||{}, Lo=L.slice();
+  L=L.map(id=>{ const t=R.L&&R.L[id]; return (t&&PROT[t]&&PROT[t].lunch&&dietOK(t,p)&&L.indexOf(t)<0)?t:id; });
   const D=allowed(p,'dinner');
   const fatty=D.find(id=>PROT[id].t.indexOf('fatty')>=0);
   const lean=D.find(id=>PROT[id].t.indexOf('fish')>=0 && PROT[id].t.indexOf('fatty')<0);
@@ -371,9 +374,13 @@ function week(p){
     let dp;
     if(pos===6 && fatty) dp=fatty; else if(pos===0 && lean) dp=lean; else { dp=others[oi%others.length]; oi++; }
     /* protéines du midi : par blocs (un seul achat frais à la fois). Bases, légumes : en alternance, pour des boîtes équilibrées quel que soit le batch */
-    out[dow]={dow, pos, lunchProt:L.length?L[blk(L.length)]:null, lunchStarch:sL[pos%sL.length], dinProt:dp, dinStarch:sD[pos%sD.length],
+    out[dow]={dow, pos, lunchProt:L.length?L[blk(L.length)]:null, lunchOrig:L.length?Lo[blk(L.length)]:null, lunchStarch:sL[pos%sL.length], dinProt:dp, dinStarch:sD[pos%sD.length],
       veg:vegs[pos%vegs.length], free:(p.system==='vari'&&pos===5), fixed:(pos===6&&!!fatty)||(pos===0&&!!lean)};
   }
+  /* soir et légumes : échangés sur toute la semaine ; l'origine reste connue pour proposer le conseillé */
+  out.forEach(s=>{ s.dinOrig=s.dinProt; s.vegOrig=s.veg;
+    const d=R.D&&R.D[s.dinProt]; if(d&&!s.free&&PROT[d]&&PROT[d].dinner&&dietOK(d,p)) s.dinProt=d;
+    const v=R.V&&R.V[s.veg]; if(v&&VEGS.indexOf(v)>=0) s.veg=v; });
   /* jamais la même protéine midi et soir quand un échange entre deux soirs l'évite */
   const mov=out.filter(s=>!s.fixed&&!s.free);
   mov.forEach(a=>{ if(a.dinProt!==a.lunchProt) return;
