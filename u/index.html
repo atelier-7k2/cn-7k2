@@ -1246,7 +1246,7 @@ if(typeof module!=='undefined') module.exports=KS;
 (function(){
 "use strict";
 const K=KS, pm=K.pm, fm=K.fm, F=K.FOODS;
-const KEY='keystone_u_v1', VERSION='1.99';
+const KEY='keystone_u_v1', VERSION='1.99.1';
 /* ---------- réglages de mise sur le marché (vides = app ouverte à tous) ----------
    payUrl      : lien de paiement (ex. lien Stripe). Vide = aucun accès payant.
    price       : libellé du prix affiché, ex. « 9 € par mois ».
@@ -1931,8 +1931,8 @@ function actCurrent(a){ const c=S.day.ctx, T=S.day.T, E=S.day.E; return (!a.off|
   &&(!a.times||Object.keys(a.times).every(k=>T[k]===dayMin(pm(a.times[k].start))&&(a.times[k].end==null||E[k]===dayMin(pm(a.times[k].end)))))&&(!a.untake||a.untake.every(k=>T[k]==null))
   &&(!a.day||Object.keys(a.day).every(k=>k==='sport'?(a.day.sport===false?!c.sport:JSON.stringify(c.sport)===JSON.stringify(a.day.sport)):c[k]===a.day[k]))
   &&(!a.profile||(['weight','ref','goal','pace','activity','wake','bed'].every(k=>a.profile[k]==null||S.profile[k]===a.profile[k])&&(a.profile.remove||[]).every(id=>(S.profile.dislikes||[]).includes(id))&&(a.profile.restore||[]).every(id=>!(S.profile.dislikes||[]).includes(id)))); }
-/* ce qui s'applique sans bouton : les faits et réglages du jour dits par l'utilisateur. Les décisions du coach sur la suite (hors plan, dîner allégé) restent à valider. */
-const actAuto=a=>!a.off&&!a.dinner&&!a.profile&&(!a.fix||S.day.T[a.fix.meal]!=null);
+/* demande de JC : tout ce qui touche la journée s'applique dès la réponse du coach, avec « Annuler ». Seul le profil, qui recalcule tout le plan, reste à valider. */
+const actAuto=a=>!a.profile&&(!a.fix||S.day.T[a.fix.meal]!=null);
 /* repas hors plan déclaré après coup, sans heure : on retient l'heure prévue, pas celle de la déclaration (sinon l'app croit à un repas tardif) */
 function offStamp(k){ const sc=compute().sc, now=nowMin(), t=Math.round(Math.min(now,k==='dej'?sc.dejReco:sc.dinPlan)); S.day.T[k]=t; S.day.E[k]=t+15; return t; }
 function coachApply(i,undo){
@@ -1943,6 +1943,7 @@ function coachApply(i,undo){
   m.prev=JSON.stringify(Object.assign({T:D.T,E:D.E,ctx:D.ctx,adj:D.adj||{},lb:D.lb,rhOk:D.rhOk},np?{profile:S.profile,swap:D.swap||{}}:{})); const c=D.ctx, now=nowMin(); let est=null;
   if(np){ const old=S.profile; S.profile=np; if(old.wake!==np.wake&&c.wake===old.wake) c.wake=np.wake; if(old.bed!==np.bed&&c.bed===old.bed) c.bed=np.bed; if(a.profile.remove||a.profile.restore) D.swap={}; }
   if(a.off){ const k=a.off.meal; c.off=Object.assign({},a.off); delete c.dinForce; if(D.T[k]==null) est=offStamp(k); }
+  m.est=est!=null&&!(a.times&&a.times[a.off.meal])?fm(est):null;
   if(a.day&&a.day.faim&&c.dinForce==='normal') delete c.dinForce;
   if(a.dinner) c.dinForce=a.dinner;
   if(a.fix){ D.adj=D.adj||{}; D.adj[a.fix.meal]=a.fix.kcal; }
@@ -1950,10 +1951,10 @@ function coachApply(i,undo){
   if(a.untake) a.untake.forEach(k=>{ delete D.T[k]; delete D.E[k]; if(D.adj) delete D.adj[k]; });
   if(a.times) Object.keys(a.times).forEach(k=>{ const x=a.times[k], st=dayMin(pm(x.start)), en=x.end?dayMin(pm(x.end)):null; if(st>now+5) return; D.T[k]=st; if(k!=='snack'){ if(en!=null&&en>st&&en<=now+5) D.E[k]=en; else if(en==null&&D.E[k]!=null&&D.E[k]>st){} else delete D.E[k]; if(k==='dej') D.lb=!!c.sport; } });
   (D.coach||[]).forEach((x,j)=>{ if(j!==i&&x.done){ x.done=0; delete x.prev; } });
-  m.done=1; S.notice=(a.profile?'C\'est appliqué : ':'Ta journée est à jour : ')+actLabel(a)+'. '+(a.off?'L\'écart est compté dans ton Suivi.'+(est!=null&&!(a.times&&a.times[a.off.meal])?' Heure du repas supposée : '+fm(est)+'. Corrige-la dans « Tes horaires » si besoin.':''):'')+(a.profile?'Ton plan est recalculé'+(a.profile.goal&&S.profile.goal!=='maintien'?', poids visé '+String(S.profile.ref).replace('.',',')+' kg':'')+'.':'');
+  m.done=1; S.notice=(a.profile?'C\'est appliqué : ':'Ta journée est à jour : ')+actLabel(a)+'. '+(a.off?'L\'écart est compté dans ton Suivi.'+(m.est?' Heure du repas supposée : '+m.est+'. Corrige-la dans « Tes horaires » si besoin.':''):'')+(a.profile?'Ton plan est recalculé'+(a.profile.goal&&S.profile.goal!=='maintien'?', poids visé '+String(S.profile.ref).replace('.',',')+' kg':'')+'.':'');
 }
 function actHTML(m,i){ if(!m.act) return ''; const a=m.act;
-  if(m.done) return '<p class="sm" style="margin:-2px 0 8px"><b>Appliqué à ta journée</b> <span class="muted">· '+actLabel(a)+'</span> · <a href="#" data-a="coachapply|'+i+'|undo">Annuler</a></p>';
+  if(m.done) return '<p class="sm" style="margin:-2px 0 8px"><b>Appliqué à ta journée</b> <span class="muted">· '+actLabel(a)+(m.est?', heure supposée '+m.est:'')+'</span> · <a href="#" data-a="coachapply|'+i+'|undo">Annuler</a></p>';
   if(actCurrent(a)) return '<p class="sm muted" style="margin:-2px 0 8px">Déjà pris en compte dans ta journée.</p>';
   return '<div class="act-ask"><p class="sm"><b>À valider.</b> '+actLabel(a)[0].toUpperCase()+actLabel(a).slice(1)+'. Rien n\'est changé tant que tu n\'as pas validé.</p><button class="btn pri block" data-a="coachapply|'+i+'">'+(a.profile?'Appliquer à mon profil':'Appliquer à ma journée')+'</button></div>'; }
 function coachCard(C){
@@ -1976,7 +1977,7 @@ function coachCard(C){
 const COACH_Q=['J\'ai mangé dehors ce midi, voilà ce que j\'ai pris : ','Je n\'ai pas faim ce soir, je fais quoi ?','Je me suis levé tard, comment je cale mes repas ?','Je fais du sport plus tard que prévu, ça change quoi ?','J\'ai une sortie ce soir, comment je m\'organise ?'];
 function renderCoach(){
   const C=compute(), th=S.day.coach||[];
-  let h='<div class="card hero coach-hero"><div class="sub">Ton coach</div><div class="coach-title">Parle-lui comme à un coach.</div><p>Il connaît ton plan du jour, tes horaires et ta semaine. Raconte-lui un imprévu, il te dit quoi faire et peut ajuster ta journée en un geste.</p></div>';
+  let h='<div class="card hero coach-hero"><div class="sub">Ton coach</div><div class="coach-title">Parle-lui comme à un coach.</div><p>Il connaît ton plan du jour, tes horaires et ta semaine. Raconte-lui un imprévu, il te dit quoi faire et met ta journée à jour aussitôt.</p></div>';
   if(!coachUrl()){ $('#app').innerHTML=h+'<div class="card tight"><p class="sm muted" style="margin:0">Le coach est désactivé sur cet appareil.</p></div>'; return; }
   if(!th.length&&!_coachDraft) h+='<div class="card tight"><div class="over-l">Pour commencer</div>'+COACH_Q.map((q,i)=>'<button class="qrow" data-a="coachq|'+i+'"><span>'+esc(q.replace(/ : $/,'…'))+'</span><i aria-hidden="true">+</i></button>').join('')+'</div>';
   $('#app').innerHTML=h+coachCard(C);
