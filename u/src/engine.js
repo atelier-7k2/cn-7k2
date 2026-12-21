@@ -512,13 +512,10 @@ function applyBoost(meal,kcal,protUp,st){
 
 /* ---------- repas hors plan : on ajuste, on ne compense pas ---------- */
 const OFF_SIZE={leger:{n:'Léger',k:0.75},normal:{n:'Normal',k:1.1},copieux:{n:'Copieux',k:1.6},tres:{n:'Très copieux',k:2.2}};
-function offPlan(planned,size){
-  const est=planned*OFF_SIZE[size].k, sur=est-planned;
-  let mode='base', txt='Écart négligeable : dîner normal.';
-  if(sur>650){ mode='minimal'; txt='Gros écart : dîner minimal (protéine + légumes), à l\'heure prévue. Demain, retour au plan normal.'; }
-  else if(sur>250){ mode='light'; txt='Écart modéré : dîner allégé (moins de féculent, 1 c.s. d\'huile maximum), à l\'heure prévue.'; }
-  else if(sur<-150){ mode='base'; txt='Repas plus léger que prévu : dîner normal, snack autorisé si faim réelle.'; }
-  return {est:rnd(est,10),sur:rnd(sur,10),mode,txt};
+function offPlan(planned,size,kcal){   // kcal : estimation du coach quand il y en a une, sinon la taille déclarée
+  const est=kcal>0?kcal:planned*OFF_SIZE[size].k, sur=est-planned;
+  const mode=sur>650?'minimal':(sur>250?'light':'base');
+  return {est:rnd(est,10),sur:rnd(sur,10),mode,lighter:size==='leger'||sur<-150};
 }
 
 /* ---------- journée complète ---------- */
@@ -584,17 +581,22 @@ function schedule(p,ctx,T,E,now){
   const L={full:bed-220,light:bed-160,skip:bed-110,endFull:bed-205,routine:bed-60,bed};
   return {wake,bed,pd,pdPlan,pdSkip,pdGone,pdStartMax,dej,dejReco,dejGone,dejStartMax,dejHardMax,lateLunch,din,dinPlan,snack,snackReco,snackRoom,snackMini,snackMax:din-(snackMini?90:120),L,late,noPd,awake:bed-wake};
 }
-function dinnerMode(sc,ctx,T,now,off,boosted){
-  if(T&&T.din!=null) return 'done';
-  if(ctx.soiree) return 'soiree';
-  if(now>=sc.L.skip) return 'skip';
-  if(now>=sc.L.light) return 'minimal';
-  if(now>=sc.L.full) return 'light';
-  if(off&&off.mode!=='base') return off.mode;
-  if(boosted) return 'boost';
-  if(sc.lateLunch) return 'light';
-  if(ctx.faim==='peu') return 'light';
-  return 'base';
+/* une seule décision pour le dîner, avec sa raison : toutes les cartes et le coach lisent celle-ci.
+   Ordre : décision prise avec le coach, repas hors plan, sport, déjeuner tardif, faim. L'heure du coucher ne peut que réduire. */
+function dinnerDecision(sc,ctx,now,off,boosted){
+  if(ctx.soiree) return {mode:'soiree',why:''};
+  if(now>=sc.L.skip) return {mode:'skip',why:'clock'};
+  const full=boosted?'boost':'base', f=ctx.dinForce;
+  let r;
+  if(f==='normal') r={mode:full,why:'coach'};
+  else if(f==='light'||f==='minimal') r={mode:f,why:'coach'};
+  else if(off&&off.mode!=='base') r={mode:off.mode,why:'off'};
+  else if(boosted) r={mode:full,why:''};
+  else if(sc.lateLunch&&!(off&&off.lighter)) r={mode:'light',why:'late'};   // un déjeuner tardif mais léger n'empile rien : dîner normal
+  else if(ctx.faim==='peu') r={mode:'light',why:'faim'};
+  else r={mode:full,why:''};
+  const rank={base:0,boost:0,light:1,minimal:2}, clock=now>=sc.L.light?'minimal':(now>=sc.L.full?'light':null);
+  return clock&&rank[clock]>rank[r.mode]?{mode:clock,why:'clock'}:r;
 }
 
 /* ---------- sommeil ---------- */
@@ -691,6 +693,6 @@ function trend(log,p){
 
 return {pm,fm,clamp,rnd,DOW,DOW_FR,FOODS,PROT,PROT_ORDER,ORDER_L,ORDER_D,PROT_NOTE,STARCH_L,STARCH_D,VEGS,SYSTEMS,PAF,PACE,MET,SPORT_FR,INT_FR,OFF_SIZE,
   CUT_STD,CUT_UNIT,PD_FORMS,PD_ROT,pdForm,pdRot,pdFormOK,factors,mac,add,sum,has,bmi,suggestRef,targets,shares,breakfast,lunch,dinner,lighten,SNACK_STD,SNACK_SPORT,bridge,dietOK,allowed,starchOK,week,warnings,
-  KEEP,booster,applyBoost,mainStarch,cookedOf,collation,FCAP,offPlan,basePlan,total,bedAbs,schedule,dinnerMode,sleepRange,sleepPlanned,batch,trend};
+  KEEP,booster,applyBoost,mainStarch,cookedOf,collation,FCAP,offPlan,basePlan,total,bedAbs,schedule,dinnerDecision,sleepRange,sleepPlanned,batch,trend};
 })();
 if(typeof module!=='undefined') module.exports=KS;

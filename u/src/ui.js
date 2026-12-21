@@ -5,7 +5,7 @@
 (function(){
 "use strict";
 const K=KS, pm=K.pm, fm=K.fm, F=K.FOODS;
-const KEY='keystone_u_v1', VERSION='1.98';
+const KEY='keystone_u_v1', VERSION='1.99';
 /* ---------- réglages de mise sur le marché (vides = app ouverte à tous) ----------
    payUrl      : lien de paiement (ex. lien Stripe). Vide = aucun accès payant.
    price       : libellé du prix affiché, ex. « 9 € par mois ».
@@ -128,11 +128,12 @@ function compute(){
   const sc=K.schedule(p,ctx,S.day.T,S.day.E,now);
   const b=ctx.sport?K.booster(p,base.T,ctx.sport,fm(sc.dej),S.day.T.dej!=null&&!S.day.lb):null;
   let off=null;
-  if(ctx.off){ const planned=(ctx.off.meal==='dej'?base.dej:base.din).target.kcal; off=K.offPlan(planned,ctx.off.size); off.meal=ctx.off.meal; }
+  if(ctx.off){ const planned=(ctx.off.meal==='dej'?base.dej:base.din).target.kcal; off=K.offPlan(planned,ctx.off.size,ctx.off.kcal); off.meal=ctx.off.meal; }
   S.day.offSur=off?off.sur:null; S.day.offSize=off?ctx.off.size:null;      // gardé pour le bilan de la semaine
   const boosted=!!(b&&b.extra>0);
-  let mode=K.dinnerMode(sc,ctx,S.day.T,now,off&&off.meal==='dej'?off:null,boosted);
-  if(ctx.dinForce&&(mode==='base'||mode==='boost'||(mode==='light'&&ctx.dinForce==='minimal'))) mode=ctx.dinForce;   // décision prise avec le coach : elle ne fait qu'alléger, jamais l'inverse
+  /* dîner déjà commencé : on garde la version décidée à l'heure où il a commencé, les quantités ne changent pas en cours de repas */
+  const tdin=S.day.T.din, dec=K.dinnerDecision(sc,ctx,tdin!=null?tdin:now,off&&off.meal==='dej'?off:null,boosted);
+  const dm=tdin!=null&&dec.mode==='skip'?'minimal':dec.mode, mode=tdin!=null?'done':dec.mode;
   let dej=base.dej, din=base.din;
   if(boosted){ dej=K.applyBoost(dej,b.add.dej,b.prot==='dej',K.mainStarch(p,'dej')); din=K.applyBoost(din,b.add.din,b.prot==='din',K.mainStarch(p,'din')); }
   /* ce qui se mange autour de la séance : compté dans le total du jour */
@@ -140,9 +141,9 @@ function compute(){
   if(boosted){ if(b.pre) around.push({food:'banana',g:b.pre,role:'fix'}); if(b.snack) K.SNACK_SPORT(p).forEach(i=>around.push(i)); if(b.recov) around.push({food:K.has(p,'milk')?'soyyog':'skyr',g:150,role:'prot'}); }
   if(ctx.faim==='forte'&&dej.type==='ks'&&!(dej.boost&&dej.boost.protG)) dej=K.applyBoost(dej,0,true);
   let dinShown=din;
-  if(mode==='light') dinShown=K.lighten(base.din,'light'); else if(mode==='minimal') dinShown=K.lighten(base.din,'minimal');
+  if(dm==='light') dinShown=K.lighten(base.din,'light'); else if(dm==='minimal') dinShown=K.lighten(base.din,'minimal');
   const kcal=base.T.kcal+(boosted?b.extra:0);
-  return {p,d,now,ctx,base,sc,b,boosted,off,mode,dej,din,dinShown,kcal,around,col:base.col};
+  return {p,d,now,ctx,base,sc,b,boosted,off,mode,dm,dmWhy:dec.why,dej,din,dinShown,kcal,around,col:base.col};
 }
 
 /* ============================================================
@@ -442,21 +443,30 @@ function tableTips(C,k,running){
     :['Tout est prêt et sur la table avant la première bouchée, assaisonnement compris.','Téléphone hors de portée pendant le repas.','Pointe la fin dès la dernière bouchée, pas après être resté à table.'];
   return '<div class="tips"><div class="over-l">Trois gestes à table</div>'+(slow?'<p>Tu mets en général <b>'+gap(m)+'</b> pour ce repas. Pour le raccourcir sans manger plus vite, ce sont ces trois gestes qui comptent. Un repère pratique : 30 à 35 min, sans te presser.</p>':'')+'<ol>'+tips.map(t=>'<li>'+t+'</li>').join('')+'</ol></div>';
 }
+/* la raison de la version du dîner : un seul texte, repris par la carte du dîner, celle du repas hors plan et le coach */
+function dinWhy(C){ const o=C.off&&C.off.meal==='dej'?C.off:null, sc=C.sc, m=C.dm, w=C.dmWhy;
+  const lunch=o?'Ton déjeuner hors plan est compté : ≈ '+nf(o.est)+' kcal, soit '+(o.sur>=0?'+':'−')+nf(Math.abs(o.sur))+' kcal par rapport au plan. ':'';
+  if(m==='soiree') return lunch+'Ce soir, ta soirée compte comme ton dîner.';
+  if(m==='skip') return lunch+'Ton coucher est trop proche : pas de dîner ce soir.';
+  if(m==='minimal') return lunch+(w==='clock'?'Trop près du coucher pour un vrai repas : dîner minimal, protéine et légumes seulement.':w==='coach'?'Décision prise avec le coach : dîner minimal, protéine et légumes seulement.':'Gros écart : dîner minimal, protéine et légumes seulement. Demain, retour au plan normal.');
+  if(m==='light') return lunch+(w==='clock'?'Ton coucher approche : dîner allégé, moins de féculent et de gras pour protéger ton sommeil.':w==='coach'?'Décision prise avec le coach : dîner allégé, moins de féculent et de gras, protéine et légumes intacts.':w==='late'?'Ton déjeuner a fini tard : dîner allégé au lieu de le décaler, pour ne pas empiler la digestion.':w==='faim'?'Peu de faim aujourd\'hui : dîner allégé, protéine intacte.':'Écart modéré : dîner allégé, moins de féculent et de gras.');
+  if(!o) return w==='coach'?'Décision prise avec le coach : dîner normal, portions complètes.':'';
+  const snack=!C.col&&S.day.T.snack==null&&S.day.T.din==null&&(sc.snackRoom||sc.snackMini)&&C.now<=sc.snackMax?' Snack possible si tu as vraiment faim.':'';
+  return lunch+(m==='boost'?'Dîner de récupération complet ce soir, comme prévu avec ton sport.':w==='coach'?'Décision prise avec le coach : dîner normal, portions complètes.':o.lighter?'Repas plus léger que prévu : dîner normal, portions complètes.':'Écart négligeable : dîner normal, portions complètes.')+snack; }
 function mealCard(C,k){
   const now=C.now, sc=C.sc;
   const names={pd:'Petit-déjeuner',dej:'Déjeuner',din:'Dîner'}, ics={pd:'',dej:'',din:''};
   const m=k==='pd'?C.base.pd:(k==='dej'?C.dej:C.dinShown), t=sc[k];
   const running=S.day.T[k]!=null&&S.day.E[k]==null;
-  const c={tone:'go',primary:true,ic:ics[k],title:names[k],when:running?'en cours':(now<t-5?'dans '+gap(t-now):'maintenant'),lines:[],html:'',btn:running?['tap|'+k,'J\'ai terminé']:['tap|'+k,'Je commence']};
+  const c={meal:k,tone:'go',primary:true,ic:ics[k],title:names[k],when:running?'en cours':(now<t-5?'dans '+gap(t-now):'maintenant'),lines:[],html:'',btn:running?['tap|'+k,'J\'ai terminé']:['tap|'+k,'Je commence']};
   if(running){ c.tone='adjust'; c.lines.push('À table depuis <b>'+gap(now-S.day.T[k])+'</b>. '+((C.ctx.dur&&C.ctx.dur[k]>25)?'Prends ton temps, petites bouchées : manger lentement joue pour toi.':'Vise au moins 15 à 20 min, petites bouchées.')+' Appuie quand tu as fini.'); }
   if(m.type==='own'||m.type==='free'){
     c.lines.push(m.type==='free'?'<b>Repas libre cadré.</b> Ce que tu veux, où tu veux, sans culpabilité. Repère : ≈ '+nf(m.target.kcal*1.3)+' kcal, une vraie source de protéines, tu t\'arrêtes à satiété.':'<b>Repas hors système.</b> Repère : ≈ '+nf(m.target.kcal)+' kcal et '+nf(m.target.p)+' g de protéines.');
     if(m.type==='own') c.lines.push(k==='pd'?'Garde des protéines ('+[K.dietOK('egg',C.p)?'œufs':'',K.has(C.p,'milk')?'yaourt de soja':'skyr, fromage blanc'].filter(Boolean).join(', ')+') et évite le sucré seul : c\'est lui qui crée le creux de 11 h.':ownGuide(C.p));
     return c;
   }
-  if(k==='din'&&C.mode==='light'){ c.tone='adjust'; c.title='Dîner allégé'; c.why=C.ctx.dinForce==='light'&&!(C.off&&C.off.mode==='light')?'Décision prise avec le coach : moins de féculent et de gras ce soir, protéine et légumes intacts.':C.off&&C.off.mode==='light'?C.off.txt:(sc.lateLunch?'Ton déjeuner a fini tard : on allège le dîner au lieu de le décaler, pour ne pas empiler la digestion.':(C.ctx.faim==='peu'?'Peu de faim aujourd\'hui : version allégée, protéine intacte.':'Ton coucher approche : moins de féculent et de gras pour protéger ton sommeil.')); }
-  if(k==='din'&&C.mode==='minimal'){ c.tone='adjust'; c.title='Dîner minimal'; c.why=C.ctx.dinForce==='minimal'&&!(C.off&&C.off.mode==='minimal')?'Décision prise avec le coach : protéine et légumes seulement ce soir.':C.off&&C.off.mode==='minimal'?C.off.txt:'Trop près du coucher pour un vrai repas : protéine et légumes seulement.'; }
-  if(k==='din'&&C.mode==='boost'){ c.tone='boost'; c.title='Dîner de récupération'; }
+  if(k==='din'&&(C.dm==='light'||C.dm==='minimal')){ c.tone='adjust'; c.title=C.dm==='light'?'Dîner allégé':'Dîner minimal'; c.why=dinWhy(C); }
+  if(k==='din'&&C.dm==='boost'){ c.tone='boost'; c.title='Dîner de récupération'; }
   c.html=groupedHTML(k,m)+macroHTML(m.mac)+tableTips(C,k,running);
   if(m.boost&&(m.boost.g||m.boost.protG)) c.lines.push((C.boosted?'Booster inclus : ':'Faim forte : ')+(m.boost.g?'+'+qty({food:m.boost.food,g:m.boost.g,role:'starch'}).replace(/<small>.*<\/small>/,'')+' de '+F[m.boost.food].n.toLowerCase():'')+(m.boost.g&&m.boost.protG?' et ':'')+(m.boost.protG?'protéine en portion pleine':'')+'.');
   const pr=m.items.find(i=>i.role==='prot'&&K.PROT[i.food]);
@@ -465,7 +475,7 @@ function mealCard(C,k){
   if(k==='dej') c.lines.push('<span class="sm muted">Commence par les crudités. Assaisonne au moment de manger : huile, citron, herbes, sel léger.</span>');
   const rub=k==='din'&&pr&&dinRub(pr.food);
   if(rub) c.lines.push('<span class="sm">'+spiceLine(C.d,pr.food==='egg'?'omelette':pr.food,true)+'</span>');
-  if(k==='din'&&m.sauce&&C.mode!=='minimal') c.lines.push('<span class="sm muted">Sauce froide sur la protéine chaude : '+(rub?'nature, avec un trait de citron. Le goût du jour est déjà sur la protéine':(pr&&isSea(pr.food)?fishSauce(K.week(C.p),C.d,pr.food):m.sauce))+'.</span>');
+  if(k==='din'&&m.sauce&&C.dm!=='minimal') c.lines.push('<span class="sm muted">Sauce froide sur la protéine chaude : '+(rub?'nature, avec un trait de citron. Le goût du jour est déjà sur la protéine':(pr&&isSea(pr.food)?fishSauce(K.week(C.p),C.d,pr.food):m.sauce))+'.</span>');
   if(k==='pd'&&m.kind==='oeufs') c.lines.push('<span class="sm muted">Smoothie : lait végétal, protéine, banane, myrtilles, lin. Le reste à côté.</span>');
   return c;
 }
@@ -513,7 +523,10 @@ function decide(C){
       L.push('Hydratation : 500 ml d\'eau dans l\'heure qui précède, sel un peu plus généreux si tu transpires beaucoup.');
       cards.push({tone:'boost',ic:'',title:'Booster du jour : +'+nf(b.extra)+' kcal',when:fm(pm(s.time))+' · '+gap(s.dur),lines:L,why:'Dépense estimée de la séance : ≈ '+nf(b.net)+' kcal. On en remplace '+(p.goal==='prise'?'la totalité':'la part qui convient à ton objectif')+', surtout en glucides autour de l\'effort.'}); }
   }
-  if(C.off&&T.din==null) cards.push({tone:'adjust',ic:'',title:'Repas hors plan pris en compte',lines:['Estimation : ≈ '+nf(C.off.est)+' kcal, soit '+(C.off.sur>=0?'+':'')+nf(C.off.sur)+' kcal par rapport au plan.',C.off.meal==='dej'?C.off.txt:'Demain : retour au plan normal, sans compensation.'],why:'On ajuste le repas suivant, on ne saute rien et on ne « rattrape » pas le lendemain. Ce qui compte, c\'est la tendance sur 2 à 3 semaines.'});
+  /* repas hors plan : une seule consigne à l'écran. Si la carte du dîner est affichée, elle la porte ; sinon une carte à part dit la même chose. */
+  if(C.off&&C.off.meal==='dej'){ const dc=cards.find(c=>c.meal==='din');
+    if(dc) dc.why=dinWhy(C);
+    else if(T.din==null&&C.mode!=='skip') cards.push({tone:'adjust',ic:'',title:'Repas hors plan pris en compte',lines:[dinWhy(C)],why:'On ajuste le repas suivant, on ne saute rien et on ne « rattrape » pas le lendemain. Ce qui compte, c\'est la tendance sur 2 à 3 semaines.'}); }
   { const w=windOf(p), W=sc.bed-w;
     if(now>=sc.wake-10&&now<=sc.wake+90) cards.push({tone:'sleep',over:'Lumière du matin',ic:'',title:'Lumière du jour avant '+fm(sc.wake+60),lines:['<b>10 à 20 min dehors</b> dans l\'heure qui suit ton réveil, sans lunettes de soleil. Ciel couvert : compte 30 min.','Il fait encore nuit : allume fort à l\'intérieur, et sors dès que le jour est levé. Derrière une vitre, l\'effet est bien plus faible.'],why:(p.recal?'Tu es en recalage : c\'est ton meilleur allié. ':'')+'La lumière du matin avance l\'horloge interne : tu t\'endors plus facilement le soir. L\'effet est bien établi, les durées sont des repères.'});
     if(now>=W-45&&now<sc.bed+45&&!(C.ctx.soiree&&now<W)) cards.push({tone:'sleep',over:'Retour au calme',ic:'',title:now<W?'Retour au calme à '+fm(W):(now<sc.bed?'Retour au calme, maintenant':'Au lit'),when:w+' min avant le coucher',lines:now>=sc.bed?['Il est l\'heure de ton coucher. Écrans coupés, lumière éteinte : chaque quart d\'heure gagné ce soir se retrouve demain matin.']:windSteps(w,sc.bed),why:'La lumière vive et les écrans le soir retardent l\'endormissement. Une routine identique chaque soir donne au corps le signal que la journée est finie.'}); }
@@ -558,7 +571,7 @@ function schedRow(C,k,label,sub){
   kc=Math.round(mkc/10)*10, pc=kc&&C.kcal?Math.round(kc/C.kcal*100):0;
   let cost='';
   if(kc&&pc){ if(gone) cost='<span class="cost lost">−'+nf(kc)+' kcal, soit '+pc+' % de l\'énergie de ta journée. On ne compense pas.</span>';
-    else if((S.day.adj||{})[k]==null&&C.off&&C.off.meal===k&&C.off.est){ cost='<span class="cost'+(st==='done'?' got':'')+'">hors plan · environ '+nf(C.off.est)+' kcal · '+Math.round(C.off.est/C.kcal*100)+' % de ta journée</span><span class="cost">estimation d\'après la taille déclarée, au lieu de '+nf(kc)+' kcal prévues</span>'; }
+    else if((S.day.adj||{})[k]==null&&C.off&&C.off.meal===k&&C.off.est){ cost='<span class="cost'+(st==='done'?' got':'')+'">hors plan · environ '+nf(C.off.est)+' kcal · '+Math.round(C.off.est/C.kcal*100)+' % de ta journée</span><span class="cost">estimation '+(C.ctx.off.kcal?'du coach':'d\'après la taille déclarée')+', au lieu de '+nf(kc)+' kcal prévues</span>'; }
     else { const ad=(S.day.adj||{})[k];
       cost=ad!=null&&S.day.T[k]!=null?'<span class="cost got">environ '+nf(ad)+' kcal · '+Math.round(ad/C.kcal*100)+' % de ta journée</span><span class="cost">au lieu de '+nf(kc)+' kcal prévues · corrigé avec le coach. On ne compense pas.</span>'
         :'<span class="cost'+(st==='done'?' got':'')+'">'+nf(kc)+' kcal · '+pc+' % de ta journée</span>'; } }
@@ -631,13 +644,14 @@ function coachContext(C){
   L.push('Profil : '+(p.sex==='f'?'femme':'homme')+', '+p.age+' ans, '+p.height+' cm, '+p.weight+' kg, poids visé '+T.ref+' kg. Objectif : '+({perte:'perdre du gras',maintien:'maintenir',prise:'prendre du muscle'})[p.goal]+'. Régime : '+({omni:'tout',noporc:'sans porc',pesc:'sans viande',vege:'végétarien'})[p.diet||'omni']+((p.allergies||[]).length?'. Allergies : '+p.allergies.join(', '):'')+'.');
   L.push('Cible du jour : '+nf(C.kcal)+' kcal'+(C.boosted?' (booster de sport inclus)':' (hors sport)')+', protéines '+T.p+' g.');
   line('Petit-déjeuner',C.base.pd,'pd'); line('Déjeuner',C.dej,'dej'); if(C.col) line('Collation',C.col,'col'); line('Dîner ('+({base:'normal',light:'version allégée',minimal:'version minimale',boost:'récupération après sport',skip:'trop tard pour dîner',done:'déjà pris',soiree:'soirée prévue'}[C.mode]||'normal')+')',C.dinShown,'din');
+  if(C.mode!=='done') L.push('Consigne du dîner affichée en ce moment dans l\'app : '+({base:'dîner normal',boost:'dîner de récupération complet',light:'dîner allégé',minimal:'dîner minimal',skip:'pas de dîner, trop tard',soiree:'soirée'}[C.mode])+'. '+dinWhy(C));
   if(!C.col) L.push('Snack optionnel : ½ pomme + 5 amandes'+(t.snack!=null?' [pris]':'')+'.');
   const sp=C.ctx.sport; L.push(sp?'Sport déclaré aujourd\'hui : '+K.SPORT_FR[sp.type]+', '+sp.dur+' min, intensité '+K.INT_FR[sp.int]+', à '+sp.time+(C.boosted?'. Booster : +'+nf(C.b.extra)+' kcal.':'. Séance légère, pas de booster.'):'Aucun sport déclaré aujourd\'hui.');
-  if(C.ctx.off) L.push('Repas hors plan déjà déclaré : '+(C.ctx.off.meal==='dej'?'ce midi':'ce soir')+', taille '+K.OFF_SIZE[C.ctx.off.size].n.toLowerCase()+'.');
+  if(C.ctx.off) L.push('Repas hors plan déjà déclaré : '+(C.ctx.off.meal==='dej'?'ce midi':'ce soir')+', taille '+K.OFF_SIZE[C.ctx.off.size].n.toLowerCase()+(C.off?', estimation affichée ≈ '+nf(C.off.est)+' kcal':'')+'.');
   Object.keys(S.day.adj||{}).forEach(k=>{ if(MEAL_FR[k]) L.push('Correction déjà enregistrée : '+MEAL_FR[k]+' pris en partie, environ '+nf(S.day.adj[k])+' kcal réellement mangées.'); });
   if(C.ctx.soiree) L.push('Soirée ou repas social prévu ce soir.');
   L.push('Réglages du profil : objectif '+p.goal+(p.goal==='perte'?', rythme '+(p.pace||'cible'):'')+', journées '+(p.activity||'assis')+', réveil habituel '+p.wake+', coucher habituel '+p.bed+'. Protéines du plan (identifiants) : '+Object.keys(K.PROT).filter(id=>K.dietOK(id,Object.assign({},p,{dislikes:[]}))).join(', ')+'. Retirées par l\'utilisateur : '+((p.dislikes||[]).join(', ')||'aucune')+'.');
-  if(C.ctx.dinForce) L.push('Dîner déjà passé en version '+(C.ctx.dinForce==='light'?'allégée':'minimale')+' sur décision du coach.');
+  if(C.ctx.dinForce) L.push('Dîner déjà fixé en version '+({normal:'normale',light:'allégée',minimal:'minimale'}[C.ctx.dinForce])+' sur décision du coach.');
   L.push('Système : '+K.SYSTEMS[p.system].n+'. Batch de '+S.batch.days+' jours.');
   try{ const ds=Object.keys(S.log||{}).filter(d=>d<S.day.date).sort().slice(-7); if(ds.length) L.push('Jours précédents (date : repas du plan pris, repas hors plan, repas remplacés) : '+ds.map(d=>{ const x=S.log[d]||{}; return d.slice(5)+' : '+(x.meals||0)+', '+(x.off||0)+', '+(x.sw||0); }).join(' ; ')+'.'); }catch(e){}
   return L.join('\n').slice(0,6500);
@@ -645,8 +659,8 @@ function coachContext(C){
 /* ---------- décision du coach applicable d'un bouton : seules des valeurs connues passent ---------- */
 const HHMM=/^([01]\d|2[0-3]):[0-5]\d$/;
 function coachAct(a){ if(!a||typeof a!=='object') return null; const o={};
-  if(a.off&&(a.off.meal==='dej'||a.off.meal==='din')&&K.OFF_SIZE[a.off.size]) o.off={meal:a.off.meal,size:a.off.size};
-  if(a.dinner==='light'||a.dinner==='minimal') o.dinner=a.dinner;
+  if(a.off&&(a.off.meal==='dej'||a.off.meal==='din')&&K.OFF_SIZE[a.off.size]) { o.off={meal:a.off.meal,size:a.off.size}; if(Number.isFinite(a.off.kcal)&&a.off.kcal>=50&&a.off.kcal<=4000) o.off.kcal=Math.round(a.off.kcal/10)*10; }
+  if((a.dinner==='normal'||a.dinner==='light'||a.dinner==='minimal')&&!(o.off&&o.off.meal==='din')) o.dinner=a.dinner;
   if(a.fix&&['pd','dej','din'].indexOf(a.fix.meal)>=0&&Number.isFinite(a.fix.kcal)&&a.fix.kcal>=0&&a.fix.kcal<=2500) o.fix={meal:a.fix.meal,kcal:Math.round(a.fix.kcal/10)*10};
   if(a.times&&typeof a.times==='object'){ const t={}; ['pd','dej','snack','din'].forEach(k=>{ const x=a.times[k]; if(x&&HHMM.test(x.start||'')) t[k]={start:x.start,end:k!=='snack'&&HHMM.test(x.end||'')?x.end:null}; }); if(Object.keys(t).length) o.times=t; }
   if(Array.isArray(a.untake)){ const u=a.untake.filter(k=>['pd','dej','snack','din'].indexOf(k)>=0&&!(o.times&&o.times[k])); if(u.length) o.untake=u; }
@@ -662,7 +676,7 @@ function coachAct(a){ if(!a||typeof a!=='object') return null; const o={};
     if(Object.keys(q).length) o.profile=q; }
   return Object.keys(o).length?o:null; }
 const MEAL_FR={pd:'petit-déjeuner',dej:'déjeuner',snack:'snack',din:'dîner'};
-function actLabel(a){ const t=[]; if(a.off) t.push((a.off.meal==='dej'?'déjeuner':'dîner')+' hors plan, '+K.OFF_SIZE[a.off.size].n.toLowerCase()); if(a.dinner) t.push('dîner '+(a.dinner==='light'?'allégé':'minimal')+' ce soir'); if(a.fix) t.push(MEAL_FR[a.fix.meal]+' corrigé à environ '+nf(a.fix.kcal)+' kcal');
+function actLabel(a){ const t=[]; if(a.off) t.push((a.off.meal==='dej'?'déjeuner':'dîner')+' hors plan, '+K.OFF_SIZE[a.off.size].n.toLowerCase()+(a.off.kcal?' (≈ '+nf(a.off.kcal)+' kcal)':'')); if(a.dinner) t.push('dîner '+({normal:'normal',light:'allégé',minimal:'minimal'}[a.dinner])+' ce soir'); if(a.fix) t.push(MEAL_FR[a.fix.meal]+' corrigé à environ '+nf(a.fix.kcal)+' kcal');
   if(a.times) Object.keys(a.times).forEach(k=>t.push(MEAL_FR[k]+' pris à '+a.times[k].start+(a.times[k].end?', fini à '+a.times[k].end:'')));
   if(a.untake) a.untake.forEach(k=>t.push(MEAL_FR[k]+' remis à « pas encore pris »'));
   if(a.day){ const d=a.day; if(d.bedPrev) t.push('couché hier à '+d.bedPrev); if(d.wake) t.push('levé à '+d.wake); if(d.bed) t.push('coucher prévu à '+d.bed); if(d.faim) t.push('faim '+({peu:'faible',n:'normale',forte:'forte'})[d.faim]); if(d.soiree!=null) t.push(d.soiree?'soirée ce soir':'pas de soirée ce soir'); if(d.sport===false) t.push('pas de sport aujourd\'hui'); else if(d.sport) t.push(K.SPORT_FR[d.sport.type].split(' (')[0].toLowerCase()+' '+gap(d.sport.dur)+' à '+d.sport.time); }
@@ -672,27 +686,30 @@ function profAfter(q){ const d=Object.assign(obDefaults(),JSON.parse(JSON.string
   ['weight','goal','pace','activity','wake','bed'].forEach(k=>{ if(q[k]!=null) d[k]=q[k]; }); if(q.ref!=null) d.ref=q.ref; else if(q.goal&&q.goal!==S.profile.goal) d.ref='';
   d.dislikes=(d.dislikes||[]).filter(id=>!(q.restore||[]).includes(id)).concat((q.remove||[]).filter(id=>!(d.dislikes||[]).includes(id)));
   const keep=S.ob.d; S.ob.d=d; let p=null, err=''; try{ if(!bodyOK(d)) err='ce poids sort des bornes de l\'app'; else if(!goalOK(d)) err='le poids visé ne colle pas avec cet objectif'; else { p=draftProfile(); if(p.coverage!=='soir'&&!K.allowed(p,'lunch').length||p.coverage!=='midi'&&!K.allowed(p,'dinner').length){ p=null; err='il ne resterait plus de protéine pour un de tes repas'; } } }catch(e){ err='réglage impossible'; p=null; } S.ob.d=keep; return {p,err}; }
-function actCurrent(a){ const c=S.day.ctx, T=S.day.T, E=S.day.E; return (!a.off||(c.off&&c.off.meal===a.off.meal&&c.off.size===a.off.size))&&(!a.dinner||c.dinForce===a.dinner)&&(!a.fix||(S.day.adj||{})[a.fix.meal]===a.fix.kcal)
+function actCurrent(a){ const c=S.day.ctx, T=S.day.T, E=S.day.E; return (!a.off||(c.off&&c.off.meal===a.off.meal&&c.off.size===a.off.size&&(a.off.kcal==null||c.off.kcal===a.off.kcal)))&&(!a.dinner||c.dinForce===a.dinner||(a.dinner==='normal'&&!a.off&&!c.dinForce&&['base','boost'].includes(compute().mode)))&&(!a.fix||(S.day.adj||{})[a.fix.meal]===a.fix.kcal)
   &&(!a.times||Object.keys(a.times).every(k=>T[k]===dayMin(pm(a.times[k].start))&&(a.times[k].end==null||E[k]===dayMin(pm(a.times[k].end)))))&&(!a.untake||a.untake.every(k=>T[k]==null))
   &&(!a.day||Object.keys(a.day).every(k=>k==='sport'?(a.day.sport===false?!c.sport:JSON.stringify(c.sport)===JSON.stringify(a.day.sport)):c[k]===a.day[k]))
   &&(!a.profile||(['weight','ref','goal','pace','activity','wake','bed'].every(k=>a.profile[k]==null||S.profile[k]===a.profile[k])&&(a.profile.remove||[]).every(id=>(S.profile.dislikes||[]).includes(id))&&(a.profile.restore||[]).every(id=>!(S.profile.dislikes||[]).includes(id)))); }
 /* ce qui s'applique sans bouton : les faits et réglages du jour dits par l'utilisateur. Les décisions du coach sur la suite (hors plan, dîner allégé) restent à valider. */
 const actAuto=a=>!a.off&&!a.dinner&&!a.profile&&(!a.fix||S.day.T[a.fix.meal]!=null);
+/* repas hors plan déclaré après coup, sans heure : on retient l'heure prévue, pas celle de la déclaration (sinon l'app croit à un repas tardif) */
+function offStamp(k){ const sc=compute().sc, now=nowMin(), t=Math.round(Math.min(now,k==='dej'?sc.dejReco:sc.dinPlan)); S.day.T[k]=t; S.day.E[k]=t+15; return t; }
 function coachApply(i,undo){
   const m=(S.day.coach||[])[i], D=S.day; if(!m||!m.act) return; const a=m.act;
   if(undo){ if(!m.prev) return; const P=JSON.parse(m.prev); D.T=P.T; D.E=P.E; D.ctx=P.ctx; D.adj=P.adj; D.lb=P.lb; D.rhOk=P.rhOk; if(P.profile){ S.profile=P.profile; D.swap=P.swap; } delete m.prev; m.done=0; S.notice=null; return; }
   if(a.times){ const fut=Object.keys(a.times).filter(k=>dayMin(pm(a.times[k].start))>nowMin()+5); if(fut.length){ S.notice='Rien n\'a été modifié : '+fut.map(k=>MEAL_FR[k]+' à '+a.times[k].start).join(', ')+', cette heure n\'est pas encore passée.'; m.act=null; return; } }
   let np=null; if(a.profile){ const r=profAfter(a.profile); if(!r.p){ S.notice='Changement de profil non appliqué : '+r.err+'. Rien n\'a été modifié.'; return; } np=r.p; }
-  m.prev=JSON.stringify(Object.assign({T:D.T,E:D.E,ctx:D.ctx,adj:D.adj||{},lb:D.lb,rhOk:D.rhOk},np?{profile:S.profile,swap:D.swap||{}}:{})); const c=D.ctx, now=nowMin();
+  m.prev=JSON.stringify(Object.assign({T:D.T,E:D.E,ctx:D.ctx,adj:D.adj||{},lb:D.lb,rhOk:D.rhOk},np?{profile:S.profile,swap:D.swap||{}}:{})); const c=D.ctx, now=nowMin(); let est=null;
   if(np){ const old=S.profile; S.profile=np; if(old.wake!==np.wake&&c.wake===old.wake) c.wake=np.wake; if(old.bed!==np.bed&&c.bed===old.bed) c.bed=np.bed; if(a.profile.remove||a.profile.restore) D.swap={}; }
-  if(a.off){ const k=a.off.meal; c.off={meal:k,size:a.off.size}; if(D.T[k]==null){ D.T[k]=now; D.E[k]=now+15; } }
+  if(a.off){ const k=a.off.meal; c.off=Object.assign({},a.off); delete c.dinForce; if(D.T[k]==null) est=offStamp(k); }
+  if(a.day&&a.day.faim&&c.dinForce==='normal') delete c.dinForce;
   if(a.dinner) c.dinForce=a.dinner;
   if(a.fix){ D.adj=D.adj||{}; D.adj[a.fix.meal]=a.fix.kcal; }
   if(a.day){ const d=a.day; ['wake','bed','bedPrev','faim','soiree'].forEach(k=>{ if(d[k]!=null) c[k]=d[k]; }); if(d.sport===false) c.sport=null; else if(d.sport) c.sport=Object.assign({},d.sport); if(d.wake||d.bed||d.bedPrev) D.rhOk=1; }
   if(a.untake) a.untake.forEach(k=>{ delete D.T[k]; delete D.E[k]; if(D.adj) delete D.adj[k]; });
   if(a.times) Object.keys(a.times).forEach(k=>{ const x=a.times[k], st=dayMin(pm(x.start)), en=x.end?dayMin(pm(x.end)):null; if(st>now+5) return; D.T[k]=st; if(k!=='snack'){ if(en!=null&&en>st&&en<=now+5) D.E[k]=en; else if(en==null&&D.E[k]!=null&&D.E[k]>st){} else delete D.E[k]; if(k==='dej') D.lb=!!c.sport; } });
   (D.coach||[]).forEach((x,j)=>{ if(j!==i&&x.done){ x.done=0; delete x.prev; } });
-  m.done=1; S.notice=(a.profile?'C\'est appliqué : ':'Ta journée est à jour : ')+actLabel(a)+'. '+(a.off?'L\'écart est compté dans ton Suivi.':'')+(a.profile?'Ton plan est recalculé'+(a.profile.goal&&S.profile.goal!=='maintien'?', poids visé '+String(S.profile.ref).replace('.',',')+' kg':'')+'.':'');
+  m.done=1; S.notice=(a.profile?'C\'est appliqué : ':'Ta journée est à jour : ')+actLabel(a)+'. '+(a.off?'L\'écart est compté dans ton Suivi.'+(est!=null&&!(a.times&&a.times[a.off.meal])?' Heure du repas supposée : '+fm(est)+'. Corrige-la dans « Tes horaires » si besoin.':''):'')+(a.profile?'Ton plan est recalculé'+(a.profile.goal&&S.profile.goal!=='maintien'?', poids visé '+String(S.profile.ref).replace('.',',')+' kg':'')+'.':'');
 }
 function actHTML(m,i){ if(!m.act) return ''; const a=m.act;
   if(m.done) return '<p class="sm" style="margin:-2px 0 8px"><b>Appliqué à ta journée</b> <span class="muted">· '+actLabel(a)+'</span> · <a href="#" data-a="coachapply|'+i+'|undo">Annuler</a></p>';
@@ -765,8 +782,8 @@ async function coachSend(){
   try{
     const r=await fetch(coachUrl()+'/coach',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({uid:S.uid,message:msg,context:coachContext(compute()),history:th.slice(-6).map(m=>({role:m.role,content:m.content.slice(0,1900)}))})});
     const j=await r.json().catch(()=>({}));
-    if(r.ok&&j.reply){ th.push({role:'user',content:msg},Object.assign({role:'assistant',content:j.reply},coachAct(j.action)?{act:coachAct(j.action)}:{})); if(th.length>20) th.splice(0,th.length-20); _coachDraft=''; { const li=th.length-1, la=th[li].act; if(la&&actAuto(la)&&!actCurrent(la)) coachApply(li); } S.day.coachView='last'; if(j.left!=null) S.day.coachLeft=j.left; }
     if(j.monthLeft!=null) S.coachMonth={m:new Date().toISOString().slice(0,7),left:j.monthLeft};
+    if(r.ok&&j.reply){ th.push({role:'user',content:msg},Object.assign({role:'assistant',content:j.reply},coachAct(j.action)?{act:coachAct(j.action)}:{})); if(th.length>20) th.splice(0,th.length-20); _coachDraft=''; { const li=th.length-1, la=th[li].act; if(la&&actAuto(la)&&!actCurrent(la)) coachApply(li); } S.day.coachView='last'; if(j.left!=null) S.day.coachLeft=j.left; }
     else { _coachErr=j.message||'Le coach n\'a pas pu répondre. Réessaie dans un instant.'; if(j.error==='limit'||j.error==='month') S.day.coachLeft=0; }
   }catch(e){ _coachErr='Pas de connexion au coach. Ton plan reste valable : vérifie ta connexion et réessaie.'; }
   _coachBusy=false; save(); render();
@@ -1923,9 +1940,9 @@ document.addEventListener('click',ev=>{
     case 'cfgadopt': if(_cfgPrev&&K.SYSTEMS[_cfgPrev]){ const k=cfgKpi(nextProf()); _cfgUndo={k,next:S.next?JSON.parse(JSON.stringify(S.next)):null,from:S.nextFrom,msg:'Système '+K.SYSTEMS[_cfgPrev].n+' pour ton prochain batch'}; setNext('system',_cfgPrev); } _cfgPrev=null; break;
     case 'cfgundo': if(_cfgUndo){ S.next=_cfgUndo.next; S.nextFrom=_cfgUndo.from; } _cfgUndo=null; break;
     case 'cfgreset': S.next=null; S.nextFrom=null; _cfgUndo=null; _cfgPrev=null; break;
-    case 'set': setPath(a[1],a[2]); break;
+    case 'set': setPath(a[1],a[2]); if(a[1]==='day.ctx.faim'&&S.day.ctx.dinForce==='normal') delete S.day.ctx.dinForce; break;
     case 'setn': setPath(a[1],+a[2]); if(a[1]==='batch.days') S.batch.sessions=Math.min(S.batch.sessions,+a[2]); break;
-    case 'off': { const c=S.day.ctx; if(a[1]==='offmeal'){ c.off=a[2]?{meal:a[2],size:(c.off&&c.off.size)||'copieux'}:null; if(a[2]&&S.day.T[a[2]]==null){ S.day.T[a[2]]=nowMin(); S.day.E[a[2]]=nowMin()+15; } } else if(c.off) c.off.size=a[2]; break; }
+    case 'off': { const c=S.day.ctx; delete c.dinForce; if(a[1]==='offmeal'){ c.off=a[2]?{meal:a[2],size:(c.off&&c.off.size)||'copieux'}:null; if(a[2]&&S.day.T[a[2]]==null) offStamp(a[2]); } else if(c.off){ c.off.size=a[2]; delete c.off.kcal; } break; }
     case 'step': { const ks=a[1].split('.'); const cur=S[ks[0]][ks[1]]||0; S[ks[0]][ks[1]]=K.clamp(cur+(+a[2]),0,ks[1]==='sessions'?S.batch.days:99); break; }
     case 'mealday': S.mealDay=+a[1]; break;
     case 'shopreset': S.batch.checked={}; break;

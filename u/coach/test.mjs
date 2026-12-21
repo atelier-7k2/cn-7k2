@@ -70,6 +70,8 @@ console.log("coach service : tous les tests passent");
 /* décision exploitable par l'app : extraite, validée, retirée du texte */
 { assert.deepEqual(splitAction('Ok.\n<app>{"off":{"meal":"din","size":"copieux"},"dinner":null}</app>'), { reply: "Ok.", action: { off: { meal: "din", size: "copieux" } } });
   assert.deepEqual(splitAction('Ok.\n<app>{"off":null,"dinner":"light"}</app>\n'), { reply: "Ok.", action: { dinner: "light" } });
+  assert.deepEqual(splitAction('Ok.\n<app>{"off":{"meal":"dej","size":"leger","kcal":402.4},"dinner":"normal"}</app>'), { reply: "Ok.", action: { off: { meal: "dej", size: "leger", kcal: 402 }, dinner: "normal" } });
+  assert.deepEqual(splitAction('Ok.\n<app>{"off":{"meal":"dej","size":"leger","kcal":99999},"dinner":null}</app>'), { reply: "Ok.", action: { off: { meal: "dej", size: "leger" } } });
   assert.deepEqual(splitAction('Ok.\n<app>{"off":null,"dinner":null}</app>'), { reply: "Ok.", action: null });
   assert.deepEqual(splitAction('Ok.\n<app>{"off":{"meal":"x","size":"enorme"},"dinner":"skip","evil":"<script>"}</app>'), { reply: "Ok.", action: null });
   assert.deepEqual(splitAction('Ok.\n<app>pas du json</app>'), { reply: "Ok.", action: null });
