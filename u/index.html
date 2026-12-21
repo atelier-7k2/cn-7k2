@@ -1189,7 +1189,7 @@ if(typeof module!=='undefined') module.exports=KS;
 (function(){
 "use strict";
 const K=KS, pm=K.pm, fm=K.fm, F=K.FOODS;
-const KEY='keystone_u_v1', VERSION='1.90';
+const KEY='keystone_u_v1', VERSION='1.91';
 /* ---------- réglages de mise sur le marché (vides = app ouverte à tous) ----------
    payUrl      : lien de paiement (ex. lien Stripe). Vide = aucun accès payant.
    price       : libellé du prix affiché, ex. « 9 € par mois ».
@@ -2464,6 +2464,23 @@ function cfgVariety(p,W,days){
   return '<p class="sm" style="margin:0">'+t.join(' · ')+' sur '+n+' jours.</p>'+mono;
 }
 /* les choix d'une pastille, du conseillé au moins adapté */
+/* repères de santé sur la semaine entière (v1.91) : un échange peut éloigner des recommandations ; on prévient, on ne bloque pas.
+   Sources : PNNS / Santé publique France (viande hors volaille ≤ 500 g par semaine) ; ANSES (poisson 2 fois par semaine dont 1 gras, en variant espèces et lieux d'approvisionnement). */
+function weekGuide(p){
+  const W=K.week(p), cnt={}, red={g:0,n:0}, out=[];
+  W.forEach(s=>{ let pl=null; try{ pl=K.basePlan(p,s.dow); }catch(e){}
+    [['lunch',s.lunchProt,'dej'],['dinner',s.free?null:s.dinProt,'din']].forEach(([sl,id,m])=>{ if(!id) return; cnt[id]=(cnt[id]||0)+1;
+      if(id==='beef'||id==='pork'){ const it=pl&&pl[m]&&pl[m].items&&pl[m].items.find(i=>i.food===id); red.g+=it?it.g:150; red.n++; } }); });
+  if(red.g>500) out.push({k:'red',t:'Viande rouge : environ '+nf(g10(red.g))+' g sur la semaine. Le repère de santé publique est de 500 g au plus, volaille non comprise.'});
+  const fish=Object.keys(cnt).filter(id=>K.PROT[id]&&K.PROT[id].t.indexOf('fish')>=0&&id!=='tuna');
+  fish.forEach(id=>{ if(cnt[id]>=3) out.push({k:'fish-'+id,t:sn(id)+' '+cnt[id]+' fois dans la semaine. Le repère : du poisson 2 fois par semaine, dont 1 gras, en variant les espèces. Au-delà, alterne avec un autre poisson.'}); });
+  const fat=fish.filter(id=>K.PROT[id].t.indexOf('fatty')>=0).reduce((a,id)=>a+cnt[id],0);
+  if(fat>=3&&!fish.some(id=>K.PROT[id].t.indexOf('fatty')>=0&&cnt[id]>=3)) out.push({k:'fatty',t:'Poisson gras '+fat+' fois dans la semaine. Le repère : 1 fois par semaine suffit, en variant les espèces.'});
+  Object.keys(cnt).forEach(id=>{ const din=W.filter(s=>!s.free&&s.dinProt===id).length; if(din>=4&&!(K.PROT[id].t.indexOf('fish')>=0)) out.push({k:'var-'+id,t:sn(id)+' '+din+' soirs sur 7 : moins de variété que conseillé. Varier les protéines du soir aide à couvrir tous les micronutriments et évite la lassitude.'}); });
+  return out;
+}
+/* seulement ce que tes échanges ajoutent, par rapport au système tel que conseillé */
+function swapGuide(p){ const g0=weekGuide(Object.assign({},p,{rot:null})); return weekGuide(p).filter(w=>!g0.some(x=>x.k===w.k)); }
 function cfgOptions(p,key){
   const [kind,orig]=key.split('.'), rot=p.rot||{}, W=K.week(p);
   const set=(over)=>Object.assign({},p,over);
@@ -2487,11 +2504,13 @@ function cfgSheet(p){
   const where=days.filter(d=>{ const s=W[d]; return kind==='L'?s.lunchOrig===orig:kind==='D'?(!s.free&&s.dinOrig===orig):kind==='V'?(!s.free&&s.vegOrig===orig):true; });
   const firstD=where[0], meal=(kind==='L'||kind==='SL')?'dej':'din';
   const scope=kind==='SL'||kind==='SD'?O.scope:O.scope+' · '+where.length+' repas de ton batch ('+where.map(d=>K.DOW[d].toLowerCase()).join(', ')+')';
+  const G0=weekGuide(p);
   const rows=O.list.map(o=>{
     let q=''; try{ const m=K.basePlan(o.p,firstD)[meal]; const it=m&&m.items&&m.items.find(i=>i.food===o.id); if(it) q=cfgQ(it)+' par repas'; }catch(e){}
     const kd=o.id===O.cur?'':cfgDelta(k0,cfgKpi(o.p));
     const lunchClash=kind==='D'&&where.some(d=>W[d].lunchProt===o.id), dinClash=kind==='L'&&where.some(d=>W[d].dinProt===o.id&&!W[d].free);
-    const warn=o.off||(lunchClash?'déjà au déjeuner ces jours-là':dinClash?'déjà au dîner certains de ces jours':'');
+    const nw=o.id===O.cur?[]:weekGuide(o.p).filter(w=>!G0.some(x=>x.k===w.k));
+    const warn=o.off||(lunchClash?'déjà au déjeuner ces jours-là':dinClash?'déjà au dîner certains de ces jours':'')||(nw.length?'Moins conseillé : '+nw.map(w=>w.t.split('.')[0].toLowerCase()).join(' ; '):'');
     return '<button class="opt sw'+(o.id===O.cur?' on':'')+(o.off?' dis':'')+'" '+(o.off?'disabled':'data-a="cfgpick|'+_cfg+'|'+o.id+'"')+'>'+(o.rec?'<span class="tag">Conseillé</span>':'')+'<b>'+esc(o.name)+(q?' <em>'+q+'</em>':'')+'</b><span>'+esc(o.note||'')+'</span>'+(warn||kd?'<span class="swd">'+(warn?'<i class="w">'+warn+'</i>':'')+(kd&&!o.off?kd:'')+'</span>':'')+'</button>';
   }).join('');
   return '<div class="sheet-bg" data-a="cfgclose"></div><div class="sheet" role="dialog" aria-label="Remplacer '+esc(O.title)+'"><div class="sheet-h"><div><div class="over">'+esc(scope)+'</div><h2 style="margin:4px 0 0">Remplacer : '+esc(O.title)+'</h2></div><button class="sheet-x" data-a="cfgclose" aria-label="Fermer">'+IC('<path d="M6 6l12 12M18 6L6 18"/>')+'</button></div>'+
@@ -2512,7 +2531,7 @@ function cfgCard(){
     :(_cfgUndo?'<div class="cfgbar soft"><div><b>'+esc(_cfgUndo.msg)+'</b><span>'+cfgDelta(_cfgUndo.k,k)+'. Courses et boîtes du prochain batch à jour.</span></div><button class="btn sm" data-a="cfgundo">Annuler</button></div>':'');
   return '<div class="card cfg" id="sec-cfg"><div class="over">Composer</div><h2 style="margin-top:4px">Ton prochain batch en un coup d\'œil</h2>'+when+sys+kpi+cfgVariety(q,W,days)+
     '<div class="legend"><span><i style="background:'+CAT_C.prot+'"></i>Protéine</span><span><i style="background:'+CAT_C.legume+'"></i>Légumineuse</span><span><i style="background:'+CAT_C.starch+'"></i>Féculent</span><span><i style="background:'+CAT_C.veg+'"></i>Légumes</span></div>'+
-    bar+'<div class="pgrid n'+days.length+(p.coverage!=='both'?' one':'')+(prev?' prev':'')+'">'+cells+'</div>'+
+    bar+(G=>G.length?'<div class="banner warn cfgguide"><span></span><div><b>Pas optimal pour ta santé</b>'+G.map(w=>'<br>'+esc(w.t)).join('')+'<br><span class="muted">Tu restes libre : l\'échange vaut pour le prochain batch. Touche l\'aliment concerné pour revenir au conseillé.</span></div></div>':'')(swapGuide(q))+'<div class="pgrid n'+days.length+(p.coverage!=='both'?' one':'')+(prev?' prev':'')+'">'+cells+'</div>'+
     '<p class="sm muted" style="margin:12px 0 0">'+(prev?'Les pastilles entourées changent avec ce système. Rien n\'est modifié tant que tu n\'as pas adopté, et seulement à partir du prochain batch.':'Touche un aliment pour l\'échanger : le meilleur choix est en tête, et tout se recalcule (quantités, boîtes, courses du prochain batch). Le petit-déjeuner ne fait pas partie du batch.')+' Poids cuits, protéines en poids cru.</p></div>'+(prev?'':cfgSheet(p));
 }
 function cfgPick(key,id){
