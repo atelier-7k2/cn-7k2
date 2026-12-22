@@ -1122,6 +1122,12 @@ function total(plan){ let s=Z(); ['pd','dej','col','din'].forEach(k=>{ if(plan[k
 
 /* ---------- horaires : matin ancré sur le réveil, soir ancré sur le coucher ---------- */
 function bedAbs(b){ const x=pm(b); return x<720?x+1440:x; }
+/* heure de déjeuner conseillée : jamais moins de 3 h 30 après le petit-déjeuner ; pour un lève-tôt, 12 h 30,
+   ou le milieu entre petit-déjeuner et dîner quand le coucher est lui aussi très tôt */
+function lunchAuto(wake,bed){
+  const w=pm(wake), mid=(w+25+bedAbs(bed)-250)/2;
+  return fm(Math.max(w+235, Math.floor(Math.min(750,mid)/5)*5));
+}
 function schedule(p,ctx,T,E,now){
   T=T||{}; E=E||{};
   const wake=pm(ctx.wake), bed=bedAbs(ctx.bed), D=15;
@@ -1134,7 +1140,7 @@ function schedule(p,ctx,T,E,now){
   const Dpd=(ctx.dur&&ctx.dur.pd)||D, Ddej=(ctx.dur&&ctx.dur.dej)||D;   // durée habituelle du repas quand l'app la connaît, sinon 15 min
   const pdEnd=(T.pd!=null&&E.pd!=null)?E.pd:pd+Dpd;
   const pdSkip=noPd || (T.pd==null&&late);
-  const lunchHab=pm(p.lunch||'13:00')+Math.max(0,shiftAM);
+  const lunchHab=p.fixedMeals?pm(p.lunch||'13:00')+Math.max(0,shiftAM):Math.max(pm(p.lunch||'13:00'),wake+235);   // lever plus tardif : l'écart avec le petit-déjeuner suffit, pas de décalage en bloc
   let dejPlan = pdSkip ? Math.max(wake+(noPd?150:40), noPd?lunchHab:Math.min(lunchHab,wake+40)) : Math.max(lunchHab, pd+(p.fixedMeals?150:210), pdEnd+(p.fixedMeals?135:195));   // heure imposée : écart minimal réduit à 2 h 30
   if(pdSkip&&!noPd) dejPlan=Math.max(wake+40, Math.min(lunchHab, bed-250-270));
   const pdStartMax=dejPlan-90;
@@ -1269,7 +1275,7 @@ function trend(log,p){
 
 return {pm,fm,clamp,rnd,DOW,DOW_FR,FOODS,PROT,PROT_ORDER,ORDER_L,ORDER_D,PROT_NOTE,STARCH_L,STARCH_D,VEGS,SYSTEMS,PAF,PACE,MET,SPORT_FR,INT_FR,OFF_SIZE,
   CUT_STD,CUT_UNIT,PD_FORMS,PD_ROT,pdForm,pdBase,pdRot,pdFormOK,factors,mac,add,sum,has,bmi,suggestRef,targets,shares,breakfast,lunch,dinner,lighten,SNACK_STD,SNACK_SPORT,bridge,dietOK,allowed,starchOK,week,warnings,
-  KEEP,booster,applyBoost,mainStarch,cookedOf,collation,FCAP,offPlan,basePlan,total,bedAbs,schedule,dinnerDecision,sleepRange,sleepPlanned,batch,trend};
+  KEEP,booster,applyBoost,mainStarch,cookedOf,collation,FCAP,offPlan,basePlan,total,bedAbs,lunchAuto,schedule,dinnerDecision,sleepRange,sleepPlanned,batch,trend};
 })();
 if(typeof module!=='undefined') module.exports=KS;
 
@@ -1282,7 +1288,7 @@ if(typeof module!=='undefined') module.exports=KS;
 (function(){
 "use strict";
 const K=KS, pm=K.pm, fm=K.fm, F=K.FOODS;
-const KEY='keystone_u_v1', VERSION='2.02';
+const KEY='keystone_u_v1', VERSION='2.03';
 /* ---------- réglages de mise sur le marché (vides = app ouverte à tous) ----------
    payUrl      : lien de paiement (ex. lien Stripe). Vide = aucun accès payant.
    price       : libellé du prix affiché, ex. « 9 € par mois ».
@@ -1332,10 +1338,11 @@ function recalAdvance(s){
   if(!recalLeft(p)){ p.recal=null; return; }
   if(recalDue(p)>0) return;
   const n=recalNext(p); p.wake=n.wake; p.bed=n.bed; p.recal.since=today();
-  if(!p.fixedMeals){ p.lunch=fm(pm(p.wake)+235); p.dinner=fm(K.bedAbs(p.bed)-250); }
+  if(!p.fixedMeals){ p.lunch=K.lunchAuto(p.wake,p.bed); p.dinner=fm(K.bedAbs(p.bed)-250); }
   if(!recalLeft(p)){ p.recal=null; s.notice='Recalage terminé : tu es à tes heures cibles, réveil '+p.wake+' et coucher '+p.bed+'. Garde-les aussi le week-end, c\'est la régularité qui paie.'; }
 }
 function rollover(s){
+  if(s.profile&&!s.profile.fixedMeals&&s.profile.wake&&s.profile.bed) s.profile.lunch=K.lunchAuto(s.profile.wake,s.profile.bed);   // profils enregistrés avant la v2.03 : déjeuner recalé sur la règle en vigueur
   if(!s.day||s.day.date!==today()){
     recalAdvance(s);
     if(s.day&&s.profile){ const n=['pd','dej','din'].filter(k=>s.day.T&&s.day.T[k]!=null).length; if(n||s.log[s.day.date]) s.log[s.day.date]=Object.assign({},s.log[s.day.date],{meals:n,off:s.day.ctx&&s.day.ctx.off?1:0,offSur:s.day.ctx&&s.day.ctx.off&&s.day.offSur!=null?s.day.offSur:null,slept:s.day.rhOk&&s.day.slept?s.day.slept:null,dur:(()=>{ const o={}; ['pd','dej','din'].forEach(k=>{ const t=s.day.T&&s.day.T[k], e=s.day.E&&s.day.E[k]; if(t!=null&&e!=null&&e-t>=5&&e-t<=150) o[k]=e-t; }); return Object.keys(o).length?o:null; })(),sw:Object.keys(s.day.swap||{}).filter(k=>s.day.swap[k]).length}); }
@@ -1435,8 +1442,8 @@ function draftProfile(){
   p.ref=p.goal==='maintien'?p.weight:(+d.ref||K.suggestRef(p));
   delete p.recalOn; delete p.recalTouched; delete p.recalWake; delete p.recalStep; delete p.recalEvery;
   if(d.recalOn){ const t=recalTarget(d), old=S.profile&&S.profile.recal; const ev=+d.recalEvery===3?3:1; p.recal={wake:t.wake,bed:t.bed,step:15,every:ev,since:old&&old.wake===t.wake&&old.bed===t.bed&&recalEvery(old)===ev?old.since:iso(new Date(logicalDate().getTime()-(ev-1)*86400000))}; if(!recalLeft(p)) p.recal=null; } else p.recal=null;
-  if(!p.fixedMeals){ p.lunch=fm(pm(p.wake)+235); p.dinner=fm(K.bedAbs(p.bed)-250); }
-  if(!p.lunch) p.lunch=fm(pm(p.wake)+235);
+  if(!p.fixedMeals){ p.lunch=K.lunchAuto(p.wake,p.bed); p.dinner=fm(K.bedAbs(p.bed)-250); }
+  if(!p.lunch) p.lunch=K.lunchAuto(p.wake,p.bed);
   if(!p.dinner) p.dinner=fm(K.bedAbs(p.bed)-250);
   if(!p.sport||!p.sport.type) p.sport=null;
   p.kcalAdj=(S.profile&&S.profile.kcalAdj)||0;
@@ -1584,7 +1591,7 @@ function renderOB(){
     const autoDin=fm(K.bedAbs(d.bed)-250);
     let sl=pm(d.wake)+1440-K.bedAbs(d.bed); while(sl>1440) sl-=1440;
     const r=K.sleepRange(+d.age||30);
-    const autoPd=fm(pm(d.wake)+25), autoLunch=fm(pm(d.wake)+235);
+    const autoPd=fm(pm(d.wake)+25), autoLunch=K.lunchAuto(d.wake,d.bed);
     const rcWhy=sl<r[0]*60?'Tu dors moins de '+r[0]+' h : c\'est le premier frein à la concentration.':(K.bedAbs(d.bed)>1470?'Ton coucher est après minuit et demi : te recaler te rend des matinées, souvent le créneau le plus calme pour le travail profond.':(sl>r[1]*60?'Tu passes plus de '+r[1]+' h au lit : un rythme resserré donne souvent un sommeil plus continu.':''));
     if(!d.recalTouched&&!edit) d.recalOn=!!rcWhy;
     h='<h2>Ton rythme</h2><p class="lead">Deux heures suffisent : ton réveil et ton coucher habituels. Keystone en déduit tes heures de repas.</p>'+
@@ -1597,8 +1604,8 @@ function renderOB(){
         '<div class="banner"><span></span><div>'+(n?'Cible : <b>réveil '+t.wake+', coucher '+t.bed+'</b>, soit '+gap(t.need)+' de sommeil. '+n+' palier'+(n>1?'s':'')+' de 15 min, '+(ev===1?'un par jour':'un tous les 3 jours')+' : tu y es dans <b>'+(n*ev)+' jour'+(n*ev>1?'s':'')+'</b>. Tes heures de repas suivent à chaque palier.':'Tu es déjà à ces heures : rien à recaler.')+'</div></div>'+
         '<p class="sm muted" style="margin:8px 0 0">Il n\'existe pas d\'heure idéale universelle : elle dépend de ton rythme naturel et de tes contraintes. 07:30 est une proposition, choisis la tienne. Ce qui est solidement établi : des heures régulières, 7 à 9 h de sommeil, et un décalage par petits paliers plutôt que d\'un coup. 15 min par jour passent presque inaperçues ; si un palier ne tient pas, tu le prolonges d\'un geste.</p></div>'; })():'')+
       '<div class="card tight" style="box-shadow:none"><h3 style="margin:0 0 6px">Tes heures de repas conseillées</h3><table>'+
-      '<tr><td>Petit-déjeuner</td><td class="n"><b>'+autoPd+'</b></td></tr><tr><td colspan="2" class="sm muted" style="border:none;padding-top:0">Peu après le réveil : il lance la journée sans creux en fin de matinée.</td></tr>'+
-      '<tr><td>Déjeuner</td><td class="n"><b>'+(d.fixedMeals&&d.lunch?d.lunch:autoLunch)+'</b></td></tr><tr><td colspan="2" class="sm muted" style="border:none;padding-top:0">'+(d.fixedMeals?(d.lunch&&pm(d.lunch)<pm(d.wake)+175?'Trop près du petit-déjeuner : l\'app le placera à '+fm(pm(d.wake)+175)+' au plus tôt. Conseillé : '+autoLunch+'.':'Heure que tu imposes. Conseillé : '+autoLunch+'.'):'À bonne distance du petit-déjeuner : l\'énergie reste stable jusqu\'au soir.')+'</td></tr>'+
+      '<tr><td>Petit-déjeuner</td><td class="n"><b>'+autoPd+'</b></td></tr><tr><td colspan="2" class="sm muted" style="border:none;padding-top:0">Peu après le réveil : il lance la journée.</td></tr>'+
+      '<tr><td>Déjeuner</td><td class="n"><b>'+(d.fixedMeals&&d.lunch?d.lunch:autoLunch)+'</b></td></tr><tr><td colspan="2" class="sm muted" style="border:none;padding-top:0">'+(d.fixedMeals?(d.lunch&&pm(d.lunch)<pm(d.wake)+175?'Trop près du petit-déjeuner : l\'app le placera à '+fm(pm(d.wake)+175)+' au plus tôt. Conseillé : '+autoLunch+'.':'Heure que tu imposes. Conseillé : '+autoLunch+'.'):'À une heure de repas habituelle, à bonne distance du petit-déjeuner et du dîner.')+'</td></tr>'+
       '<tr><td>Dîner</td><td class="n"><b>'+(d.fixedMeals&&d.dinner?d.dinner:autoDin)+'</b></td></tr><tr><td colspan="2" class="sm muted" style="border:none;padding-top:0">'+(d.fixedMeals?'Heure que tu imposes. Conseillé : '+autoDin+'.':'Assez tôt avant le coucher : la digestion est finie quand tu t\'endors.')+'</td></tr></table>'+
       '<p class="sm muted" style="margin:8px 0 0">Si ton réveil ou ton coucher bouge un jour, tu le dis à l\'app et les heures se recalent.</p></div>'+
       '<div class="field" style="margin-top:14px"><label>Retour au calme avant le coucher</label>'+seg('wind',[[60,'60 min · conseillé'],[30,'30 min'],[15,'15 min']],windOf(d))+'<span class="hint">À <b>'+fm(K.bedAbs(d.bed)-windOf(d))+'</b>, ta routine du soir s\'affiche, étape par étape : écrans coupés, lumière tamisée. '+(windOf(d)===60?'Une heure laisse le temps de redescendre vraiment.':(windOf(d)===30?'Correct si tes soirées sont chargées. 60 min restent le mieux.':'Le strict minimum. À réserver aux soirs où tu n\'as pas le choix.'))+' Le matin, l\'app te rappelle de prendre la lumière du jour.</span></div>'+
@@ -1852,7 +1859,7 @@ function decide(C){
   }
   else if(!sc.pdSkip&&!sc.pdGone&&T.pd==null&&T.dej==null){ cards.push(tooSoon(C,'pd')?deepCard(C,'pd'):mealCard(C,'pd')); }
   else if(T.dej==null&&!sc.dejGone){
-    if(tooSoon(C,'dej')) cards.push(Object.assign(deepCard(C,'dej',sc.pdGone?'Petit-déj non pris : la fenêtre est passée. On ne rattrape pas, le déjeuner est avancé.':(sc.pdSkip&&!sc.noPd?'Réveil tardif : pas de petit-déj aujourd\'hui.':'')),{why:'Entre deux repas, 3 à 4 h sans rien : c\'est ce qui garde ta glycémie plate et ta concentration intacte.'}));
+    if(tooSoon(C,'dej')) cards.push(Object.assign(deepCard(C,'dej',sc.pdGone?'Petit-déj non pris : la fenêtre est passée. On ne rattrape pas, le déjeuner est avancé.':(sc.pdSkip&&!sc.noPd?'Réveil tardif : pas de petit-déj aujourd\'hui.':'')),{why:'Entre deux repas, rien à grignoter : c\'est ce qui garde ta glycémie plate et ta concentration intacte.'}));
     else cards.push(mealCard(C,'dej'));
   }
   else if(T.dej==null&&sc.dejGone&&now<sc.din-90){ const br=K.bridge(p); cards.push({tone:'adjust',primary:true,ic:'',title:'Déjeuner manqué : fais le pont',lines:['On ne rattrape pas un déjeuner à cette heure. Prends ce pont maintenant, puis <b>dîner complet à '+fm(sc.din)+'</b>.'],html:itemsHTML(br.items)+macroHTML(br.mac),why:'Un déjeuner tardif s\'empilerait sur le dîner. Le pont tient la faim sans décaler ta soirée.'}); }
@@ -2209,7 +2216,7 @@ function renderNow(){
   h+='<div class="card tight"><h2 style="margin-bottom:2px">Tes horaires aujourd\'hui</h2><p class="sm muted" style="margin:0 0 4px">Touche le rond quand tu commences à manger, puis encore quand tu as fini : l\'app recale la suite de ta journée. Tu as oublié de pointer ? Saisis l\'heure réelle sous le repas.</p>'+
     schedRow(C,'pd','Petit-déj','')+schedRow(C,'dej','Déjeuner',p.coverage==='soir'?'repas libre':'')+schedRow(C,'snack',C.col?'Collation':'Snack','')+schedRow(C,'din','Dîner','')+
     '<p class="sm muted" style="margin:10px 0 0">Retour au calme à <b>'+fm(sc.bed-windOf(p))+'</b> · coucher à <b>'+fm(sc.bed)+'</b></p>'+
-    '<details style="margin-top:8px"><summary class="sm">Comment ces heures sont calculées</summary><div class="sm muted" style="margin-top:8px"><p><b>Par ordre d\'impact :</b> 1. le contenu et la quantité des repas, extras compris · 2. un rythme régulier · 3. un dîner terminé bien avant le coucher · 4. de vraies pauses entre les repas.</p><p>Le petit-déj suit ton réveil, le déjeuner garde ses distances avec lui, le snack n\'apparaît que s\'il reste assez de temps avant le dîner, et le dîner se cale sur ton coucher de ce soir.</p><p>Solide : la marge entre dîner et coucher, la régularité. Les minutes exactes sont une convention du système : un quart d\'heure d\'écart ne change rien.</p></div></details></div>';
+    '<details style="margin-top:8px"><summary class="sm">Comment ces heures sont calculées</summary><div class="sm muted" style="margin-top:8px"><p><b>Par ordre d\'impact :</b> 1. le contenu et la quantité des repas, extras compris · 2. un rythme régulier · 3. un dîner terminé bien avant le coucher · 4. de vraies pauses entre les repas.</p><p>Le petit-déj suit ton réveil, le déjeuner tombe à une heure de repas habituelle, à bonne distance du petit-déj et du dîner, le snack n\'apparaît que s\'il reste assez de temps avant le dîner, et le dîner se cale sur ton coucher de ce soir.</p><p>Solide : la marge entre dîner et coucher, la régularité. Les minutes exactes sont une convention du système : un quart d\'heure d\'écart ne change rien.</p></div></details></div>';
   h+=suppCard(C);
   if(mealsLeft) h+=wakeCard(C);
   h+=stats;
@@ -3405,7 +3412,7 @@ document.addEventListener('change',ev=>{
     if(k.indexOf('.')>0){ const ks=k.split('.'); d[ks[0]][ks[1]]=v; if(k==='sport.type'&&v&&!d.sport.n) d.sport.n=2; } else d[k]=(k==='batchDay')?+v:v;
     if(k==='bed'&&!d.fixedMeals) d.dinner='';
     if(k==='recalOn') d.recalTouched=true;
-    if(k==='fixedMeals'&&v){ if(!d.lunch||!S.profile) d.lunch=fm(pm(d.wake)+235); if(!d.dinner) d.dinner=fm(K.bedAbs(d.bed)-250); }
+    if(k==='fixedMeals'&&v){ if(!d.lunch||!S.profile) d.lunch=K.lunchAuto(d.wake,d.bed); if(!d.dinner) d.dinner=fm(K.bedAbs(d.bed)-250); }
     save(); if(el.tagName==='SELECT'||el.type==='checkbox') render(); else if(OB_STEPS[S.ob.step]!=='body') later(); return;   // « Toi » : bouton et aide déjà à jour, un rendu fermerait le clavier en passant au champ suivant
   }
   if(el.dataset.b){

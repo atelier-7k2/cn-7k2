@@ -548,6 +548,12 @@ function total(plan){ let s=Z(); ['pd','dej','col','din'].forEach(k=>{ if(plan[k
 
 /* ---------- horaires : matin ancré sur le réveil, soir ancré sur le coucher ---------- */
 function bedAbs(b){ const x=pm(b); return x<720?x+1440:x; }
+/* heure de déjeuner conseillée : jamais moins de 3 h 30 après le petit-déjeuner ; pour un lève-tôt, 12 h 30,
+   ou le milieu entre petit-déjeuner et dîner quand le coucher est lui aussi très tôt */
+function lunchAuto(wake,bed){
+  const w=pm(wake), mid=(w+25+bedAbs(bed)-250)/2;
+  return fm(Math.max(w+235, Math.floor(Math.min(750,mid)/5)*5));
+}
 function schedule(p,ctx,T,E,now){
   T=T||{}; E=E||{};
   const wake=pm(ctx.wake), bed=bedAbs(ctx.bed), D=15;
@@ -560,7 +566,7 @@ function schedule(p,ctx,T,E,now){
   const Dpd=(ctx.dur&&ctx.dur.pd)||D, Ddej=(ctx.dur&&ctx.dur.dej)||D;   // durée habituelle du repas quand l'app la connaît, sinon 15 min
   const pdEnd=(T.pd!=null&&E.pd!=null)?E.pd:pd+Dpd;
   const pdSkip=noPd || (T.pd==null&&late);
-  const lunchHab=pm(p.lunch||'13:00')+Math.max(0,shiftAM);
+  const lunchHab=p.fixedMeals?pm(p.lunch||'13:00')+Math.max(0,shiftAM):Math.max(pm(p.lunch||'13:00'),wake+235);   // lever plus tardif : l'écart avec le petit-déjeuner suffit, pas de décalage en bloc
   let dejPlan = pdSkip ? Math.max(wake+(noPd?150:40), noPd?lunchHab:Math.min(lunchHab,wake+40)) : Math.max(lunchHab, pd+(p.fixedMeals?150:210), pdEnd+(p.fixedMeals?135:195));   // heure imposée : écart minimal réduit à 2 h 30
   if(pdSkip&&!noPd) dejPlan=Math.max(wake+40, Math.min(lunchHab, bed-250-270));
   const pdStartMax=dejPlan-90;
@@ -695,6 +701,6 @@ function trend(log,p){
 
 return {pm,fm,clamp,rnd,DOW,DOW_FR,FOODS,PROT,PROT_ORDER,ORDER_L,ORDER_D,PROT_NOTE,STARCH_L,STARCH_D,VEGS,SYSTEMS,PAF,PACE,MET,SPORT_FR,INT_FR,OFF_SIZE,
   CUT_STD,CUT_UNIT,PD_FORMS,PD_ROT,pdForm,pdBase,pdRot,pdFormOK,factors,mac,add,sum,has,bmi,suggestRef,targets,shares,breakfast,lunch,dinner,lighten,SNACK_STD,SNACK_SPORT,bridge,dietOK,allowed,starchOK,week,warnings,
-  KEEP,booster,applyBoost,mainStarch,cookedOf,collation,FCAP,offPlan,basePlan,total,bedAbs,schedule,dinnerDecision,sleepRange,sleepPlanned,batch,trend};
+  KEEP,booster,applyBoost,mainStarch,cookedOf,collation,FCAP,offPlan,basePlan,total,bedAbs,lunchAuto,schedule,dinnerDecision,sleepRange,sleepPlanned,batch,trend};
 })();
 if(typeof module!=='undefined') module.exports=KS;
