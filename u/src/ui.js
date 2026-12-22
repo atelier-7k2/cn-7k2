@@ -5,7 +5,7 @@
 (function(){
 "use strict";
 const K=KS, pm=K.pm, fm=K.fm, F=K.FOODS;
-const KEY='keystone_u_v1', VERSION='2.03.1';
+const KEY='keystone_u_v1', VERSION='2.04';
 /* ---------- réglages de mise sur le marché (vides = app ouverte à tous) ----------
    payUrl      : lien de paiement (ex. lien Stripe). Vide = aucun accès payant.
    price       : libellé du prix affiché, ex. « 9 € par mois ».
@@ -60,6 +60,11 @@ function recalAdvance(s){
 }
 function rollover(s){
   if(s.profile&&!s.profile.fixedMeals&&s.profile.wake&&s.profile.bed) s.profile.lunch=K.lunchAuto(s.profile.wake,s.profile.bed);   // profils enregistrés avant la v2.03 : déjeuner recalé sur la règle en vigueur
+  /* nouvelle rotation (v2.04) : un batch déjà lancé ne bouge pas, elle entre en vigueur au premier jour du batch suivant ; tout de suite si l'inscription date d'aujourd'hui et que rien n'est cuisiné */
+  if(s.profile&&s.profile.lrot!==2){
+    if(!s.lrotFrom){ const x=logicalDate(), st=s.batch&&s.batch.start!=null?s.batch.start:1; let n=0; do{ x.setDate(x.getDate()+1); n++; }while(x.getDay()!==st&&n<8); s.lrotFrom=iso(x); }
+    if(today()>=s.lrotFrom||(s.since===today()&&!(s.start&&(s.start.cook||s.start.shop)))){ s.profile.lrot=2; delete s.lrotFrom; }
+  }
   if(!s.day||s.day.date!==today()){
     recalAdvance(s);
     if(s.day&&s.profile){ const n=['pd','dej','din'].filter(k=>s.day.T&&s.day.T[k]!=null).length; if(n||s.log[s.day.date]) s.log[s.day.date]=Object.assign({},s.log[s.day.date],{meals:n,off:s.day.ctx&&s.day.ctx.off?1:0,offSur:s.day.ctx&&s.day.ctx.off&&s.day.offSur!=null?s.day.offSur:null,slept:s.day.rhOk&&s.day.slept?s.day.slept:null,dur:(()=>{ const o={}; ['pd','dej','din'].forEach(k=>{ const t=s.day.T&&s.day.T[k], e=s.day.E&&s.day.E[k]; if(t!=null&&e!=null&&e-t>=5&&e-t<=150) o[k]=e-t; }); return Object.keys(o).length?o:null; })(),sw:Object.keys(s.day.swap||{}).filter(k=>s.day.swap[k]).length}); }
@@ -164,6 +169,7 @@ function draftProfile(){
   if(!p.dinner) p.dinner=fm(K.bedAbs(p.bed)-250);
   if(!p.sport||!p.sport.type) p.sport=null;
   p.kcalAdj=(S.profile&&S.profile.kcalAdj)||0;
+  if(!S.profile) p.lrot=2; else if(S.profile.lrot) p.lrot=S.profile.lrot; else delete p.lrot;   // rotation des midis et des sauces : voir rollover
   return p;
 }
 function goalOK(d){
@@ -411,10 +417,10 @@ const SPICE=[
 const spiceOf=d=>SPICE[(d+6)%7];                                   // lundi = première signature
 const spiceDin=d=>spiceOf(d+3);                                   // le soir : décalé de trois jours, donc jamais la signature du midi
 const dinRub=food=>{ const t=food&&K.PROT[food]?K.PROT[food].t:null; return !!t&&t.indexOf('fish')<0&&t.indexOf('shell')<0; };   // poissons et crevettes gardent leur sauce aneth et citron
-/* poissons et crevettes : pas d'épices frottées, c'est la sauce froide qui tourne, à chaque retour de la même protéine */
+/* poissons et crevettes : pas d'épices frottées, c'est la sauce froide qui tourne, à chaque dîner de la mer (v2.04 ; avant : à chaque retour de la même protéine) */
 const FISH_SAUCE=['aneth + citron','ciboulette + citron','persil + câpres','curry doux + citron'];
 const isSea=food=>{ const t=food&&K.PROT[food]?K.PROT[food].t:null; return !!t&&(t.indexOf('fish')>=0||t.indexOf('shell')>=0); };
-function fishSauce(W,d,food){ let n=0; for(const x of [1,2,3,4,5,6,0]){ if(x===d) break; if(!W[x].free&&W[x].dinProt===food) n++; } return FISH_SAUCE[n%FISH_SAUCE.length]; }
+function fishSauce(W,d,food){ let n=0; for(const x of [1,2,3,4,5,6,0]){ if(x===d) break; if(!W[x].free&&(W.v===2?isSea(W[x].dinProt):W[x].dinProt===food)) n++; } return FISH_SAUCE[n%FISH_SAUCE.length]; }
 /* ---------- « Le goût » : pour chaque repas, quoi, combien, sur quoi et à quel moment (v2.01, demande de JC) ----------
    L'huile listée est toute l'huile du repas, celle de la poêle comprise : les kcal affichées restent justes. */
 const THE={chicken:'le poulet',turkey:'la dinde',tuna:'le thon',cod:'le colin',salmon:'le saumon',mackerel:'le maquereau',sardine:'les sardines',beef:'le steak',pork:'le porc',shrimp:'les crevettes',egg:'les œufs',tofu:'le tofu',tempeh:'le tempeh',seitan:'le seitan',
@@ -469,7 +475,7 @@ function spiceCard(p,W){
     '<table><tr><th>Signature</th><th>Pour une portion</th></tr>'+SPICE.map(x=>'<tr><td><b>'+x.n+'</b></td><td style="white-space:normal">'+x.mix+'<br><span class="muted">au service : '+x.fin+'</span></td></tr>').join('')+'</table>'+
     '<p style="margin-top:10px"><b>Quel jour, quelle signature.</b> C\'est écrit sous chaque protéine dans le tableau « Ta rotation », juste au-dessus, '+when+'. Les doses et le geste sont détaillés à chaque repas, ici et dans <a href="#" data-a="tab|now">l\'onglet Maintenant</a>.'+(L&&D?' Le soir n\'a jamais la signature du midi.':'')+'</p>'+
     '<p><b>Le geste, 30 secondes.</b> Sèche la protéine avec un papier absorbant, frotte les épices avec ta pincée de sel habituelle, puis cuis à feu moyen-vif : paprika et curry brûlent vite à feu fort. Herbes fraîches et citron au service seulement, la chaleur les éteint.</p>'+
-    (D?'<p><b>Le soir.</b> Quand la protéine est épicée, la sauce froide reste nature, avec un trait de citron : un seul goût fort par assiette.</p>':'')+(SEA?'<p><b>Poissons et fruits de mer.</b> Pas d\'épices frottées, elles écrasent leur goût. C\'est la sauce froide qui change à chaque retour du même poisson : '+FISH_SAUCE.map(x=>x.replace(' + ',' et ')).join(', ')+'.</p>':'')+
+    (D?'<p><b>Le soir.</b> Quand la protéine est épicée, la sauce froide reste nature, avec un trait de citron : un seul goût fort par assiette.</p>':'')+(SEA?'<p><b>Poissons et fruits de mer.</b> Pas d\'épices frottées, elles écrasent leur goût. C\'est la sauce froide qui change à chaque dîner de la mer, dans cet ordre : '+FISH_SAUCE.map(x=>x.replace(' + ',' et ')).join(', ')+'.</p>':'')+
     '<p><b>Jamais dans le batch.</b> Lentilles, féculents et légumes restent nature dans tes boîtes : épicés à la cuisson, ils auraient le même goût toute la semaine. Si tu veux, ajoute une pincée de l\'épice du jour au moment de manger.</p>'+
     '<p class="muted" style="margin-bottom:0">Achète des épices pures. Les mélanges tout prêts (« spécial poulet », « grill ») contiennent souvent du sel et du sucre.</p></div></details>';
 }
@@ -477,7 +483,12 @@ function spiceNote(p,W){
   const cnt=(k,ok)=>{ const c={}; [0,1,2,3,4,5,6].forEach(d=>{ const x=W[d][k]; if(x&&ok(d,x)) c[x]=(c[x]||0)+1; }); const t=Object.keys(c).sort((a,b)=>c[b]-c[a])[0]; return t?[t,c[t]]:null; };
   const l=p.coverage!=='soir'?cnt('lunchProt',()=>true):null, dn=p.coverage!=='midi'?cnt('dinProt',(d,x)=>!W[d].free&&(dinRub(x)||isSea(x))):null;
   const a=[]; if(l&&l[1]>=3) a.push(sn(l[0])+' '+(l[1]===7?'tous les midis':l[1]+' midis sur 7')); if(dn&&dn[1]>=2) a.push(sn(dn[0]).toLowerCase()+' '+dn[1]+' soirs sur 7');
-  if(!a.length) return ''; const t=a.join(', '); return '<p class="sm" style="margin:10px 0 0"><b>'+t.charAt(0).toUpperCase()+t.slice(1)+' : jamais deux fois le même goût.</b> Chaque repas a sa signature, épices ou sauce, indiquée sous la protéine. Une base qui ne change pas, c\'est zéro décision ; le goût, lui, tourne toute la semaine.</p>'; }
+  if(!a.length) return ''; const t=a.join(', ');
+  /* la promesse n'est écrite que si elle est vraie sur la semaine affichée : une même protéine ne revient jamais avec la même signature, midi et soir confondus */
+  const seen={}; let uniq=true; [0,1,2,3,4,5,6].forEach(d=>{ const s=W[d], add=(id,g)=>{ const k=id+'|'+g; if(seen[k]) uniq=false; seen[k]=1; };
+    if(p.coverage!=='soir'&&s.lunchProt) add(s.lunchProt,spiceOf(d).n);
+    if(p.coverage!=='midi'&&!s.free&&s.dinProt) add(s.dinProt,dinRub(s.dinProt)?spiceDin(d).n:fishSauce(W,d,s.dinProt)); });
+  return '<p class="sm" style="margin:10px 0 0"><b>'+t.charAt(0).toUpperCase()+t.slice(1)+(uniq?', jamais deux fois avec le même goût.':'.')+'</b> Chaque repas a sa signature, épices ou sauce, indiquée sous la protéine. '+(p.system==='focus'?'Une base qui ne change pas, c\'est zéro décision ; le goût, lui, tourne toute la semaine.':'Le goût, lui aussi, tourne toute la semaine.')+'</p>'; }
 function weekTable(p,W){
   let r='<table><tr><th>Jour</th>'+(p.coverage!=='soir'?'<th>Midi</th>':'')+(p.coverage!=='midi'?'<th>Soir</th>':'')+'</tr>';
   for(let pos=0;pos<7;pos++){ const d=(pos+1)%7, s=W[d]; r+='<tr><td><b>'+K.DOW[d]+'</b></td>'+(p.coverage!=='soir'?'<td>'+shortP(s.lunchProt)+(s.lunchProt?'<br><span class="sm muted">'+(x=>x==='Ton préféré'?'au choix':x.charAt(0).toLowerCase()+x.slice(1))(spiceOf(d).n)+'</span>':'')+'</td>':'')+(p.coverage!=='midi'?'<td>'+(s.free?'Repas libre':shortP(s.dinProt)+(dinRub(s.dinProt)?'<br><span class="sm muted">'+(x=>x==='Ton préféré'?'au choix':x.charAt(0).toLowerCase()+x.slice(1))(spiceDin(d).n)+'</span>':(isSea(s.dinProt)?'<br><span class="sm muted">sauce '+fishSauce(W,d,s.dinProt).replace(' + ',' et ')+'</span>':'')))+'</td>':'')+'</tr>'; }
@@ -1349,7 +1360,7 @@ function nextStart(){ const d=logicalDate(), x=new Date(d.getFullYear(),d.getMon
 const wkN=d=>Math.floor((Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())-Date.UTC(2026,0,4))/864e5/7);
 function curStart(){ const x=nextStart(); x.setDate(x.getDate()-7); return x; }
 function pdSync(){ if(S.profile&&S.batch){ S.profile.pdF=K.pdRot(S.profile,wkN(curStart())); S.profile.pdS=S.batch.start==null?1:S.batch.start; } }
-function nextProf(){ const o=Object.assign({},S.profile,S.next||{}); if(S.batch){ o.pdF=K.pdRot(o,wkN(nextStart())); o.pdS=S.batch.start==null?1:S.batch.start; } return o; }
+function nextProf(){ const o=Object.assign({},S.profile,S.next||{},{lrot:2}); if(S.batch){ o.pdF=K.pdRot(o,wkN(nextStart())); o.pdS=S.batch.start==null?1:S.batch.start; } return o; }
 function setNext(f,v){ _fview='next'; const cur=S.profile[f], same=f==='rot'?JSON.stringify(v||{})===JSON.stringify(cur||{}):v===cur;
   S.next=Object.assign({},S.next); if(same) delete S.next[f]; else S.next[f]=v;
   if(S.next.rot&&!Object.keys(S.next.rot).some(k=>Object.keys(S.next.rot[k]||{}).length)&&!Object.keys(S.profile.rot||{}).some(k=>Object.keys(S.profile.rot[k]||{}).length)) delete S.next.rot;

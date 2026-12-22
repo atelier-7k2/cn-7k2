@@ -95,7 +95,7 @@ const PROT_ORDER=ORDER_L.concat(ORDER_D.filter(x=>ORDER_L.indexOf(x)<0));
 const PROT_NOTE={
   chicken:'Maigre, digeste, goût neutre, facile à cuire en série.',
   turkey:'Équivalente au poulet, un peu plus sèche. Bonne alternance.',
-  tuna:'Aucune cuisson. 3 midis par semaine au plus, c\'est un poisson prédateur (mercure) : lundi, mercredi, vendredi, et une autre protéine les autres midis.',
+  tuna:'Aucune cuisson. 3 midis par semaine au plus, c\'est un poisson prédateur (mercure) : un jour sur deux, et une autre protéine les autres midis.',
   shrimp:'Maigres, riches en iode. Plus chères, se gardent moins longtemps.',
   egg:'Pratiques et complets. Déjà présents le matin, plus gras.',
   tofu:'La meilleure option végétale au quotidien : protéines complètes, calcium s\'il est coagulé au calcium.',
@@ -114,7 +114,7 @@ const VEGS=['zucchini','broccoli','greenbeans'];
 const SAUCES=['aneth + citron','curry doux + citron','paprika doux + persil'];
 const SYSTEMS={
   focus:{n:'Focus',em:'',tag:'Conseillé · zéro décision',d:'Une seule protéine le midi, relevée d\'épices différentes chaque jour. Rotation courte le soir, mêmes bases toute la semaine. Le plus simple à cuisiner et à suivre.',lunch:1,din:2,veg:1},
-  equi:{n:'Équilibre',em:'',tag:'Si tu te lasses vite',d:'2 protéines le midi, rotation plus large le soir, 2 légumes et 2 sauces en alternance.',lunch:2,din:3,veg:2},
+  equi:{n:'Équilibre',em:'',tag:'Si tu te lasses vite',d:'2 protéines le midi, un jour sur deux, rotation plus large le soir, 2 légumes et 2 sauces en alternance.',lunch:2,din:3,veg:2},
   vari:{n:'Variété',em:'',tag:'Anti-monotonie',d:'3 protéines le midi, bases et légumes qui alternent, 1 repas libre cadré le samedi soir.',lunch:3,din:5,veg:3}
 };
 const PAF={assis:1.3,actif:1.45,physique:1.6};
@@ -382,8 +382,13 @@ function week(p){
   const fatty=D.find(id=>PROT[id].t.indexOf('fatty')>=0);
   const lean=D.find(id=>PROT[id].t.indexOf('fish')>=0 && PROT[id].t.indexOf('fatty')<0);
   let others=D.filter(id=>PROT[id].t.indexOf('fish')<0);
-  const ti=L.indexOf('tuna'), tDays=ti<0?0:[0,1,2,3,4,5,6].filter(q=>Math.min(L.length-1,Math.floor(q*L.length/7))===ti).length;
-  const fbT=tDays>3?(Lo.find(id=>id!=='tuna')||allowed(p,'lunch').find(id=>id!=='tuna')):null;   // thon plafonné : cette protéine revient les autres midis
+  /* midi d'Équilibre (v2.04, p.lrot = 2) : un jour sur deux, et la deuxième protéine samedi ET dimanche, pour que la première
+     (le poulet) ne tombe jamais deux jours de suite, passage du dimanche au lundi compris. Focus et Variété : par blocs */
+  const alt=p.lrot===2&&p.system==='equi'&&L.length===2;
+  const li=pos=>alt?(pos===6?1:pos%2):Math.min(L.length-1,Math.floor(pos*L.length/7));
+  const ti=L.indexOf('tuna'), tPos=ti<0?[]:[0,1,2,3,4,5,6].filter(q=>li(q)===ti), tDays=tPos.length, tKeep=alt&&ti===1?[1,3,5]:[0,2,4];
+  const third=alt&&tDays>3?allowed(p,'lunch').find(id=>id!=='tuna'&&L.indexOf(id)<0&&Lo.indexOf(id)<0&&!(eggAM&&id==='egg')):null;   // sinon la première protéine reviendrait dimanche puis lundi
+  const fbT=tDays>3?((Lo[ti]!=='tuna'?Lo[ti]:third)||Lo.find(id=>id!=='tuna')||allowed(p,'lunch').find(id=>id!=='tuna')):null;   // thon plafonné : cette protéine revient les autres midis
   const notLunch=others.filter(id=>L.indexOf(id)<0&&id!==fbT);
   if(notLunch.length>=2) others=notLunch; else others=notLunch.concat(others.filter(id=>notLunch.indexOf(id)<0));
   if(eggAM){ const ne=others.filter(id=>id!=='egg'); if(ne.length>=2) others=ne; }   // déjà des œufs le matin : pas d'œufs le soir tant qu'il reste deux autres choix
@@ -398,15 +403,14 @@ function week(p){
   const out=[]; let oi=0;
   for(let pos=0;pos<7;pos++){            // pos 0 = lundi … 6 = dimanche
     const dow=(pos+1)%7;
-    const blk=(n)=>Math.min(n-1,Math.floor(pos*n/7));
     let dp;
     if(pos===6 && fatty) dp=fatty; else if(pos===0 && lean) dp=lean; else { dp=others[oi%others.length]; oi++; }
-    /* protéines du midi : par blocs (un seul achat frais à la fois). Bases, légumes : en alternance, pour des boîtes équilibrées quel que soit le batch */
-    out[dow]={dow, pos, lunchProt:L.length?L[blk(L.length)]:null, lunchOrig:L.length?Lo[blk(L.length)]:null, lunchStarch:sL[pos%sL.length], dinProt:dp, dinStarch:sD[pos%sD.length],
+    /* protéines du midi : voir li() plus haut. Bases, légumes : en alternance, pour des boîtes équilibrées quel que soit le batch */
+    out[dow]={dow, pos, lunchProt:L.length?L[li(pos)]:null, lunchOrig:L.length?Lo[li(pos)]:null, lunchStarch:sL[pos%sL.length], dinProt:dp, dinStarch:sD[pos%sD.length],
       veg:vegs[pos%vegs.length], free:(p.system==='vari'&&pos===5), fixed:(pos===6&&!!fatty)||(pos===0&&!!lean)};
   }
-  /* thon : 3 midis par semaine au plus (s'il en a plus : lundi, mercredi, vendredi), poisson prédateur ; les autres midis gardent la protéine d'origine */
-  if(fbT) out.forEach(s=>{ if(s.lunchProt==='tuna'&&[0,2,4].indexOf(s.pos)<0){ s.lunchProt=(s.lunchOrig&&s.lunchOrig!=='tuna')?s.lunchOrig:fbT; s.tunaCap=1; } });
+  /* thon : 3 midis par semaine au plus (s'il en a plus : un jour sur deux), poisson prédateur ; les autres midis gardent la protéine d'origine */
+  if(fbT) out.forEach(s=>{ if(s.lunchProt==='tuna'&&tKeep.indexOf(s.pos)<0){ s.lunchProt=(s.lunchOrig&&s.lunchOrig!=='tuna')?s.lunchOrig:fbT; s.tunaCap=1; } });
   /* viande rouge (bœuf, porc) : 500 g par semaine au plus dans le plan conseillé (repère PNNS, viandes hors volaille). Le porc part en premier, puis le dernier soir de bœuf ; remplacés par la première protéine du soir conseillée, ni rouge ni poisson, pas plus de 4 soirs */
   if(!_wk){ _wk=1; try{
     const isRed=id=>!!id&&PROT[id]&&(PROT[id].t.indexOf('red')>=0||PROT[id].t.indexOf('pork')>=0), p0=Object.assign({},p,{rot:null,_nocap:1});   // clé de cache distincte : sinon le plan sans plafond prend la place du vrai
@@ -414,7 +418,8 @@ function week(p){
     let tot=reds.reduce((a,r)=>a+r.g,0);
     reds.sort((a,b)=>((PROT[b.s.dinProt].t.indexOf('pork')>=0)-(PROT[a.s.dinProt].t.indexOf('pork')>=0))||(b.s.pos-a.s.pos));
     const nD=id=>out.filter(s=>!s.free&&s.dinProt===id).length, cand=allowed(p,'dinner').filter(id=>!isRed(id)&&PROT[id].t.indexOf('fish')<0);
-    while(tot>500&&reds.length){ const r=reds.shift(), ok=cand.filter(id=>id!==r.s.lunchProt), rep=ok.find(id=>nD(id)<4)||ok[0]; if(!rep) break; r.s.dinProt=rep; r.s.redCap=1; tot-=r.g; }
+    while(tot>500&&reds.length){ const r=reds.shift(), ok=cand.filter(id=>id!==r.s.lunchProt), near=alt?[(r.s.dow+6)%7,(r.s.dow+1)%7].map(d=>out[d].lunchProt):[],
+        rep=(alt&&(ok.find(id=>nD(id)<4&&L.indexOf(id)<0&&!(eggAM&&id==='egg')&&PROT[id].t.indexOf('veg')<0)||ok.find(id=>nD(id)<4&&!(id===L[0]&&near.indexOf(id)>=0)&&!(eggAM&&id==='egg'))))||ok.find(id=>nD(id)<4)||ok[0]; if(!rep) break; r.s.dinProt=rep; r.s.redCap=1; tot-=r.g; }
   } finally { _wk=0; } }
   /* soir et légumes : échangés sur toute la semaine ; l'origine reste connue pour proposer le conseillé */
   out.forEach(s=>{ s.dinOrig=s.dinProt; s.vegOrig=s.veg;
@@ -426,6 +431,7 @@ function week(p){
     const b=mov.find(x=>x!==a&&x.dinProt!==a.dinProt&&x.dinProt!==a.lunchProt&&a.dinProt!==x.lunchProt);
     if(b){ const t=a.dinProt; a.dinProt=b.dinProt; b.dinProt=t; } });
   out.forEach(s=>{ s.sauce=sauceFor(s.dinProt,s.pos,sys.veg); });
+  out.v=p.lrot;   // rotation en vigueur, lue aussi par les sauces du soir
   return out;
 }
 function sauceFor(id,pos,n){
