@@ -224,7 +224,8 @@ function tplDej(p,slot){
 function sauceItem(p){
   if(!has(p,'milk')) return {food:'skyr',g:100,role:'sauce'};
   if(!has(p,'soy')) return {food:'soyyog',g:100,role:'sauce'};
-  return {food:'tahini',g:10,role:'sauce'};
+  if(!has(p,'sesame')) return {food:'tahini',g:10,role:'sauce'};
+  return {food:'avocado',g:35,role:'sauce'};   // ni lait, ni soja, ni sésame : avocat écrasé, même énergie que le tahini
 }
 function tplDin(p,slot){
   if(p.coverage==='midi'||slot.free||!slot.dinProt) return null;

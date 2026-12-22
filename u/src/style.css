@@ -542,3 +542,12 @@ button.pchip:after{content:"";grid-column:3;grid-row:1/3;width:5px;height:5px;bo
 /* mosaïque : ce qui est dans la boîte du batch, et où elle se garde (v2.01.1) */
 .pbox{display:flex;flex-direction:column;gap:4px;margin:3px 0;padding:5px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
 .pst{font-size:10.5px;font-weight:600;color:var(--muted);text-align:center;line-height:1.3}
+/* fiches produit du placard et du frigo (v2.07) */
+.fdet>div{min-width:0;flex:1}
+.infd{margin:4px 0 0;font-size:14px;line-height:1.5}
+.inf{margin:10px 0 12px;border-top:1px solid var(--line)}
+.inf>div{padding:8px 0;border-bottom:1px solid var(--line)}
+.inf dt{font-size:10.5px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+.inf dd{margin:2px 0 0;font-size:13.5px;line-height:1.5}
+.fcard .fdet{position:relative} .fcard .fdet .sheet-x{position:absolute;top:10px;right:10px} .fcard .fdet .over,.fcard .fdet>div>b{padding-right:46px}
+.fdet .infd~span{display:block;line-height:1.5}
