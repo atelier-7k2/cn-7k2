@@ -5,7 +5,7 @@
 (function(){
 "use strict";
 const K=KS, pm=K.pm, fm=K.fm, F=K.FOODS;
-const KEY='keystone_u_v1', VERSION='2.01.1';
+const KEY='keystone_u_v1', VERSION='2.02';
 /* ---------- réglages de mise sur le marché (vides = app ouverte à tous) ----------
    payUrl      : lien de paiement (ex. lien Stripe). Vide = aucun accès payant.
    price       : libellé du prix affiché, ex. « 9 € par mois ».
@@ -173,7 +173,25 @@ function goalOK(d){
   if(d.goal==='prise'&&ref<=p.weight) return false;
   return true;
 }
-function bodyHint(d){ return bodyOK(d)?'':(d.age!==''&&+d.age>0&&+d.age<18?'Keystone est réservé aux adultes : 18 ans minimum.':'Âge 18–85 ans, taille 140–215 cm, poids 40–220 kg.'); }
+function bodyHint(d){
+  if(bodyOK(d)) return '';
+  if(d.age!==''&&+d.age>0&&+d.age<18) return 'Keystone est réservé aux adultes : 18 ans minimum.';
+  const out=(v,a,b)=>v!=null&&v!==''&&!(+v>=a&&+v<=b);
+  if(out(d.height,140,215)) return 'Taille : en centimètres, entre 140 et 215. Exemple : 1 m 76 s\'écrit 176.';
+  if(out(d.weight,40,220)) return 'Poids : en kilos, entre 40 et 220.';
+  if(out(d.age,18,85)) return 'Âge : en années, entre 18 et 85.';
+  return 'Âge en années, taille en centimètres (1 m 76 s\'écrit 176), poids en kilos.';
+}
+/* saisie du corps : virgule ou point acceptés, unité tapée ignorée, taille en mètres (1,76 · 1.76 · 1m76) convertie en cm */
+const NUMK={age:1,height:1,weight:1,ref:1};
+function numIn(k,v){
+  let t=String(v==null?'':v).trim().toLowerCase().replace(',','.');
+  if(k==='height'){ const m=t.match(/^([12])\s*(?:m|\.|\s)\s*(\d{1,2})\s*(?:m|cm)?$/); if(m) return String(+m[1]*100+(+m[2].padEnd(2,'0'))); }
+  t=t.replace(/[^0-9.]/g,''); const x=parseFloat(t);
+  return isNaN(x)?'':String(k==='age'?Math.floor(x):k==='height'?Math.round(x):x);
+}
+function unit(html,u){ return '<span class="unit">'+html+'<i aria-hidden="true">'+u+'</i></span>'; }
+function numInp(key,val,u,name){ return unit(inp(key,'text',String(val==null?'':val).replace('.',','),'inputmode="'+(key==='age'?'numeric':'decimal')+'" autocomplete="off" maxlength="8" aria-label="'+name+'"'),u); }
 function bodyOK(d){ return +d.age>=18&&+d.age<=85&&+d.height>=140&&+d.height<=215&&+d.weight>=40&&+d.weight<=220; }
 function seg(key,opts,val,act){ return '<div class="seg">'+opts.map(o=>'<button data-a="'+(act||'ob')+'|'+key+'|'+o[0]+'" class="'+(String(val)===String(o[0])?'on':'')+'">'+o[1]+'</button>').join('')+'</div>'; }
 function opt(key,v,title,desc,val,tag){ return '<button class="opt'+(val===v?' on':'')+'" data-a="ob|'+key+'|'+v+'">'+(tag?'<span class="tag">'+tag+'</span>':'')+'<b>'+title+'</b><span>'+desc+'</span></button>'; }
@@ -250,8 +268,8 @@ function renderOB(){
     h='<h2>Toi</h2><p class="lead">Ces quatre chiffres servent à calculer ta dépense d\'énergie. Sans eux, le calcul est faux.</p>'+
       '<div class="field"><label>Prénom <span class="muted" style="font-weight:400">facultatif</span></label>'+inp('name','text',d.name,'maxlength="24" autocomplete="given-name"')+'</div>'+
       '<div class="field"><label>Sexe</label>'+seg('sex',[['h','Homme'],['f','Femme']],d.sex)+'</div>'+
-      '<div class="grid3 plain"><div class="field"><label>Âge</label>'+inp('age','number',d.age,'inputmode="numeric" placeholder="ans"')+'</div><div class="field"><label>Taille</label>'+inp('height','number',d.height,'inputmode="numeric" placeholder="cm"')+'</div><div class="field"><label>Poids actuel</label>'+inp('weight','number',d.weight,'inputmode="decimal" step="0.1" placeholder="kg"')+'</div></div>'+
-      '<span class="hint">Poids actuel : ton poids réel, mesuré le matin. Pas celui que tu vises, on te le demande juste après.</span><span class="hint sm muted" id="bodyHint">'+bodyHint(d)+'</span>';
+      '<div class="grid3 plain"><div class="field"><label>Âge</label>'+numInp('age',d.age,'ans','Âge, en années')+'</div><div class="field"><label>Taille</label>'+numInp('height',d.height,'cm','Taille, en centimètres')+'</div><div class="field"><label>Poids actuel</label>'+numInp('weight',d.weight,'kg','Poids actuel, en kilos')+'</div></div>'+
+      '<span class="hint" id="bodyHint" role="status">'+bodyHint(d)+'</span><span class="hint">Poids actuel : ton poids réel, mesuré le matin. Pas celui que tu vises, on te le demande juste après.</span>';
     canNext=bodyOK(d);
   } else if(st==='goal'){
     const p=draftProfile(), b=K.bmi(p.weight,p.height), tooLean=b<20;
@@ -266,7 +284,7 @@ function renderOB(){
       opt('goal','maintien','Maintenir','Énergie stable, poids stable. Le mode « performance ».',d.goal,tg('maintien'))+
       opt('goal','prise','Prendre du muscle','Léger surplus (+8 %), à coupler avec de la musculation.',d.goal)+
       (tooLean?'<div class="banner"><span></span><div>Ton IMC est de '+b.toFixed(1)+' : la perte de poids n\'est pas proposée.</div></div>':'')+
-      (d.goal!=='maintien'?'<div class="field"><label>Ton poids visé <span class="muted" style="font-weight:400">proposé : '+sug+' kg</span></label>'+inp('ref','number',d.ref||sug,'inputmode="decimal" step="0.5"')+
+      (d.goal!=='maintien'?'<div class="field"><label>Ton poids visé <span class="muted" style="font-weight:400">proposé : '+sug+' kg</span></label>'+numInp('ref',d.ref||sug,'kg','Poids visé, en kilos')+
         '<span class="hint">Ce n\'est pas ton poids d\'aujourd\'hui ('+p.weight+' kg, déjà saisi). C\'est ta prochaine étape, et tout le calcul part de lui : tu manges comme la personne que tu vises. '+
         (d.goal==='perte'?'La proposition : le haut de la zone de poids santé pour ta taille ('+Math.round(25*hm*hm)+' kg), ou 12 % sous ton poids actuel si c\'est encore loin. ':'La proposition : 5 % au-dessus de ton poids actuel. ')+
         'Zone de poids santé pour '+(hm.toFixed(2).replace('.',','))+' m : '+Math.round(18.5*hm*hm)+' à '+Math.round(25*hm*hm)+' kg. Tu peux ajuster si tu as un objectif précis.</span></div>':'')+
@@ -1902,8 +1920,8 @@ function renderTrack(){
   let h='<div class="card"><h2>Ce soir, en 20 secondes</h2>'+
     '<div class="field"><label>Énergie aujourd\'hui <span class="muted" style="font-weight:400">1 à plat · 5 au top</span></label>'+dots('energy',e.energy)+'</div>'+
     '<div class="field"><label>Concentration</label>'+dots('focus',e.focus)+'</div>'+
-    '<div class="grid2"><div class="field"><label>Sommeil, nuit dernière</label><input type="number" inputmode="decimal" step="0.25" min="0" max="14" placeholder="heures" data-b="log.sleep" value="'+(e.sleep||'')+'"></div><div class="field"><label>Deep work</label><input type="number" inputmode="decimal" step="0.5" min="0" max="16" placeholder="heures" data-b="log.dw" value="'+(e.dw||'')+'"></div></div>'+
-    '<div class="grid2"><div class="field"><label>Poids <span class="muted" style="font-weight:400">le matin, à jeun</span></label><input type="number" inputmode="decimal" step="0.1" min="30" max="250" placeholder="kg" data-b="log.weight" value="'+(e.weight||'')+'"></div><div class="field"><label>Extras hors plan</label><div class="stepper"><button data-a="logstep|extras|-1">−</button><b>'+(e.extras||0)+'</b><button data-a="logstep|extras|1">+</button></div></div></div>'+
+    '<div class="grid2"><div class="field"><label>Sommeil, nuit dernière</label>'+unit('<input type="number" inputmode="decimal" step="0.25" min="0" max="14" data-b="log.sleep" value="'+(e.sleep||'')+'">','h')+'</div><div class="field"><label>Deep work</label>'+unit('<input type="number" inputmode="decimal" step="0.5" min="0" max="16" data-b="log.dw" value="'+(e.dw||'')+'">','h')+'</div></div>'+
+    '<div class="grid2"><div class="field"><label>Poids <span class="muted" style="font-weight:400">le matin, à jeun</span></label>'+unit('<input type="number" inputmode="decimal" step="0.1" min="30" max="250" data-b="log.weight" value="'+(e.weight||'')+'">','kg')+'</div><div class="field"><label>Extras hors plan</label><div class="stepper"><button data-a="logstep|extras|-1">−</button><b>'+(e.extras||0)+'</b><button data-a="logstep|extras|1">+</button></div></div></div>'+
     '<span class="hint sm muted">Extras : sucreries, grignotage, alcool, tout ce qui n\'est pas dans le plan. Sois honnête, c\'est le chiffre le plus utile de cette page.</span></div>';
   /* tendance */
   const tr=K.trend(S.log,p), ex7=lastDays(7).reduce((s,d)=>s+((S.log[d]||{}).extras||0)+((S.log[d]||{}).off||0),0);
@@ -2105,12 +2123,13 @@ document.addEventListener('change',ev=>{
   if(el.dataset.a&&el.dataset.a.indexOf('urg|')===0){ const id=el.dataset.a.split('|')[1]; S.urg=S.urg||{}; if(el.checked) S.urg[id]=1; else delete S.urg[id]; save(); render(); return; }
   if(el.dataset.a&&el.dataset.a.indexOf('shop|')===0){ const id=el.dataset.a.split('|')[1]; if(el.checked) S.batch.checked[id]=1; else delete S.batch.checked[id]; save(); render(); return; }
   if(el.dataset.d){
-    const k=el.dataset.d, v=el.type==='checkbox'?el.checked:el.value, d=S.ob.d;
+    const k=el.dataset.d, v=el.type==='checkbox'?el.checked:NUMK[k]?numIn(k,el.value):el.value, d=S.ob.d;
+    if(NUMK[k]) el.value=v.replace('.',',');
     if(k.indexOf('.')>0){ const ks=k.split('.'); d[ks[0]][ks[1]]=v; if(k==='sport.type'&&v&&!d.sport.n) d.sport.n=2; } else d[k]=(k==='batchDay')?+v:v;
     if(k==='bed'&&!d.fixedMeals) d.dinner='';
     if(k==='recalOn') d.recalTouched=true;
     if(k==='fixedMeals'&&v){ if(!d.lunch||!S.profile) d.lunch=fm(pm(d.wake)+235); if(!d.dinner) d.dinner=fm(K.bedAbs(d.bed)-250); }
-    save(); if(el.tagName==='SELECT'||el.type==='checkbox') render(); else later(); return;
+    save(); if(el.tagName==='SELECT'||el.type==='checkbox') render(); else if(OB_STEPS[S.ob.step]!=='body') later(); return;   // « Toi » : bouton et aide déjà à jour, un rendu fermerait le clavier en passant au champ suivant
   }
   if(el.dataset.b){
     const k=el.dataset.b; let v=el.type==='checkbox'?el.checked:el.value;
@@ -2124,7 +2143,7 @@ document.addEventListener('change',ev=>{
 });
 document.addEventListener('input',ev=>{
   const el=ev.target; if(el.id==='coachIn'){ _coachDraft=el.value; return; } if(!el.dataset.d||el.dataset.r||el.type==='checkbox'||el.tagName==='SELECT') return;
-  S.ob.d[el.dataset.d]=el.value; save();
+  S.ob.d[el.dataset.d]=NUMK[el.dataset.d]?numIn(el.dataset.d,el.value):el.value; save();
   if(OB_STEPS[S.ob.step]==='body'){ const ok=bodyOK(S.ob.d), b=$('#obNext'); if(b) b.disabled=!ok; const hnt=$('#bodyHint'); if(hnt) hnt.textContent=bodyHint(S.ob.d); }
 });
 document.addEventListener('toggle',ev=>{ const el=ev.target; if(el.dataset&&el.dataset.keep){ S[el.dataset.keep]=el.open; save(); } },true);
