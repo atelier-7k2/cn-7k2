@@ -197,7 +197,7 @@ td b{font-weight:600}
 .sched .st.run{color:var(--primary)} .sched .st.run:before{background:currentColor;animation:pulse 1.6s ease-in-out infinite}
 .sched .st.next{color:var(--wait)} .sched .st.next:before{border-radius:0;transform:rotate(45deg)}
 .sched .st.late{color:var(--rouge)} .sched .st.late:before{border-radius:0;background:currentColor}
-.sched .st.gone:before{border-style:dashed}
+.sched .st.gone:before,.sched .st.unk:before{border-style:dashed} .sched.is-unk .t{color:var(--muted)}
 .sched.is-next,.sched.is-run,.sched.is-late{margin:0 -12px;padding-left:12px;padding-right:12px;border-radius:8px}
 .sched.is-next{background:var(--wait-bg);box-shadow:inset 3px 0 0 var(--wait)}
 .sched.is-run{background:var(--boost-bg);box-shadow:inset 3px 0 0 var(--primary)}

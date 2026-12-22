@@ -580,7 +580,11 @@ function schedule(p,ctx,T,E,now){
   const pdGone=!pdSkip && T.pd==null && now>pdStartMax;
   const dinMargin=clamp(habBed-pm(p.dinner||fm(habBed-250)),205+D,360);
   const dinPlan=bed-dinMargin;
-  let dejReco=pdGone?dejPlan-60:dejPlan;
+  /* petit-déjeuner manqué : déjeuner avancé d'1 h (Gold A), sauf heure imposée, et jamais avant l'heure habituelle d'un lève-tôt
+     (12 h 30, ou plus tôt si son coucher l'exige) : à 11 h 30, c'est jugé trop tôt (retour testeur, v2.06) */
+  const early=pm(p.lunch||'13:00')>habWake+235;
+  let dejReco=!pdGone||p.fixedMeals?dejPlan:(early?Math.max(dejPlan-60,Math.min(dejPlan,750)):dejPlan-60);
+  const dejAdv=pdGone&&dejReco<dejPlan;
   dejReco=Math.min(dejReco, dinPlan-270);
   const dej=T.dej!=null?T.dej:dejReco;
   const dejEnd=(T.dej!=null&&E.dej!=null)?E.dej:dej+Ddej;
@@ -594,7 +598,7 @@ function schedule(p,ctx,T,E,now){
   const snackRoom=gap>=120, snackMini=!snackRoom&&gap>=90;
   const snack=T.snack!=null?T.snack:snackReco;
   const L={full:bed-220,light:bed-160,skip:bed-110,endFull:bed-205,routine:bed-60,bed};
-  return {wake,bed,pd,pdPlan,pdSkip,pdGone,pdStartMax,dej,dejReco,dejGone,dejStartMax,dejHardMax,lateLunch,din,dinPlan,snack,snackReco,snackRoom,snackMini,snackMax:din-(snackMini?90:120),L,late,noPd,awake:bed-wake};
+  return {wake,bed,pd,pdPlan,pdSkip,pdGone,pdStartMax,dej,dejReco,dejAdv,dejGone,dejStartMax,dejHardMax,lateLunch,din,dinPlan,snack,snackReco,snackRoom,snackMini,snackMax:din-(snackMini?90:120),L,late,noPd,awake:bed-wake};
 }
 /* une seule décision pour le dîner, avec sa raison : toutes les cartes et le coach lisent celle-ci.
    Ordre : décision prise avec le coach, repas hors plan, sport, déjeuner tardif, faim. L'heure du coucher ne peut que réduire. */
