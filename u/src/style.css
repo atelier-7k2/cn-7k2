@@ -28,6 +28,7 @@ a{color:var(--primary)}
 header.top{display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 0 14px;border-bottom:1px solid var(--line);margin-bottom:6px}
 .brand{display:flex;flex-direction:column;align-items:center;gap:4px}
 .logo{color:var(--ink);display:block;line-height:0}
+.sig{float:right;display:flex;flex-direction:column;align-items:center;gap:3px;margin:0 0 6px 12px;color:var(--muted);line-height:1;pointer-events:none} .sig svg{display:block} .sig i{font:400 8.5px/1 var(--serif);letter-spacing:.2em;margin-right:-.2em;text-transform:uppercase}
 .wordmark{font-family:var(--serif);font-weight:400;font-size:19px;letter-spacing:.34em;margin-right:-.34em;text-transform:uppercase}
 .tagline{font-family:var(--serif);font-style:italic;font-size:13px;color:var(--muted);letter-spacing:.02em}
 .card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:20px;margin:16px 0}

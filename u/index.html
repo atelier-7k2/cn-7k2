@@ -45,6 +45,7 @@ a{color:var(--primary)}
 header.top{display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 0 14px;border-bottom:1px solid var(--line);margin-bottom:6px}
 .brand{display:flex;flex-direction:column;align-items:center;gap:4px}
 .logo{color:var(--ink);display:block;line-height:0}
+.sig{float:right;display:flex;flex-direction:column;align-items:center;gap:3px;margin:0 0 6px 12px;color:var(--muted);line-height:1;pointer-events:none} .sig svg{display:block} .sig i{font:400 8.5px/1 var(--serif);letter-spacing:.2em;margin-right:-.2em;text-transform:uppercase}
 .wordmark{font-family:var(--serif);font-weight:400;font-size:19px;letter-spacing:.34em;margin-right:-.34em;text-transform:uppercase}
 .tagline{font-family:var(--serif);font-style:italic;font-size:13px;color:var(--muted);letter-spacing:.02em}
 .card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:20px;margin:16px 0}
@@ -1311,7 +1312,7 @@ if(typeof module!=='undefined') module.exports=KS;
 (function(){
 "use strict";
 const K=KS, pm=K.pm, fm=K.fm, F=K.FOODS;
-const KEY='keystone_u_v1', VERSION='2.08';
+const KEY='keystone_u_v1', VERSION='2.09';
 /* ---------- réglages de mise sur le marché (vides = app ouverte à tous) ----------
    payUrl      : lien de paiement (ex. lien Stripe). Vide = aucun accès payant.
    price       : libellé du prix affiché, ex. « 9 € par mois ».
@@ -1823,7 +1824,7 @@ function rotCard(){
   const cs=curStart(), ns=nextStart(), N=batchDays(S.profile).length, end=x=>new Date(x.getFullYear(),x.getMonth(),x.getDate()+N-1), now=iso(logicalDate());
   const done=now>iso(end(cs)), fresh=!!S.since&&S.since>iso(cs)&&!(S.start&&S.start.cook), v=_rview||(done||fresh?'next':'now');
   const p=v==='next'?nextProf():S.profile, from=v==='next'?ns:cs, W=K.week(p), days=batchDays(p), dd=x=>K.DOW_FR[x.getDay()]+' '+dShort(x);
-  return '<div class="card tight" id="sec-rot"><h2>Ta rotation</h2><div class="seg" style="margin:2px 0 12px">'+[['now',done?'Dernier batch':(fresh?'Cette semaine':'Batch en cours')],['next','Prochain batch']].map(o=>'<button data-a="rview|'+o[0]+'" class="'+(v===o[0]?'on':'')+'">'+o[1]+'</button>').join('')+'</div>'+
+  return '<div class="card tight" id="sec-rot">'+SIG()+'<h2>Ta rotation</h2><div class="seg" style="margin:2px 0 12px">'+[['now',done?'Dernier batch':(fresh?'Cette semaine':'Batch en cours')],['next','Prochain batch']].map(o=>'<button data-a="rview|'+o[0]+'" class="'+(v===o[0]?'on':'')+'">'+o[1]+'</button>').join('')+'</div>'+
     '<p class="sm" style="margin:0 0 8px"><b>'+N+' jours, du '+dd(from)+' au '+dd(end(from)).replace(/\.$/,'')+'.</b> '+(v==='next'?'Ce que tu composes dans <a href="#" data-a="tab|batch">l\'onglet Batch</a>.':(done?'Ce batch est terminé.':(fresh?'Le plan de cette semaine, avant ton premier batch.':'Il ne bouge plus : tes changements valent pour le prochain.')))+'</p>'+
     weekTable(p,W,days,from)+spiceNote(p,W,days)+offBlock(p,W,days,from)+WEEK_REP+'</div>';
 }
@@ -3088,7 +3089,7 @@ function fridgeCard(){
     det='<div class="fdet"><div><div class="over">'+(sel.content?(sel.meal==='dej'?'Boîte du midi':'Boîte du soir')+' · '+dn:'Boîte BOOST')+'</div><b>'+c.map(i=>sn(i.food)+' '+i.cooked+' g').join(' · ')+'</b><span>'+(fz1?'Au congélateur'+(sc.top?', le compartiment du haut':'')+'. Sors-la la veille au soir et mets-la au frigo, jamais à température ambiante.':'Au frigo, sur l\'étagère '+(sc.top?['du milieu','du bas']:['du haut','du milieu'])[Math.floor(sc.fr.indexOf(sel)/4)%2]+'. À manger '+(sel.dow===td&&view==='now'?'aujourd\'hui':dn)+'.')+' Poids cuits.</span></div>'+x0+'</div>'; }
   const tog=fTog(view);
   const note=view==='next'?'<p class="sm" style="margin:8px 0 0">'+prevTxt(view)+(nNew?'<b>'+nNew+' nouveauté'+(nNew>1?'s':'')+'</b>, entourée'+(nNew>1?'s':'')+' en bordeaux, par rapport à cette semaine.':'Aucun changement prévu : ton prochain batch sera identique. Change un aliment dans le configurateur, juste au-dessus, pour le voir ici.')+'</p>':'';
-  return '<div class="card cfg fcard" id="sec-fridge"><div class="over">Ton frigo</div><h2 style="margin-top:4px">'+sc.fr.length+' boîte'+(sc.fr.length>1?'s':'')+' au frigo, '+(sc.fz.length-sc.fresh.filter(x=>x.spot==='frz').length)+' au congélateur, et tout le frais</h2>'+tog+note+
+  return '<div class="card cfg fcard" id="sec-fridge">'+SIG()+'<div class="over">Ton frigo</div><h2 style="margin-top:4px">'+sc.fr.length+' boîte'+(sc.fr.length>1?'s':'')+' au frigo, '+(sc.fz.length-sc.fresh.filter(x=>x.spot==='frz').length)+' au congélateur, et tout le frais</h2>'+tog+note+
     '<div class="fr3" id="fr3" aria-label="Vue 3D du frigo, du congélateur et des produits frais"><div class="frw" id="frw" style="--ry:'+_fry+'deg">'+sc.s+'</div></div>'+legend3(sc.fresh,x=>mark&&mark.indexOf(x.label+'|'+x.qty)<0)+det+'</div>';
 }
 /* ============================================================
@@ -3141,7 +3142,7 @@ function pantryCard(){
     :ssel?'<div class="fdet"><div><div class="over">Épice · un flacon dure plusieurs batchs</div><b>'+esc(ssel.n)+'</b>'+infoHTML(ssel.label,p)+'<div class="over" style="margin-top:12px">Dans ce batch</div>'+ssel.use.map(u=>'<span style="display:block;margin-top:4px">'+(w=>w.charAt(0).toUpperCase()+w.slice(1))(u.w.join(', '))+' : '+esc(u.mix)+'.</span>').join('')+'</div><button class="sheet-x" data-a="fbox|" aria-label="Fermer">'+IC('<path d="M6 6l12 12M18 6L6 18"/>')+'</button></div>'
     :'<p class="sm muted" style="margin:10px 0 0;text-align:center">Fais glisser pour tourner. Touche un aliment ou une épice pour voir à quoi il sert.</p>';
   const note=view==='next'?'<p class="sm" style="margin:8px 0 0">'+prevTxt(view)+(nNew?'<b>'+nNew+' nouveauté'+(nNew>1?'s':'')+'</b>, entourée'+(nNew>1?'s':'')+' en bordeaux, par rapport à cette semaine.':'Aucun changement au placard par rapport à cette semaine.')+'</p>':'';
-  return '<div class="card cfg fcard" id="sec-pantry"><div class="over">Ton placard</div><h2 style="margin-top:4px">L\'épicerie du batch, rangée</h2>'+fTog(view)+note+
+  return '<div class="card cfg fcard" id="sec-pantry">'+SIG()+'<div class="over">Ton placard</div><h2 style="margin-top:4px">L\'épicerie du batch, rangée</h2>'+fTog(view)+note+
     '<div class="fr3 pan3" id="pan3"><div class="frw" style="--ry:'+_fry+'deg">'+s+'</div></div>'+legend3(it,nw)+(sp.length?'<div class="over" style="margin:14px 0 0">Épices de ce batch</div><div class="leg3">'+sp.map(x=>'<button data-a="fbox|'+esc(x.label)+'" class="'+(_fbox===x.label?'on':'')+'">'+esc(x.n)+'</button>').join('')+'</div>':'')+det+'</div>';
 }
 /* ============================================================
@@ -3359,7 +3360,7 @@ function renderTrack(){
   /* énergie + sommeil */
   const withE=L.filter(x=>x.energy), good=L.filter(x=>x.energy>=4&&x.sleep>0), bad=L.filter(x=>x.energy&&x.energy<=2&&x.sleep>0);
   const avg=a=>a.length?a.reduce((s,x)=>s+x,0)/a.length:0;
-  h+='<div class="card tight"><h2>Énergie et concentration, 14 jours</h2>'+spark(L.map(x=>x.energy),'var(--boost)')+spark(L.map(x=>x.focus),'var(--sleep)')+
+  h+='<div class="card tight" id="sec-bilan">'+SIG()+'<h2>Énergie et concentration, 14 jours</h2>'+spark(L.map(x=>x.energy),'var(--boost)')+spark(L.map(x=>x.focus),'var(--sleep)')+
     '<div class="grid3"><div class="kpi"><b>'+(withE.length?avg(withE.map(x=>x.energy)).toFixed(1).replace('.',','):'—')+'</b><span>énergie moyenne</span></div><div class="kpi"><b>'+(L.filter(x=>x.dw).length?avg(L.filter(x=>x.dw).map(x=>+x.dw)).toFixed(1).replace('.',','):'—')+' h</b><span>deep work par jour</span></div><div class="kpi"><b>'+(L.filter(x=>x.sleep).length?avg(L.filter(x=>x.sleep).map(x=>+x.sleep)).toFixed(1).replace('.',','):'—')+' h</b><span>sommeil moyen</span></div></div>';
   if(good.length>=3&&bad.length>=2) h+='<div class="banner"><span></span><div>Tes meilleurs jours suivent des nuits de <b>'+avg(good.map(x=>+x.sleep)).toFixed(1).replace('.',',')+' h</b> en moyenne, tes jours à plat des nuits de <b>'+avg(bad.map(x=>+x.sleep)).toFixed(1).replace('.',',')+' h</b>. C\'est une corrélation sur tes données, pas une preuve, mais c\'est ton meilleur repère personnel.</div></div>';
   else h+='<p class="sm muted">Après une dizaine de jours notés, l\'app te dira quelle durée de sommeil précède tes meilleures journées.</p>';
@@ -3405,6 +3406,8 @@ function ARCH(w,sw){
   const key='M'+pt(r1-4,k0+0.03)+'L'+pt(r2+10,k0)+'L'+pt(r2+10,k1)+'L'+pt(r1-4,k1-0.03)+'Z';
   return '<svg viewBox="0 0 200 98" width="'+w+'" height="'+(w*0.49).toFixed(0)+'" fill="none" aria-hidden="true"><path d="'+d+'M'+(cx-r2-16)+' '+cy+'H'+(cx-r1)+'M'+(cx+r1)+' '+cy+'H'+(cx+r2+16)+'" stroke="currentColor" stroke-width="'+sw+'" stroke-linejoin="round" stroke-linecap="round"/><path d="'+key+'" fill="var(--primary)"/></svg>';
 }
+/* signature discrète (v2.09) : seulement sur les cartes qu'on a envie de montrer (frigo, placard, « Ta rotation », bilan du Suivi), jamais sur Maintenant, Coach ni Profil */
+const SIG=()=>'<span class="sig" aria-hidden="true">'+ARCH(30,5)+'<i>Keystone</i></span>';
 function locked(){
   if(!CFG.payUrl||S.unlocked||!S.profile) return false;
   if(!S.first){ S.first=today(); save(); }
