@@ -5,7 +5,7 @@
 (function(){
 "use strict";
 const K=KS, pm=K.pm, fm=K.fm, F=K.FOODS;
-const KEY='keystone_u_v1', VERSION='2.03';
+const KEY='keystone_u_v1', VERSION='2.03.1';
 /* ---------- réglages de mise sur le marché (vides = app ouverte à tous) ----------
    payUrl      : lien de paiement (ex. lien Stripe). Vide = aucun accès payant.
    price       : libellé du prix affiché, ex. « 9 € par mois ».
@@ -342,7 +342,7 @@ function renderOB(){
   } else if(st==='system'){
     h='<h2>Ton système</h2><p class="lead">Plus c\'est simple, moins tu décides et moins tu cuisines. Plus c\'est varié, moins tu te lasses. Choisis ton curseur, tu pourras le déplacer.</p>'+
       Object.keys(K.SYSTEMS).map(k=>{ const s=K.SYSTEMS[k]; return opt('system',k,s.em+' '+s.n,s.d,d.system,s.tag); }).join('')+
-      '<p class="sm muted" style="margin-top:12px"><b>Focus</b> est conseillé parce qu\'il demande le moins de décisions et de cuisine. Son seul point faible : la répétition. Si tu sais que tu te lasses vite de manger la même chose, prends <b>Équilibre</b> dès maintenant : un système un peu moins simple que tu suis vaut mieux qu\'un système parfait que tu lâches. Si tu décroches en cours de route, l\'app te le proposera.</p>';
+      '<p class="sm muted" style="margin-top:12px"><b>Focus</b> est conseillé parce qu\'il demande le moins de décisions et de cuisine. Son seul point faible : la répétition.<span class="ln"><b>Équilibre</b> est à prendre dès maintenant si tu sais que tu te lasses vite de manger la même chose : un système un peu moins simple que tu suis vaut mieux qu\'un système parfait que tu lâches.</span><span class="ln">Si tu décroches en cours de route, l\'app te le proposera.</span></p>';
   } else if(st==='food'){
     const p=draftProfile();
     const AL=[['egg','Œufs'],['milk','Lait'],['nuts','Fruits à coque'],['gluten','Gluten'],['fish','Poisson'],['shell','Crustacés'],['soy','Soja']];
@@ -360,7 +360,7 @@ function renderOB(){
     const w=K.warnings(p); canNext=!w.some(x=>x.indexOf('Aucune protéine')===0);
     h+=w.map(x=>'<div class="banner warn"><span></span><div>'+x+'</div></div>').join('');
   } else if(st==='batch'){
-    h='<h2>Ton batch</h2><p class="lead">Une session de cuisine, plusieurs jours tranquilles. <b>À l\'avance</b> : les bases cuites (légumineuses, féculents, légumes vapeur). <b>À la minute</b>, le jour même : la protéine, en 5 à 10 min'+(d.coverage!=='soir'?', les crudités du midi (carotte, concombre, salade)':'')+' et la sauce. C\'est meilleur, et c\'est ce qui évite l\'effet « plat réchauffé ».</p>'+
+    h='<h2>Ton batch</h2><p class="lead">Une session de cuisine, plusieurs jours tranquilles.<span class="ln"><b>À l\'avance</b> : les bases cuites (légumineuses, féculents, légumes vapeur).</span><span class="ln"><b>À la minute</b>, le jour même : la protéine, en 5 à 10 min'+(d.coverage!=='soir'?', les crudités du midi (carotte, concombre, salade)':'')+' et la sauce. C\'est meilleur, et c\'est ce qui évite l\'effet « plat réchauffé ».</span></p>'+
       (()=>{ const f=frzOf(d), bo={days:+d.batchDays||5,start:((+d.batchDay||0)+1)%7,sessions:0,checked:{}}; let B=null, dp=null; try{ dp=draftProfile(); B=K.batch(dp,bo); }catch(e){} const M=(f==='small'&&dp)?frzMax(dp,bo):{box:5,bag:5}, mx=f==='none'?3:(f==='full'?7:M.box), xp=d.exp==='yes', nm=f==='small'?'compartiment':'congélateur';
         return '<div class="field"><label>Ton congélateur</label>'+Object.keys(FRZ).map(k=>opt('freezer',k,FRZ[k].n,FRZ[k].d,f,'')).join('')+'<span class="hint">C\'est lui qui fixe la durée de ton batch : au-delà de 3 jours, les boîtes passent au congélateur.</span></div>'+
           '<div class="field"><label>Ton expérience du batch cooking</label>'+seg('exp',[['new','Je débute'],['yes','J\'ai l\'habitude']],d.exp||'new')+'<span class="hint">Si tu as déjà l\'habitude, l\'app te cale d\'emblée sur la durée maximale.</span></div>'+
