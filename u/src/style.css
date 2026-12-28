@@ -565,3 +565,4 @@ button.pchip:after{content:"";grid-column:3;grid-row:1/3;width:5px;height:5px;bo
 
 /* changer le jour du batch (v2.16) */
 .mvb{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 14px} .mvl{margin:-4px 0 14px} .mvf{margin:0 0 18px;padding:2px 14px 16px;border:1px solid var(--line2);border-radius:8px} .mvf select{width:100%;font-size:16px}
+@media (max-width:360px){.tapt td.n{white-space:normal}}

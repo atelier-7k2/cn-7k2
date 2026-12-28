@@ -192,7 +192,8 @@ function pdFormOK(f,p){ if(f==='A') return true; if(has(p,'milk')) return false;
 /* v1.98 : en Équilibre et Variété, la formule alterne jour après jour dans le batch (décidée une fois, au batch) ; pdF = formule du 1er jour, pdS = jour de début du batch */
 /* v1.99 : un petit-déjeuner échangé dans le configurateur (rot.P, par jour) passe avant la rotation du système */
 function pdForm(p,dow){ const o=dow!=null&&p.rot&&p.rot.P&&p.rot.P[dow]; return o&&PD_FORMS[o]&&pdFormOK(o,p)?o:pdBase(p,dow); }
-function pdBase(p,dow){ const r=(PD_ROT[p.system]||PD_ROT.focus).filter(f=>pdFormOK(f,p)); if(!r.length) return 'A'; const f0=pdFormOK(p.pdF||'A',p)&&r.indexOf(p.pdF||'A')>=0?(p.pdF||'A'):r[0]; if(dow==null||r.length<2) return f0; const k=((dow-(p.pdS==null?1:p.pdS))%7+7)%7; return r[(r.indexOf(f0)+k)%r.length]; }
+function pdBase(p,dow){ if(p.pdSame&&dow!=null&&dow===(p.pdS==null?1:p.pdS)) return 'A';   /* premier jour mangé le jour de la cuisine (v2.17) : ce matin-là, le batch n'est pas encore prêt, formule minute */
+  const r=(PD_ROT[p.system]||PD_ROT.focus).filter(f=>pdFormOK(f,p)); if(!r.length) return 'A'; const f0=pdFormOK(p.pdF||'A',p)&&r.indexOf(p.pdF||'A')>=0?(p.pdF||'A'):r[0]; if(dow==null||r.length<2) return f0; const k=((dow-(p.pdS==null?1:p.pdS))%7+7)%7; return r[(r.indexOf(f0)+k)%r.length]; }
 /* formule de la semaine : n = numéro du batch, compté par le programme ; une formule impossible pour le profil passe son tour */
 function pdRot(p,n){ const r=(PD_ROT[p.system]||PD_ROT.focus).filter(f=>pdFormOK(f,p)); return r.length?r[((n%r.length)+r.length)%r.length]:'A'; }
 function tplPd(p,dow){
@@ -628,6 +629,9 @@ function sleepPlanned(ctx,p){ let d=pm(p.wake)+1440-bedAbs(ctx.bed); while(d>144
 const KEEP={basmati:1,brownrice:1};   // tout le reste : 3 jours, lentilles et quinoa compris (repère ANSES, le plus prudent)
 function batch(p,opt){
   const n=clamp(opt.days||5,2,7), start=opt.start==null?1:opt.start;
+  /* same (v2.17) : 0 = cuisine la veille du premier jour ; 1 = premier jour mangé le jour de la cuisine, midi et soir ; 2 = seulement le soir
+     (cuisine finie après le déjeuner : sur 7 jours, la boîte du midi attend la cuisine suivante ; en dessous, ce déjeuner n'est pas dans le batch) */
+  const same=p.coverage==='midi'&&opt.same?1:(opt.same||0);
   const T=targets(p), fridgeDays=3;
   const keepOf=items=>items.length?Math.min.apply(null,items.map(it=>KEEP[it.food]||3)):3;   // la boîte suit son aliment le plus fragile
   const days=[]; for(let i=0;i<n;i++) days.push((start+i)%7);
@@ -637,14 +641,16 @@ function batch(p,opt){
     const pl=basePlan(p,dow);
     ['pd','dej','din'].forEach(k=>{
       const m=pl[k]; if(!m||m.type!=='ks') return;
+      const wait=same===2&&i===0&&k==='dej', off=wait?n:(same?i:i+1);   // off : jours entre la cuisine et le repas
+      if(wait&&n<7) return;
       m.items.forEach(it=>{
         push(it.food,it.g);
         const batchable=(it.role==='legume'||it.role==='starch'||(it.role==='veg'&&k==='din')) && k!=='pd';
         if(batchable){ if(!cook[it.food]) cook[it.food]={food:it.food,raw:0,n:0,meal:k}; cook[it.food].raw+=it.g; cook[it.food].n++; }
-        if(it.role==='prot'&&PROT[it.food]&&k!=='pd'){ const id=it.food; if(!prot[id]) prot[id]={food:id,g:0,n:0,days:[],ps:[]}; prot[id].g+=it.g; prot[id].n++; prot[id].ps.push(it.g); if(it.cutFrom){ prot[id].fit=(prot[id].fit||0)+1; } if(it.units){ prot[id].units=(prot[id].units||[]).concat([it.units]); } prot[id].plan=(prot[id].plan||[]).concat([it.cutFrom||it.g]); prot[id].days.push((k==='dej'?'midi ':'soir ')+DOW[dow]); }
+        if(it.role==='prot'&&PROT[it.food]&&k!=='pd'){ const id=it.food; if(!prot[id]) prot[id]={food:id,g:0,n:0,days:[],ps:[]}; prot[id].g+=it.g; prot[id].n++; prot[id].ps.push(it.g); if(it.cutFrom){ prot[id].fit=(prot[id].fit||0)+1; } if(it.units){ prot[id].units=(prot[id].units||[]).concat([it.units]); } prot[id].plan=(prot[id].plan||[]).concat([it.cutFrom||it.g]); if(off>2) prot[id].lateN=(prot[id].lateN||0)+1; prot[id].days.push((k==='dej'?'midi ':'soir ')+DOW[dow]); }
       });
       if(k!=='pd'){ const content=m.items.filter(it=>it.role==='legume'||it.role==='starch'||(it.role==='veg'&&k==='din')).map(it=>({food:it.food,g:it.g,cooked:cookedOf(it.food,it.g)})), keep=keepOf(content);
-        boxes.push({label:(k==='dej'?'DEJ':'DIN')+'-'+DOW[dow],meal:k,dow,keep,store:i<keep?'frigo':'congélo',content}); }
+        boxes.push({label:(k==='dej'?'DEJ':'DIN')+'-'+DOW[dow],meal:k,dow,keep,wait,store:off===0?'jour':(off<=keep?'frigo':'congélo'),content}); }
     });
     if(pl.col) pl.col.items.forEach(it=>push(it.food,it.g));
     else if(p.snack!==false){ SNACK_STD(p).forEach(it=>push(it.food,it.g)); }
@@ -683,7 +689,7 @@ function batch(p,opt){
   });
   const shopList=Object.keys(AISLES).filter(a=>shop[a]).map(a=>({aisle:AISLES[a],items:shop[a].sort((x,y)=>x.name.localeCompare(y.name))}));
   const meals=boxes.length;
-  return {n,days,T,boxes,boost,cook:cookList,prot:Object.keys(prot).map(k=>prot[k]),shop:shopList,cost:Math.round(cost),perDay:Math.round(cost/n*10)/10,meals,
+  return {n,days,same,T,boxes,boost,cook:cookList,prot:Object.keys(prot).map(k=>prot[k]),shop:shopList,cost:Math.round(cost),perDay:Math.round(cost/n*10)/10,meals,
     minutes: cookList.length? 40+16*n+(p.system==='vari'?20:0) : 0, fridgeDays};
 }
 
