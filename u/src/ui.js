@@ -5,7 +5,7 @@
 (function(){
 "use strict";
 const K=KS, pm=K.pm, fm=K.fm, F=K.FOODS;
-const KEY='keystone_u_v1', VERSION='2.17';
+const KEY='keystone_u_v1', VERSION='2.18';
 /* ---------- réglages de mise sur le marché (vides = app ouverte à tous) ----------
    payUrl      : lien de paiement (ex. lien Stripe). Vide = aucun accès payant.
    price       : libellé du prix affiché, ex. « 9 € par mois ».
@@ -128,7 +128,7 @@ function qty(it){
   if(it.food==='flax'||it.food==='tahini') return '1 c.s. <small>'+g+' g</small>';
   if(f.ml) return g+' ml';
   if(f.b==='sec') return g+' g sec <small>≈ '+Math.round(g*f.y/5)*5+' g cuit</small>';
-  if(f.b==='cru'&&(it.role==='starch'||it.role==='veg')) return (f.y===1?g:Math.round(g*f.y/10)*10)+' g cuit'+(f.y===1?'':' <small>'+g+' g cru</small>');
+  if(f.b==='cru'&&(it.role==='starch'||it.role==='veg')) return f.y===1?g+' g <small>pesés crus</small>':Math.round(g*f.y/10)*10+' g cuit <small>'+g+' g cru</small>';
   if(f.b==='cru') return g+' g <small>poids cru</small>';
   return g+' g';
 }
@@ -1466,13 +1466,14 @@ const COOK={
   broccoli:(g)=>'<b>Brocoli</b> : '+nf(g)+' g en fleurettes, vapeur <b>5 à 6 min</b>, encore vert vif.',
   greenbeans:(g)=>'<b>Haricots verts</b> : '+nf(g)+' g surgelés, vapeur <b>8 à 10 min</b>.'
 };
-/* partage d'un aliment dosé à sec (v2.13) : total cuit ÷ nombre de boîtes de CE batch, jamais un poids fixe.
+/* partage d'un aliment du batch (v2.13 ; légumes vapeur aussi depuis la v2.18 : ils perdent de l'eau, le poids cuit n'est jamais garanti) : total cuit ÷ nombre de boîtes de CE batch, jamais un poids fixe.
    Parts différentes (boîtes BOOST, dîners au féculent plus ou moins grand) : un pourcentage du total d'abord, puis le reste en parts égales. */
 function shareOf(B,id){
   const c=B.cook.find(x=>x.food===id); if(!c) return null;
   const pct=g=>Math.round(g/c.raw*100), L=[];
   B.boxes.forEach(b=>b.content.forEach(x=>{ if(x.food===id) L.push({label:b.label,meal:b.meal,g:x.g,cooked:x.cooked}); }));
   const gs=[...new Set(L.map(x=>x.g))].map(g=>L.filter(x=>x.g===g)).sort((a,b)=>b.length-a.length);
+  for(let i=gs.length-1;i>0;i--) if(Math.abs(gs[i][0].g/gs[0][0].g-1)<=0.05) gs[0]=gs[0].concat(gs.splice(i,1)[0]).sort((a,b)=>L.indexOf(a)-L.indexOf(b));   // écart de 5 % au plus : parts égales, inutile de compliquer
   const names=a=>{ const m=a[0].meal, all=B.boxes.filter(b=>b.meal===m).length, same=a.every(x=>x.meal===m), n=a.length;
     if(same&&n===all) return n>1?'tes '+n+' boîtes '+(m==='dej'?'du midi':'du soir'):'ta boîte '+(m==='dej'?'du midi':'du soir');
     return (n>1?'les '+n+' boîtes ':'la boîte ')+a.map(x=>x.label).join(', '); };
@@ -1482,11 +1483,20 @@ function shareOf(B,id){
   const parts=(bo.length?[{who:bo.length>1?'chacune des '+bo.length+' boîtes BOOST':'la boîte BOOST',n:bo.length,g:bo[0].g}]:[]).concat(gs.slice(1).map(a=>({who:names(a),n:a.length,g:a[0].g})));   // servies avant le partage du reste, en grammes secs
   return {n:gs.length?gs[0].length:0,first,parts,raw:c.raw,main:gs.length?names(gs[0]):'',cooked:gs.length?gs[0][0].cooked:0};
 }
-function shareTxt(B,id){
+const isSteam=id=>F[id].b==='cru';
+/* poids d'une part dans une boîte : dose crue pour les légumes sans rendement connu, repère cuit sinon */
+const partG=(id,g,cooked)=>isSteam(id)&&(F[id].y||1)===1?g+' g cru':cooked+' g';
+function shareTxt(B,id,many){
   const s=shareOf(B,id); if(!s||!s.n) return '';
-  const one=s.n===1, ref=' Repère : environ '+nf(s.cooked)+' g'+(one?'':' par boîte')+'. Un peu plus ou un peu moins, c\'est normal : l\'eau absorbée varie, pas la dose.';
-  if(!s.first.length) return '<br><b>Partage : '+(one?'tout va dans '+s.main+'.</b>':'pèse le total cuit (récipient taré) et divise-le par '+s.n+'</b>, pour '+s.main+' sur ce batch.')+ref;
-  return '<br><b>Partage : pèse le total cuit (récipient taré).</b> Sers d\'abord '+s.first.join(', puis ')+'. '+(one?'Le reste va dans '+s.main+'.':'<b>Divise le reste par '+s.n+'</b>, pour '+s.main+'.')+ref;
+  const one=s.n===1, st=isSteam(id), all=many?', toutes fournées réunies':'', P='<br><b>Partage'+(st?', '+sn(id).toLowerCase():'')+' : ',
+    ref=st?' Le poids cuit est plus bas que le poids cru, c\'est normal : de l\'eau part à la cuisson, pas la dose.':' Repère : environ '+nf(s.cooked)+' g'+(one?'':' par boîte')+'. Un peu plus ou un peu moins, c\'est normal : l\'eau absorbée varie, pas la dose.';
+  if(!s.first.length) return P+(one?'tout va dans '+s.main+'.</b>':'pèse le total cuit'+all+' (récipient taré) et divise-le par '+s.n+'</b>, pour '+s.main+' sur ce batch.')+ref;
+  return P+'pèse le total cuit'+all+' (récipient taré).</b> Sers d\'abord '+s.first.join(', puis ')+'. '+(one?'Le reste va dans '+s.main+'.':'<b>Divise le reste par '+s.n+'</b>, pour '+s.main+'.')+ref;
+}
+/* légumes dont la dernière fournée est celle-ci : c'est là qu'on les pèse */
+function steamShare(B,SP,i){
+  const has=(fo,id)=>fo.main===id||fo.top===id;
+  return SP.items.filter(x=>has(SP.f[i],x.id)&&!SP.f.slice(i+1).some(fo=>has(fo,x.id))).map(x=>shareTxt(B,x.id,SP.f.filter(fo=>has(fo,x.id)).length>1)).join('');
 }
 /* calculateur de partage (v2.15) : le poids cuit saisi donne le poids à mettre dans chaque boîte. Saisie gardée pour la journée. */
 const weighed=id=>S.weigh&&S.weigh.d===today()?S.weigh[id]||'':'';
@@ -1494,27 +1504,23 @@ function weighNum(v){ const t=String(v||'').replace(/[\s\u00a0\u202f]/g,'').repl
 function splitOut(B,id,v){
   const s=shareOf(B,id), tot=weighNum(v), y=F[id].y||2.5; if(!s||!s.n) return '';
   if(!tot) return '<span class="muted">Pèse le total cuit, récipient taré, et saisis-le.</span>';
-  if(tot<=s.raw) return '<span class="muted">Le poids cuit dépasse toujours le poids sec ('+nf(s.raw)+' g ici).</span>';
+  const st=isSteam(id);
+  if(st&&tot>s.raw*1.05) return '<span class="muted">Le poids cuit ne dépasse pas le poids cru ('+nf(s.raw)+' g ici). Récipient taré ?</span>';
+  if(!st&&tot<=s.raw) return '<span class="muted">Le poids cuit dépasse toujours le poids sec ('+nf(s.raw)+' g ici).</span>';
   const first=s.parts.map(p=>Object.assign({},p,{w:Math.round(tot*p.g/s.raw)})), left=tot-first.reduce((a,p)=>a+p.w*p.n,0), each=Math.floor(left/s.n+1e-6), k=tot/(s.raw*y);
   const line=(w,who)=>'<span class="wl"><b>'+nf(w)+' g</b><i>'+who+'</i></span>';
   return first.map(p=>line(p.w,(p.n>1&&p.who.indexOf('chacune')<0?'dans chacune : ':'dans ')+p.who+', à servir d\'abord')).join('')+line(each,s.n>1?(s.main.indexOf('tes ')===0?'dans chacune de '+s.main:'dans chacune : '+s.main):'dans '+s.main)+
-    (k<0.7||k>1.5?'<span class="wn">Poids inhabituel : on attend plutôt autour de '+nf(Math.round(s.raw*y/10)*10)+' g. Vérifie que le récipient est taré et que tout est sur la balance.</span>':'');
+    (st?(tot<s.raw*0.5?'<span class="wn">Poids inhabituel : moins de la moitié du poids cru ('+nf(s.raw)+' g). Vérifie que toutes les fournées sont sur la balance.</span>':''):k<0.7||k>1.5?'<span class="wn">Poids inhabituel : on attend plutôt autour de '+nf(Math.round(s.raw*y/10)*10)+' g. Vérifie que le récipient est taré et que tout est sur la balance.</span>':'');
 }
 function weighCard(B){
-  const ids=B.cook.filter(c=>c.basis==='sec').map(c=>c.food).sort((a,b)=>COOK_ORDER.indexOf(a)-COOK_ORDER.indexOf(b)).filter(id=>{ const s=shareOf(B,id); return s&&(s.n>1||s.parts.length); });
+  const ids=B.cook.map(c=>c.food).sort((a,b)=>COOK_ORDER.indexOf(a)-COOK_ORDER.indexOf(b)).filter(id=>{ const s=shareOf(B,id); return s&&(s.n>1||s.parts.length); });
   if(!ids.length) return '';
-  return '<div class="wcalc" id="sec-weigh"><h3>Combien dans chaque boîte ?</h3><p class="sm muted">Saisis le poids cuit total : la division se fait toute seule.</p>'+ids.map(id=>'<div class="wr"><label for="w-'+id+'">'+esc(sn(id))+', total cuit</label>'+unit('<input type="text" id="w-'+id+'" data-w="'+id+'" inputmode="decimal" autocomplete="off" maxlength="8" value="'+esc(weighed(id))+'">','g')+'<div class="wo" id="wo-'+id+'" aria-live="polite">'+splitOut(B,id,weighed(id))+'</div></div>').join('')+'</div>';
+  return '<div class="wcalc" id="sec-weigh"><h3>Combien dans chaque boîte ?</h3><p class="sm muted">Batch de '+B.n+' jours. Saisis le poids cuit total : la division se fait toute seule.</p>'+ids.map(id=>'<div class="wr"><label for="w-'+id+'">'+esc(sn(id))+', total cuit</label>'+unit('<input type="text" id="w-'+id+'" data-w="'+id+'" inputmode="decimal" autocomplete="off" maxlength="8" value="'+esc(weighed(id))+'">','g')+'<div class="wo" id="wo-'+id+'" aria-live="polite">'+splitOut(B,id,weighed(id))+'</div></div>').join('')+'</div>';
 }
 /* rappel court, à l'étape « Portionne » */
 function shareShort(B){
-  return B.cook.filter(c=>c.basis==='sec').map(c=>c.food).sort((a,b)=>COOK_ORDER.indexOf(a)-COOK_ORDER.indexOf(b)).map(id=>{ const s=shareOf(B,id); if(!s||!s.n) return '';
-    return '<b>'+sn(id)+'</b> : '+(s.first.length?'d\'abord '+s.first.join(', puis ')+', le reste ':'total cuit ')+(s.n===1?'dans '+s.main:'÷ '+s.n+', pour '+s.main)+'.'; }).filter(Boolean).join(' ');
-}
-/* aliments vapeur : rendement stable, la portion affichée se pèse directement */
-function steamShort(B){
-  const ids=B.cook.filter(c=>c.basis!=='sec').map(c=>c.food); if(!ids.length) return '';
-  const bo=B.boost.filter((x,i,a)=>ids.indexOf(x.food)>=0&&a.findIndex(y=>y.food===x.food)===i);
-  return '<b>'+ids.map((id,i)=>i?sn(id).toLowerCase():sn(id)).join(', ')+'</b> : pèse la portion affichée directement dans chaque boîte, sans division'+(bo.length?', boîtes BOOST d\'abord ('+bo.map(x=>x.cooked+' g cuit de '+sn(x.food).toLowerCase()).join(', ')+' par boîte)':'')+'.';
+  return B.cook.map(c=>c.food).sort((a,b)=>COOK_ORDER.indexOf(a)-COOK_ORDER.indexOf(b)).map(id=>{ const s=shareOf(B,id); if(!s||!s.n) return '';
+    return '<span class="ln"><b>'+sn(id)+'</b> : '+(s.first.length?'d\'abord '+s.first.join(', puis ')+', le reste ':'total cuit ')+(s.n===1?'dans '+s.main:'÷ '+s.n+', pour '+s.main)+'.</span>'; }).filter(Boolean).join('');
 }
 const COOK_ORDER=['lentils','brownrice','quinoa','bulgur','basmati','wwpasta','sweetpotato','potato','broccoli','greenbeans','zucchini'];
 /* conservation : dépend du jour où la portion est mangée (courses et cuisine la veille du premier jour couvert) */
@@ -1655,6 +1661,22 @@ function setSame(v,days){
   b.same=v; if(days) b.days=days; b.sessions=Math.min(b.sessions||0,b.days);
   _cfgUndo=null; _mvD=null; nextSync();
 }
+/* nombre de jours couverts (v2.18) : vaut aussi pour le batch à cuisiner, celui d'aujourd'hui compris, même déplacé ou figé.
+   S'il dépasse alors le début du suivant, le suivant commence juste après lui, raccourci pour retomber sur le jour habituel. */
+function setDays(v){
+  const b=S.batch, list=()=>{ const o={}; try{ K.batch(nextProf(),bOpt('next')).shop.forEach(a=>a.items.forEach(i=>o[i.id]={g:i.g,q:i.qty})); }catch(e){} return o; }, had=list();
+  b.days=v; b.sessions=Math.min(b.sessions||0,v);
+  const sp=batchSpan(), n=sp.next, m=b.mv;
+  if(n.days!==v&&m){
+    const X=n.start, end=addD(X,v), use=usualAfter(X,b.start,3), over=end>use, one=sp.cur.start.getTime()===X.getTime();
+    const L=[one?prevE(n):fixE(sp.cur),{start:iso(X),days:v,wk:n.wk,same:n.same,fix:1}];
+    if(over) L.push({start:iso(end),wk:n.wk+1,same:b.same||0});
+    b.mv=Object.assign({},m,{list:L,then:iso(over?usualAfter(end,b.start,3):use)}); nextSync();
+  }
+  /* courses déjà cochées : la coche reste, avec ce qui était prévu quand elle a été mise */
+  const now=list(), more=b.more||{}; b.more={};
+  Object.keys(b.checked).forEach(id=>{ const from=more[id]||had[id]; if(from&&now[id]&&now[id].g>from.g&&now[id].q!==from.q) b.more[id]=from; });
+}
 /* le batch cuisiné aujourd'hui passe lui aussi au premier jour mangé ce soir */
 function sameNow(){
   const b=S.batch, sp=batchSpan(), t=addD(logicalDate(),0);
@@ -1671,18 +1693,18 @@ function sameHint(v,n,cov){
 }
 function sameField(p){
   const b=S.batch, v=b.same||0, cov=p.coverage, g=v?null:sameGain(p,{days:b.days,start:b.start,sessions:b.sessions||0}), sp=batchSpan(), n=sp.next, tod=iso(cookDay(n.start,n.same))===today();
-  const wait=n.same!==v, from=wait?isoD(b.mv.then):n.start;
+  const wait=n.same!==v, from=wait?isoD((b.mv.list.find(e=>e.start>iso(n.start)&&(e.same||0)===v)||{start:b.mv.then}).start):n.start;
   return '<div class="field"><label>Premier jour mangé</label>'+seg('v',SAME_SEG,v?1:0,'same')+(v&&cov==='both'?'<div class="lab" style="margin-top:14px">Cuisine finie</div>'+seg('v',NOON_SEG,v,'same'):'')+
     '<span class="hint">'+sameHint(v,b.days,cov)+(wait?' <b>À partir de ta cuisine du '+dLong(cookDay(from,v))+'</b> : ton batch '+(tod?'d\'aujourd\'hui':'en cours')+' ne bouge pas.'+(tod&&v?' <a href="#" data-a="samenow">Commencer dès aujourd\'hui</a>':''):'')+'</span>'+
-    (g?'<div class="banner"><span></span><div><b>Conseillé pour ton petit compartiment : '+g.s+' jours, sans place en plus.</b> Tu manges le premier jour le jour de la cuisine, il reste '+(g.s-1)+' jours à stocker, comme pour un batch de '+(g.s-1)+' jours.<br><button class="btn sm" style="margin-top:10px" data-a="samego|'+g.s+'">Passer à '+g.s+' jours</button></div></div>':'')+'</div>';
+    (g?'<div class="banner"><span></span><div><b>Conseillé pour ton petit compartiment : '+g.s+' jours, sans place en plus.</b> Tu manges le premier jour le jour de la cuisine, il reste '+(g.s-1)+' jours à stocker, comme pour un batch de '+(g.s-1)+' jours.<br><button class="btn sm" style="margin-top:10px" data-a="samego|'+g.s+'">'+(b.days===g.s?'Manger le 1er jour le jour même':'Passer à '+g.s+' jours')+'</button></div></div>':'')+'</div>';
 }
 const dLong=d=>K.DOW_FR[d.getDay()]+' '+dShort(d).replace(/\.$/,'');
 const spanTxt=(d,n)=>n+' jours, du '+dLong(d)+' au '+dLong(addD(d,n-1));
 let _mvD=null;   // brouillon du formulaire « Changer le jour » : {cook,once}
 function lateBatch(){ const c=batchSpan().cur, d=daysTo(c.start,logicalDate()); return !S.batch.mv&&c.start.getTime()!==nextStart().getTime()&&d>=0&&d<=2&&d+1<c.days&&!(S.since&&S.since>iso(c.start))?c:null; }
 function moveCard(){
-  const sp=batchSpan(), ns=sp.next.start, t=addD(logicalDate(),0), b=S.batch, m=mvOpen(), ph1=!!m, sm=b.same||0, st=baseState(), uc=cookDay(isoD('2026-01-04'),sm).getDay()+st.start, UC=uc%7, late=lateBatch();
-  if(!_mvD) return (ph1?'<p class="sm" style="margin:0 0 10px"><b>'+(m.once?'Batch déplacé, cette fois seulement.':'Nouveau jour de cuisine : le '+K.DOW_FR[(b.start+(sm?0:6))%7]+'.')+'</b> Il couvre '+spanTxt(isoD(m.moved),Math.min(b.days,daysTo(isoD(m.moved),isoD(m.then))))+'. Cuisine suivante : '+dLong(cookDay(isoD(m.then),sm))+'.</p>':'')+'<div class="mvb"><button class="btn sm" data-a="mvopen">Changer le jour</button>'+(ph1?'<button class="btn sm ghost" data-a="mvundo">Revenir au '+K.DOW_FR[UC]+'</button>':'')+'</div>'+
+  const sp=batchSpan(), ns=sp.next.start, t=addD(logicalDate(),0), b=S.batch, m=mvOpen(), ph1=!!m, sm=b.same||0, me=m&&m.list.find(e=>e.start===m.moved), ne=m&&(m.list[m.list.indexOf(me)+1]||{start:m.then,same:sm}), st=baseState(), uc=cookDay(isoD('2026-01-04'),sm).getDay()+st.start, UC=uc%7, late=lateBatch();
+  if(!_mvD) return (ph1?'<p class="sm" style="margin:0 0 10px"><b>'+(m.once?'Batch déplacé, cette fois seulement.':'Nouveau jour de cuisine : le '+K.DOW_FR[(b.start+(sm?0:6))%7]+'.')+'</b> Il couvre '+spanTxt(isoD(m.moved),Math.min(me.fix?me.days:b.days,daysTo(isoD(m.moved),isoD(ne.start))))+'. Cuisine suivante : '+dLong(cookDay(isoD(ne.start),ne.same||0))+'.</p>':'')+'<div class="mvb"><button class="btn sm" data-a="mvopen">Changer le jour</button>'+(ph1?'<button class="btn sm ghost" data-a="mvundo">Revenir au '+K.DOW_FR[UC]+'</button>':'')+'</div>'+
     (late&&!ph1?'<p class="sm muted mvl">Le batch prévu à partir du '+dLong(late.start)+' n\'est pas encore cuisiné ? <a href="#" data-a="mvnow">Je le cuisine aujourd\'hui</a></p>':'');
   const opts=[], y=addD(t,-1), dc=daysTo(sp.cur.start,addD(y,sm?0:1));
   if(!m&&sp.cur!==sp.next&&dc>0&&dc<=3&&dc<sp.cur.days) opts.push([y,'Hier, ']);
@@ -1706,7 +1728,7 @@ function cfgKpi(p){ const B=K.batch(p,bOpt('next')); return {box:B.boxes.length+
 function cfgDelta(a,b){ const t=[]; const de=b.eur-a.eur, dm=b.min-a.min;
   t.push(Math.abs(de)<1?'même budget':(de>0?'+':'−')+Math.abs(de)+' €'); t.push(Math.abs(dm)<5?'même temps de cuisine':(dm>0?'+':'−')+gap(Math.abs(dm))+' de cuisine'); return t.join(' · '); }
 function cfgQ(it){ const f=F[it.food]; if(it.food==='egg') return Math.round(it.g/55)+' œufs';
-  if(f.b==='sec') return Math.round(it.g*f.y/5)*5+' g cuit'; if(f.b==='cru'&&(it.role==='starch'||it.role==='veg')) return (f.y===1?it.g:Math.round(it.g*f.y/10)*10)+' g cuit'; return it.g+' g'; }
+  if(f.b==='sec') return Math.round(it.g*f.y/5)*5+' g cuit'; if(f.b==='cru'&&(it.role==='starch'||it.role==='veg')) return f.y===1?it.g+' g cru':Math.round(it.g*f.y/10)*10+' g cuit'; return it.g+' g'; }
 /* l'assiette dessinée : un anneau, une part par famille, au poids servi */
 function plateSVG(m,size){
   const r=15.9155, parts={prot:0,starch:0,legume:0,veg:0};
@@ -2013,8 +2035,8 @@ function fridgeCard(){
   const x0='<button class="sheet-x" data-a="fbox|" aria-label="Fermer">'+IC('<path d="M6 6l12 12M18 6L6 18"/>')+'</button>';
   if(sel&&sel.spot){ const where={door:'Au frigo, sur l\'étagère du frais.',crisp:'Dans le bac à légumes. Les crudités se coupent à la minute, au moment du midi.',frz:'Au congélateur.',shelf:'Sur l\'étagère du bas, la plus froide.'}[sel.spot], kp=K.PROT[sel.id]&&['frigo','congélateur'].indexOf(K.PROT[sel.id].keep)<0?' '+K.PROT[sel.id].keep.charAt(0).toUpperCase()+K.PROT[sel.id].keep.slice(1)+'.':'';
     det='<div class="fdet"><div><div class="over">'+(mark&&mark.indexOf(sel.label+'|'+sel.qty)<0?'Nouveau dans ton prochain batch · ':'')+'À acheter pour le batch</div><b>'+esc(fname(sel.id))+' · '+sel.qty+'</b>'+infoHTML(sel.id,p)+'<span>'+where+kp+'</span></div>'+x0+'</div>'; }
-  else if(sel){ const c=sel.content||[{food:sel.food,cooked:sel.cooked}], fz1=sel.store!=='frigo'||!sel.content, dn=sel.dow!=null?K.DOW_FR[sel.dow]:'';
-    det='<div class="fdet"><div><div class="over">'+(sel.content?(sel.meal==='dej'?'Boîte du midi':'Boîte du soir')+' · '+dn:'Boîte BOOST')+'</div><b>'+c.map(i=>sn(i.food)+' '+i.cooked+' g').join(' · ')+'</b><span>'+(fz1?'Au congélateur'+(sc.top?', le compartiment du haut':'')+'. Sors-la la veille au soir et mets-la au frigo, jamais à température ambiante.':'Au frigo, sur l\'étagère '+(sc.top?['du milieu','du bas']:['du haut','du milieu'])[Math.floor(sc.fr.indexOf(sel)/4)%2]+'. À manger '+(sel.dow===td&&view==='now'?'aujourd\'hui':dn)+'.')+' Poids cuits.</span></div>'+x0+'</div>'; }
+  else if(sel){ const c=sel.content||[{food:sel.food,g:sel.g,cooked:sel.cooked}], fz1=sel.store!=='frigo'||!sel.content, dn=sel.dow!=null?K.DOW_FR[sel.dow]:'';
+    det='<div class="fdet"><div><div class="over">'+(sel.content?(sel.meal==='dej'?'Boîte du midi':'Boîte du soir')+' · '+dn:'Boîte BOOST')+'</div><b>'+c.map(i=>sn(i.food)+' '+partG(i.food,i.g,i.cooked)).join(' · ')+'</b><span>'+(fz1?'Au congélateur'+(sc.top?', le compartiment du haut':'')+'. Sors-la la veille au soir et mets-la au frigo, jamais à température ambiante.':'Au frigo, sur l\'étagère '+(sc.top?['du milieu','du bas']:['du haut','du milieu'])[Math.floor(sc.fr.indexOf(sel)/4)%2]+'. À manger '+(sel.dow===td&&view==='now'?'aujourd\'hui':dn)+'.')+' Poids cuits.</span></div>'+x0+'</div>'; }
   const tog=fTog(view);
   const note=view==='next'?'<p class="sm" style="margin:8px 0 0">'+prevTxt(view)+(B.boxes.some(b=>b.store==='jour')?'Les boîtes du premier jour se mangent le jour de la cuisine : elles ne prennent pas de place ici. ':'')+(nNew?'<b>'+nNew+' nouveauté'+(nNew>1?'s':'')+'</b>, entourée'+(nNew>1?'s':'')+' en bordeaux, par rapport à cette semaine.':'Aucun changement prévu : ton prochain batch sera identique. Change un aliment dans le configurateur, juste au-dessus, pour le voir ici.')+'</p>':'';
   return '<div class="card cfg fcard" id="sec-fridge">'+SIG()+'<div class="over">Ton frigo</div><h2 style="margin-top:4px">'+sc.fr.length+' boîte'+(sc.fr.length>1?'s':'')+' au frigo, '+(sc.fz.length-sc.fresh.filter(x=>x.spot==='frz').length)+' au congélateur, et tout le frais</h2>'+tog+note+
@@ -2165,7 +2187,7 @@ function prepCard(){
   const gantt='<div class="gantt">'+lanes.map(l=>'<div class="gl"><span>'+l+'</span><div class="gt">'+P.rows.filter(r=>r.lane===l).map(r=>'<button class="gb'+(sel===r.id?' on':'')+(r.id==='portion'?' end':'')+'" data-a="pstep|'+r.id+'" style="left:'+pc(r.st)+';width:'+pc(r.en-r.st)+'"><b>'+esc(nm(r.id))+'</b><i>'+(r.en-r.st)+' min</i></button>').join('')+'</div></div>').join('')+
     '<div class="gl gx"><span></span><div class="gt">'+[0,15,30,45,60,75,90].filter(m=>m<=T).map(m=>'<em style="left:'+pc(m)+'">'+m+'</em>').join('')+'</div></div></div>';
   const r=P.rows.find(x=>x.id===sel), c=B.cook.find(x=>x.food===sel);
-  const det=r?'<div class="fdet pdet"><div><div class="over">'+r.lane+' · de la minute '+r.st+' à '+r.en+'</div><span class="sm" style="color:var(--ink)">'+(sel==='portion'?'<b>Portionne.</b> '+[shareShort(B),steamShort(B)].filter(Boolean).join(' ')+' Laisse tiédir, ferme, et mets au froid dans les 2 h. Étiquette chaque boîte.':(r.mu?muffinTxt(r.mu,r.k):r.fo?(r.i===0?'Avant d\'allumer, coupe tout : '+P.SP.items.map(x=>sn(x.id).toLowerCase()+' '+STEAM_CUT[x.id]).join(', ')+'. ':'')+steamTxt(r.fo,r.i,P.SP.f.length):(COOK[sel]?'<b>'+esc(P.pots[+r.dev.slice(3)][1])+'.</b> '+COOK[sel](Math.round(c.raw/10)*10)+shareTxt(B,sel):'')))+'</span></div><button class="sheet-x" data-a="pstep|" aria-label="Fermer">'+IC('<path d="M6 6l12 12M18 6L6 18"/>')+'</button></div>'
+  const det=r?'<div class="fdet pdet"><div><div class="over">'+r.lane+' · de la minute '+r.st+' à '+r.en+'</div><span class="sm" style="color:var(--ink)">'+(sel==='portion'?'<b>Portionne.</b> Pèse chaque total cuit, puis partage.'+shareShort(B)+'<br>Laisse tiédir, ferme, et mets au froid dans les 2 h. Étiquette chaque boîte.':(r.mu?muffinTxt(r.mu,r.k):r.fo?(r.i===0?'Avant d\'allumer, coupe tout : '+P.SP.items.map(x=>sn(x.id).toLowerCase()+' '+STEAM_CUT[x.id]).join(', ')+'. ':'')+steamTxt(r.fo,r.i,P.SP.f.length)+steamShare(B,P.SP,r.i):(COOK[sel]?'<b>'+esc(P.pots[+r.dev.slice(3)][1])+'.</b> '+COOK[sel](Math.round(c.raw/10)*10)+shareTxt(B,sel):'')))+'</span></div><button class="sheet-x" data-a="pstep|" aria-label="Fermer">'+IC('<path d="M6 6l12 12M18 6L6 18"/>')+'</button></div>'
     :'<p class="sm muted" style="margin:10px 0 0;text-align:center">Touche une barre de la frise ou un appareil : il s\'allume et tu vois quoi faire.</p>';
   return '<div class="card cfg fcard" id="sec-prep"><div class="over">Ta séance de batch</div><h2 style="margin-top:4px">≈ '+gap(Math.round(P.end/5)*5)+' de cuisson, '+(P.dry.length?P.dry.length+' casserole'+(P.dry.length>1?'s':''):'')+(P.dry.length&&P.stm.length?' et ':'')+(P.stm.length?'le cuit-vapeur'+(P.SP.f.length>1?' en '+P.SP.f.length+' fournées':''):'')+(P.MU?', et le four':'')+'</h2>'+
     '<div class="fr3 prep3"><div class="frw" style="--ry:'+_fry+'deg">'+s+'</div></div>'+gantt+det+weighCard(B)+
@@ -2181,7 +2203,7 @@ function prepCard(){
 function renderBatch(){
   const p=nextProf(), o=S.batch, bo=bOpt('next'), B=K.batch(p,bo), ns=nextStart(), cookD=cookDay(ns,bo.same);
   let h=cfgCard()+fridgeCard()+pantryCard()+prepCard()+'<div class="card"><h2>Ton batch</h2>'+
-    '<div class="field"><label>Jours couverts</label>'+seg('batch.days',[[3,'3'],[4,'4'],[5,'5'],[6,'6'],[7,'7']],o.days,'setn')+(B.n<o.days?'<span class="hint">Celui à cuisiner '+dLong(cookD)+' en couvre '+B.n+'.</span>':'')+(frzOf(p)!=='full'?freezerMsg(p,B,bo):'')+'</div>'+sameField(p)+
+    '<div class="field"><label>Jours couverts</label>'+seg('batch.days',[[3,'3'],[4,'4'],[5,'5'],[6,'6'],[7,'7']],o.days,'setn')+(B.n<o.days?'<div class="banner warn" style="margin-top:10px"><span></span><div><b>Le batch à cuisiner '+dLong(cookD)+' ne couvre que '+B.n+' jours.</b> Les courses et les quantités sont calculées pour '+B.n+'.<br><button class="btn sm" style="margin-top:10px" data-a="setn|batch.days|'+o.days+'">Le passer à '+o.days+' jours</button></div></div>':'<span class="hint">'+spanTxt(ns,B.n)[0].toUpperCase()+spanTxt(ns,B.n).slice(1)+'. Courses et quantités suivent.</span>')+(frzOf(p)!=='full'?freezerMsg(p,B,bo):'')+'</div>'+sameField(p)+
     '<div class="grid2"><div class="field"><label>Jour de cuisine</label><button class="btn block" data-a="mvopen|top">'+dLong(cookD)+'</button></div>'+
     '<div class="field"><label>Séances de sport prévues</label><div class="stepper"><button data-a="step|batch.sessions|-1">−</button><b>'+o.sessions+'</b><button data-a="step|batch.sessions|1">+</button></div></div></div>'+
     (o.sessions>0&&!p.sport?'<div class="banner warn"><span></span><div>Aucun sport principal dans ton profil : je ne peux pas calculer les boîtes BOOST. <a href="#" data-a="edit|activity">Ajouter mon sport</a>.</div></div>':'')+
@@ -2196,14 +2218,14 @@ function renderBatch(){
     '<div class="sm" style="margin-top:12px"><p><b>Quelles boîtes choisir.</b> En verre borosilicate, rectangulaires, couvercle à clips avec joint : elles passent du congélateur au micro-ondes (sans le couvercle), ne gardent ni odeur ni couleur, et s\'empilent. Vérifie la mention « congélation et micro-ondes » sur l\'emballage.</p><p><b>À éviter.</b> Le plastique souple (il se tache et se déforme), les boîtes rondes (place perdue au frigo), les couvercles sans joint (ça fuit dans un sac).</p><p class="muted">La contenance est calculée d\'après la place réelle de chaque aliment : lentilles et céréales se tassent, les légumes en morceaux en prennent bien plus. Une boîte presque pleine se conserve mieux qu\'une boîte à moitié vide. Les lots de 5 à 10 boîtes reviennent moins cher qu\'à l\'unité. Prix : ordre de grandeur.</p></div></details>';
   /* courses */
   const all=[].concat.apply([],B.shop.map(s=>s.items)), done=all.filter(i=>o.checked[i.id]).length;
-  h+='<details class="card tight" id="sec-shop" style="scroll-margin-top:72px" open><summary><span>Courses</span><span class="sm muted" style="font-weight:400;margin-left:auto;margin-right:8px">'+done+' / '+all.length+'</span></summary>'+
-    (()=>{ const m=URG_STOCK(S.profile).filter(x=>!(S.urg||{})[x[0]]); return m.length&&(S.urg||S.urgOpen)?'<h3 style="margin:14px 0 4px">Placard d\'urgence</h3>'+m.map(x=>'<label class="check"><input type="checkbox" data-a="urg|'+x[0]+'"><span>'+x[1]+'</span><b>'+x[2]+'</b></label>').join(''):''; })()+B.shop.map(s=>'<h3 style="margin:14px 0 4px">'+s.aisle+'</h3>'+s.items.map(i=>'<label class="check'+(o.checked[i.id]?' on':'')+'"><input type="checkbox" data-a="shop|'+i.id+'" '+(o.checked[i.id]?'checked':'')+'><span>'+esc(fname(i.id))+(portionTxt(B,i.id,i.basis)||packTxt(i)||(i.basis?' <small>('+i.basis+')</small>':''))+'</span><b>'+i.qty+'</b></label>').join('')).join('')+
+  h+='<details class="card tight" id="sec-shop" style="scroll-margin-top:72px" open><summary><span>Courses</span><span class="sm muted" style="font-weight:400;margin-left:auto;margin-right:8px">pour '+B.n+' jours · '+done+' / '+all.length+'</span></summary>'+
+    (()=>{ const m=URG_STOCK(S.profile).filter(x=>!(S.urg||{})[x[0]]); return m.length&&(S.urg||S.urgOpen)?'<h3 style="margin:14px 0 4px">Placard d\'urgence</h3>'+m.map(x=>'<label class="check"><input type="checkbox" data-a="urg|'+x[0]+'"><span>'+x[1]+'</span><b>'+x[2]+'</b></label>').join(''):''; })()+B.shop.map(s=>'<h3 style="margin:14px 0 4px">'+s.aisle+'</h3>'+s.items.map(i=>'<label class="check'+(o.checked[i.id]?' on':'')+'"><input type="checkbox" data-a="shop|'+i.id+'" '+(o.checked[i.id]?'checked':'')+'><span>'+esc(fname(i.id))+(portionTxt(B,i.id,i.basis)||packTxt(i)||(i.basis?' <small>('+i.basis+')</small>':''))+(o.checked[i.id]&&o.more&&o.more[i.id]?' <small class="more">Coché pour '+o.more[i.id].q+' : à compléter</small>':'')+'</span><b>'+i.qty+'</b></label>').join('')).join('')+
     '<p class="sm muted">Pour les sauces : '+(p.coverage==='both'?'environ 1 citron par jour':'environ 1 citron pour 2 jours')+', herbes (aneth, persil, ciboulette, coriandre, fraîches ou surgelées), câpres et sel iodé.'+(true?' <b>Épices, à acheter une fois</b> (pures, sans sel ni sucre ajoutés) : '+[].concat.apply([],spiceList().map(x=>x.buy)).filter((v,i,a)=>a.indexOf(v)===i).join(', ')+', poivre noir.':' Épices au choix.')+' Pain au levain : complet, vérifie l\'étiquette.</p><button class="btn sm" data-a="shopreset">Tout décocher</button></details>';
   /* à cuire */
   if(B.cook.length){
     h+='<details class="card tight" open><summary>À cuire : cru et cuit</summary><table style="margin-top:8px"><tr><th>Aliment</th><th class="n">À peser</th><th class="n">≈ Cuit</th><th class="n">Boîtes</th></tr>'+
-      B.cook.map(c=>'<tr><td>'+esc(F[c.food].n)+'</td><td class="n"><b>'+nf(Math.round(c.raw/10)*10)+' g</b> '+(c.basis||'')+'</td><td class="n">'+nf(c.cooked)+' g</td><td class="n">'+c.n+(c.bn?' + '+c.bn+' BOOST':'')+'</td></tr>').join('')+'</table>'+
-      '<p class="sm muted" style="margin-bottom:0"><b>Lentilles et féculents secs : divise, ne vise pas.</b> Leur poids cuit varie d\'un paquet et d\'une cuisson à l\'autre. La dose est fixée à sec : tu pèses le total cuit, tu le partages en parts égales entre les boîtes, tu ne cherches pas à atteindre un poids cuit fixe. Patate douce, courgettes et autres légumes vapeur du soir : rendement stable, tu peux peser la portion cuite dans chaque boîte sans risque.</p></details>';
+      B.cook.map(c=>'<tr><td>'+esc(F[c.food].n)+'</td><td class="n"><b>'+nf(Math.round(c.raw/10)*10)+' g</b> '+(c.basis||'')+'</td><td class="n">'+(partG(c.food,1,'').indexOf('cru')>0?'varie':nf(c.cooked)+' g')+'</td><td class="n" style="white-space:normal">'+c.n+(c.bn?' + '+c.bn+' BOOST':'')+'</td></tr>').join('')+'</table>'+
+      '<p class="sm muted" style="margin-bottom:0"><b>Divise, ne vise pas.</b> Lentilles et féculents secs gonflent, légumes vapeur perdent de l\'eau : le poids cuit varie d\'une cuisson à l\'autre. La dose est fixée avant cuisson : pèse le total cuit et partage-le entre les boîtes, sans chercher un poids cuit fixe.</p></details>';
     const steps=[];
     const ids=B.cook.map(c=>c.food).sort((a,b)=>COOK_ORDER.indexOf(a)-COOK_ORDER.indexOf(b));
     const dry=B.cook.some(c=>c.basis==='sec'), steam=B.cook.some(c=>c.basis==='cru');
@@ -2212,17 +2234,17 @@ function renderBatch(){
     ids.filter(id=>F[id].b!=='cru').forEach(id=>{ const c=B.cook.find(x=>x.food===id), r=PP.rows.find(x=>x.id===id); if(COOK[id]) steps.push((r&&PP.pots[+r.dev.slice(3)]?'<b>'+esc(PP.pots[+r.dev.slice(3)][1])+', plaque '+(+r.dev.slice(3)+1)+'.</b> ':'')+COOK[id](Math.round(c.raw/10)*10)+shareTxt(B,id)); });
     if(PP.MU) steps.push(muffinTxt(PP.MU,0)+(PP.MU.fo>1?' '+muffinTxt(PP.MU,1):''));
     if(PP.SP.f.length){ steps.push('<b>Vapeur : prépare tout avant d\'allumer.</b> '+PP.SP.items.map(x=>sn(x.id)+' : '+nf(x.g)+' g, '+STEAM_CUT[x.id]+', en '+x.n+' panier'+(x.n>1?'s':'')+' de '+nf(x.per)+' g').join(' · ')+'. Remplis le réservoir jusqu\'au repère. Les paniers restent remplis aux deux tiers au plus : la vapeur doit passer.');
-      PP.SP.f.forEach((fo,i)=>steps.push(steamTxt(fo,i,PP.SP.f.length))); }
+      PP.SP.f.forEach((fo,i)=>steps.push(steamTxt(fo,i,PP.SP.f.length)+steamShare(B,PP.SP,i))); }
     if(B.prot.some(x=>x.food==='egg')) steps.push('<b>Œufs durs</b> du midi : 9 à 10 min dans l\'eau bouillante, eau froide, écale-les le jour même.');
-    steps.push('<b>Portionne.</b> '+[shareShort(B),steamShort(B)].filter(Boolean).join(' '));
+    steps.push('<b>Portionne.</b> Pèse chaque total cuit, puis partage. Le calculateur « Combien dans chaque boîte ? », plus haut, fait la division.'+shareShort(B));
     steps.push('Laisse tiédir boîtes ouvertes, ferme et mets au froid <b>dans les 2 h</b> après la fin de cuisson.');
     steps.push('<b>Étiquette</b> chaque boîte (ex. '+B.boxes[0].label+') et range : '+(B.same?'les boîtes du jour à part, les '+B.fridgeDays+' jours suivants au frigo':B.fridgeDays+' premiers jours au frigo')+', le reste au congélateur.');
     const warnCook=B.cook.some(c=>c.food==='lentils'||c.food==='quinoa');
-    h+='<details class="card tight" id="sec-cook" style="scroll-margin-top:72px" '+(S.start.cook?'':'open')+'><summary>Déroulé de cuisine</summary>'+(warnCook?'<div class="banner warn" style="margin-top:10px"><span></span><div><b>Lentilles et quinoa ne se cuisent pas comme des pâtes, et pas de la même façon l\'un et l\'autre.</b> Les lentilles cuisent en grande eau puis s\'égouttent. Le quinoa cuit à couvert dans une quantité d\'eau mesurée, qu\'il boit entièrement : jamais en pleine casserole, jamais oublié dans la passoire. Suis les deux modes ci-dessous à la lettre, minuteur lancé à l\'ébullition.</div></div><div class="banner" style="margin-top:8px"><span></span><div><b>Lentilles et féculents secs : divise, ne vise pas.</b> '+shareShort(B)+' Leur poids cuit change d\'une cuisson à l\'autre selon l\'eau gardée, alors que la dose est fixée à sec : en partageant le total, chaque boîte contient la bonne dose, sans reste. Jamais de poids fixe par boîte, jamais de recuisson pour compléter.</div></div>':'')+'<ol class="steps">'+steps.map(s=>'<li>'+s+'</li>').join('')+'</ol><p class="sm muted" style="margin-bottom:0">'+(warnCook?'Une seule plaque : lentilles d\'abord, quinoa ensuite, pendant que les lentilles tiédissent dans les boîtes. Départ à l\'eau froide pour les deux.':'Lance d\'abord ce qui cuit le plus longtemps.')+' Les protéines ne se cuisent pas au batch : elles se cuisent à la minute, le jour même.</p></details>';
-    const bxList=(t,st)=>{ const a=B.boxes.filter(b=>b.store===st); return a.length?'<h3 style="margin:12px 0 0">'+t+'</h3><div class="boxes">'+a.map(b=>'<div class="box"><b>'+b.label+'</b>'+b.content.map(c=>'<span>'+sn(c.food)+' '+c.cooked+' g</span>').join('')+'</div>').join('')+'</div>':''; };
-    h+='<details class="card tight"><summary>Boîtes et stockage</summary><div class="banner" style="margin-top:10px"><span></span><div><b>'+storeTxt(B)+'</b><br>'+storeRule(B)+'</div></div>'+(frzOf(p)==='full'?freezerMsg(p,B,bo):'')+bxList('À manger le jour de la cuisine','jour')+'<h3 style="margin:12px 0 0">Frigo (4 °C)</h3><div class="boxes">'+B.boxes.filter(b=>b.store==='frigo').map(b=>'<div class="box"><b>'+b.label+'</b>'+b.content.map(c=>'<span>'+sn(c.food)+' '+c.cooked+' g</span>').join('')+'</div>').join('')+'</div>'+
-      (B.boxes.some(b=>b.store==='congélo')||B.boost.length?'<h3>Congélateur</h3><div class="boxes">'+B.boxes.filter(b=>b.store==='congélo').map(b=>'<div class="box fz"><b>'+b.label+'</b>'+(b.wait?'<span>cuisine suivante</span>':'')+b.content.map(c=>'<span>'+sn(c.food)+' '+c.cooked+' g</span>').join('')+'</div>').join('')+B.boost.map(b=>'<div class="box fz"><b>'+b.label+'</b><span>'+sn(b.food)+' '+b.cooked+' g</span></div>').join('')+'</div><div class="banner"><span></span><div><b>Chaque soir</b> : sors du congélateur les boîtes du lendemain et mets-les au frigo. Jamais de décongélation à température ambiante.</div></div>':'')+
-      '<p class="sm muted" style="margin-bottom:0">Poids cuits indicatifs par boîte. Réchauffage : micro-ondes 2 min à 2 min 30, couvercle retiré (une assiette posée dessus évite les projections), remue à mi-temps, ou poêle à feu doux avec 1 c.s. d\'eau. Un plat décongelé ne se recongèle pas.</p></details>';
+    h+='<details class="card tight" id="sec-cook" style="scroll-margin-top:72px" '+(S.start.cook?'':'open')+'><summary>Déroulé de cuisine</summary>'+(warnCook?'<div class="banner warn" style="margin-top:10px"><span></span><div><b>Lentilles et quinoa ne se cuisent pas comme des pâtes, et pas de la même façon l\'un et l\'autre.</b> Les lentilles cuisent en grande eau puis s\'égouttent. Le quinoa cuit à couvert dans une quantité d\'eau mesurée, qu\'il boit entièrement : jamais en pleine casserole, jamais oublié dans la passoire. Suis les deux modes ci-dessous à la lettre, minuteur lancé à l\'ébullition.</div></div><div class="banner" style="margin-top:8px"><span></span><div><b>Divise, ne vise pas.</b> Le poids cuit change d\'une cuisson à l\'autre selon l\'eau gardée ou perdue, alors que la dose est fixée avant cuisson : en partageant le total, chaque boîte contient la bonne dose, sans reste. Jamais de poids fixe par boîte, jamais de recuisson pour compléter.</div></div>':'')+'<ol class="steps">'+steps.map(s=>'<li>'+s+'</li>').join('')+'</ol><p class="sm muted" style="margin-bottom:0">'+(warnCook?'Une seule plaque : lentilles d\'abord, quinoa ensuite, pendant que les lentilles tiédissent dans les boîtes. Départ à l\'eau froide pour les deux.':'Lance d\'abord ce qui cuit le plus longtemps.')+' Les protéines ne se cuisent pas au batch : elles se cuisent à la minute, le jour même.</p></details>';
+    const bxList=(t,st)=>{ const a=B.boxes.filter(b=>b.store===st); return a.length?'<h3 style="margin:12px 0 0">'+t+'</h3><div class="boxes">'+a.map(b=>'<div class="box"><b>'+b.label+'</b>'+b.content.map(c=>'<span>'+sn(c.food)+' '+partG(c.food,c.g,c.cooked)+'</span>').join('')+'</div>').join('')+'</div>':''; };
+    h+='<details class="card tight"><summary>Boîtes et stockage</summary><div class="banner" style="margin-top:10px"><span></span><div><b>'+storeTxt(B)+'</b><br>'+storeRule(B)+'</div></div>'+(frzOf(p)==='full'?freezerMsg(p,B,bo):'')+bxList('À manger le jour de la cuisine','jour')+'<h3 style="margin:12px 0 0">Frigo (4 °C)</h3><div class="boxes">'+B.boxes.filter(b=>b.store==='frigo').map(b=>'<div class="box"><b>'+b.label+'</b>'+b.content.map(c=>'<span>'+sn(c.food)+' '+partG(c.food,c.g,c.cooked)+'</span>').join('')+'</div>').join('')+'</div>'+
+      (B.boxes.some(b=>b.store==='congélo')||B.boost.length?'<h3>Congélateur</h3><div class="boxes">'+B.boxes.filter(b=>b.store==='congélo').map(b=>'<div class="box fz"><b>'+b.label+'</b>'+(b.wait?'<span>cuisine suivante</span>':'')+b.content.map(c=>'<span>'+sn(c.food)+' '+partG(c.food,c.g,c.cooked)+'</span>').join('')+'</div>').join('')+B.boost.map(b=>'<div class="box fz"><b>'+b.label+'</b><span>'+sn(b.food)+' '+b.cooked+' g</span></div>').join('')+'</div><div class="banner"><span></span><div><b>Chaque soir</b> : sors du congélateur les boîtes du lendemain et mets-les au frigo. Jamais de décongélation à température ambiante.</div></div>':'')+
+      '<p class="sm muted" style="margin-bottom:0">Repères par boîte : c\'est le partage du total cuit qui fait foi. Réchauffage : micro-ondes 2 min à 2 min 30, couvercle retiré (une assiette posée dessus évite les projections), remue à mi-temps, ou poêle à feu doux avec 1 c.s. d\'eau. Un plat décongelé ne se recongèle pas.</p></details>';
   }
   if(B.prot.length){
     h+='<details class="card tight"><summary>Protéines : achat et conservation</summary><table style="margin-top:8px"><tr><th>Protéine</th><th class="n">Total</th><th>Repas</th></tr>'+B.prot.map(x=>'<tr><td>'+K.PROT[x.food].em+' '+esc(F[x.food].n)+'<br><small>'+keepTxt(x,B)+'</small></td><td class="n"><b>'+(x.food==='egg'?(x.g/55)+' œufs':nf(x.g)+' g')+'</b><br><small>'+x.n+' portion'+(x.n>1?'s':'')+'</small></td><td><small>'+x.days.join(', ')+'</small></td></tr>').join('')+'</table>'+
@@ -2387,14 +2409,14 @@ function tap(k){
 /* une seule rubrique du profil modifiée : on enregistre et on revient au Profil, sans refaire le parcours */
 function finishOne(){
   const old=S.profile, st=OB_STEPS[S.ob.step], p=draftProfile();
-  S.profile=p; { const v=+S.ob.d.batchSame||0, w=obStart(S.ob.d); if(v!==(S.batch.same||0)) setSame(v); setUsual(w); } S.batch.days=+S.ob.d.batchDays||S.batch.days||5; S.batch.sessions=p.sport?Math.min(+p.sport.n||0,S.batch.days):0;
+  S.profile=p; { const v=+S.ob.d.batchSame||0, w=obStart(S.ob.d); if(v!==(S.batch.same||0)) setSame(v); setUsual(w); const nd=+S.ob.d.batchDays||S.batch.days||5; if(nd!==S.batch.days) setDays(nd); } S.batch.sessions=p.sport?Math.min(+p.sport.n||0,S.batch.days):0;
   if(old.wake!==p.wake&&S.day.ctx.wake===old.wake) S.day.ctx.wake=p.wake; if(old.bed!==p.bed&&S.day.ctx.bed===old.bed) S.day.ctx.bed=p.bed;   // une heure corrigée aujourd'hui reste celle d'aujourd'hui
   if(st==='food'||st==='formula'||st==='system'){ S.day.swap={}; }
   S.ob.editing=false; S.ob.single=false; S.ob.step=0; S.tab='profile'; S.notice='Profil mis à jour. Ton plan est recalculé.';
 }
 function finishOB(){
   const p=draftProfile(), w=obStart(S.ob.d), v=+S.ob.d.batchSame||0;
-  S.profile=p; if(S.since){ if(v!==(S.batch.same||0)) setSame(v); setUsual(w); } else { S.batch.start=w; S.batch.same=v; delete S.batch.mv; } S.batch.days=+S.ob.d.batchDays||5; S.batch.sessions=p.sport?Math.min(+p.sport.n||0,S.batch.days):0;
+  S.profile=p; if(S.since){ if(v!==(S.batch.same||0)) setSame(v); setUsual(w); } else { S.batch.start=w; S.batch.same=v; delete S.batch.mv; } { const nd=+S.ob.d.batchDays||5; if(S.since&&nd!==S.batch.days) setDays(nd); else S.batch.days=nd; } S.batch.sessions=p.sport?Math.min(+p.sport.n||0,S.batch.days):0;
   if(!S.since){ S.since=today(); const t=new Date(); S.sinceT=dayMin(t.getHours()*60+t.getMinutes()); } S.ob.editing=false; S.ob.step=0;
   S.day.ctx.wake=p.wake; S.day.ctx.bed=p.bed; S.day.swap={}; S.tab='now';
 }
@@ -2405,7 +2427,7 @@ document.addEventListener('click',ev=>{
   switch(a[0]){
     case 'tab': if(_saying>=0) sayStop(); _cfg=null; _cfgPrev=null; _cfgUndo=null; S.tab=a[1]; _jump=a[2]||null; window.scrollTo(0,0); break;
     case 'start': S.start[a[1]]=1; if(a[1]==='cook'&&!S.start.cookAt) S.start.cookAt=today(); break;
-    case 'lennudge': S.lenNudge=today(); if(a[1]==='go'&&S.profile){ const mx=batchMax(S.profile,S.batch); S.batch.days=mx; S.batch.checked={}; S.notice='Ton batch couvre maintenant '+mx+' jours : quantités, boîtes et liste de courses sont à jour.'; } break;
+    case 'lennudge': S.lenNudge=today(); if(a[1]==='go'&&S.profile){ const mx=batchMax(S.profile,S.batch); S.batch.checked={}; setDays(mx); S.notice='Ton batch couvre maintenant '+mx+' jours : quantités, boîtes et liste de courses sont à jour.'; } break;
     case 'notice': S.notice=null; break;
     case 'sysnudge': S.sysNudge=today(); if(a[1]==='go'&&S.profile){ S.profile.system='equi'; S.day.swap={}; S.batch.checked={}; S.notice='Tu es passé en Équilibre : repas, batch et liste de courses sont à jour. Tu peux revenir en Focus dans <a href="#" data-a="tab|profile|system">ton profil</a>, carte « Ton système ».'; } break;
     case 'recal': { const q=S.profile, r=q&&q.recal; if(!q) break;
@@ -2470,7 +2492,7 @@ document.addEventListener('click',ev=>{
     case 'cfgundo': if(_cfgUndo){ S.next=_cfgUndo.next; S.nextFrom=_cfgUndo.from; } _cfgUndo=null; break;
     case 'cfgreset': S.next=null; S.nextFrom=null; _cfgUndo=null; _cfgPrev=null; break;
     case 'set': setPath(a[1],a[2]); if(a[1]==='day.ctx.faim'&&S.day.ctx.dinForce==='normal') delete S.day.ctx.dinForce; break;
-    case 'setn': setPath(a[1],+a[2]); if(a[1]==='batch.days') S.batch.sessions=Math.min(S.batch.sessions,+a[2]); break;
+    case 'setn': if(a[1]==='batch.days') setDays(+a[2]); else setPath(a[1],+a[2]); break;
     case 'off': { const c=S.day.ctx; delete c.dinForce; if(a[1]==='offmeal'){ c.off=a[2]?{meal:a[2],size:(c.off&&c.off.size)||'copieux'}:null; if(a[2]&&S.day.T[a[2]]==null) offStamp(a[2]); } else if(c.off){ c.off.size=a[2]; delete c.off.kcal; } break; }
     case 'step': { const ks=a[1].split('.'); const cur=S[ks[0]][ks[1]]||0; S[ks[0]][ks[1]]=K.clamp(cur+(+a[2]),0,ks[1]==='sessions'?S.batch.days:99); break; }
     case 'mealday': S.mealDay=+a[1]; break;
@@ -2491,7 +2513,7 @@ document.addEventListener('change',ev=>{
   if(el.dataset.a&&(el.dataset.a.indexOf('gear|')===0||el.dataset.a.indexOf('start|')===0)){ const q=el.dataset.a.split('|'), o=q[0]==='gear'?S.gear:S.start; if(el.checked) o[q[1]]=1; else delete o[q[1]]; if(q[0]==='gear'&&gearAll()) S.start.gear=1; save(); render(); return; }
   if(el.dataset.a&&el.dataset.a.indexOf('supp|')===0){ const id=el.dataset.a.split('|')[1], D=S.day.supp=S.day.supp||{}; if(el.checked) D[id]=nowMin(); else delete D[id]; save(); render(); return; }
   if(el.dataset.a&&el.dataset.a.indexOf('urg|')===0){ const id=el.dataset.a.split('|')[1]; S.urg=S.urg||{}; if(el.checked) S.urg[id]=1; else delete S.urg[id]; save(); render(); return; }
-  if(el.dataset.a&&el.dataset.a.indexOf('shop|')===0){ const id=el.dataset.a.split('|')[1]; if(el.checked) S.batch.checked[id]=1; else delete S.batch.checked[id]; save(); render(); return; }
+  if(el.dataset.a&&el.dataset.a.indexOf('shop|')===0){ const id=el.dataset.a.split('|')[1]; if(el.checked) S.batch.checked[id]=1; else delete S.batch.checked[id]; if(S.batch.more) delete S.batch.more[id]; save(); render(); return; }
   if(el.dataset.mv){ if(_mvD) _mvD.cook=el.value; render(); return; }
   if(el.dataset.d){
     const k=el.dataset.d, v=el.type==='checkbox'?el.checked:NUMK[k]?numIn(k,el.value):el.value, d=S.ob.d;
