@@ -571,6 +571,8 @@ button.pchip:after{content:"";grid-column:3;grid-row:1/3;width:5px;height:5px;bo
 .inf dd{margin:2px 0 0;font-size:13.5px;line-height:1.5}
 .fcard .fdet{position:relative} .fcard .fdet .sheet-x{position:absolute;top:10px;right:10px} .fcard .fdet .over,.fcard .fdet>div>b{padding-right:46px}
 .fdet .infd~span{display:block;line-height:1.5}
+/* fiche d'une étape de cuisson : le bouton de fermeture a sa ligne, jamais sur le texte (v2.13) */
+.fcard .fdet.pdet .over{display:flex;align-items:center;min-height:38px}
 
 </style>
 </head>
@@ -1313,7 +1315,7 @@ if(typeof module!=='undefined') module.exports=KS;
 (function(){
 "use strict";
 const K=KS, pm=K.pm, fm=K.fm, F=K.FOODS;
-const KEY='keystone_u_v1', VERSION='2.12';
+const KEY='keystone_u_v1', VERSION='2.13';
 /* ---------- réglages de mise sur le marché (vides = app ouverte à tous) ----------
    payUrl      : lien de paiement (ex. lien Stripe). Vide = aucun accès payant.
    price       : libellé du prix affiché, ex. « 9 € par mois ».
@@ -2755,7 +2757,7 @@ function startCard(C){
 }
 const vol=ml=>ml>=1000?(Math.round(ml/50)*50/1000).toLocaleString('fr-FR')+' L':ml+' ml';
 const COOK={
-  lentils:(g)=>'<b>Lentilles vertes, en grande eau.</b> Rince '+nf(g)+' g sec, mets-les dans '+vol(Math.round(g*3.1/50)*50)+' d\'eau <b>froide</b>, sans sel. Porte à ébullition, puis feu moyen, <b>sans couvercle, 25 min à partir de l\'ébullition</b> (goûte dès 22 min, jamais plus de 30). Elles doivent céder sous le doigt sans s\'écraser. Égoutte <b>2 min complètes</b>, puis répartis tout de suite dans les boîtes.',
+  lentils:(g)=>'<b>Lentilles vertes, en grande eau.</b> Rince '+nf(g)+' g sec, mets-les dans '+vol(Math.round(g*3.1/50)*50)+' d\'eau <b>froide</b>, sans sel. Porte à ébullition, puis feu moyen, <b>sans couvercle, 25 min à partir de l\'ébullition</b> (goûte dès 22 min, jamais plus de 30). Elles doivent céder sous le doigt sans s\'écraser. Égoutte <b>2 min complètes</b>.',
   quinoa:(g)=>'<b>Quinoa, par absorption.</b> Rince '+nf(g)+' g sec dans la passoire fine (1 à 2 min). Dans la casserole : le quinoa + <b>2 fois son volume d\'eau froide</b>, soit environ '+vol(Math.round(g*2.35/10)*10)+' (le plus fiable : remplis deux fois le verre jusqu\'au niveau atteint par le quinoa). Ne remplis pas la casserole. Ébullition, puis <b>feu doux, à couvert, 12 min</b>. Coupe le feu, 5 min à couvert : toute l\'eau doit être bue. S\'il en reste, égoutte 1 à 2 min, jamais plus. Égraine à la fourchette.',
   brownrice:(g)=>'<b>Riz complet</b> : '+g+' g sec dans une grande casserole d\'eau bouillante, <b>temps du paquet</b> (souvent 20 à 25 min). Égoutte.',
   basmati:(g)=>'<b>Riz basmati</b> : rince-le. '+nf(g)+' g sec + '+vol(Math.round(g*1.5/10)*10)+' d\'eau, ébullition, feu doux à couvert <b>10 à 12 min</b>, 5 min de repos.',
@@ -2767,6 +2769,38 @@ const COOK={
   broccoli:(g)=>'<b>Brocoli</b> : '+nf(g)+' g en fleurettes, vapeur <b>5 à 6 min</b>, encore vert vif.',
   greenbeans:(g)=>'<b>Haricots verts</b> : '+nf(g)+' g surgelés, vapeur <b>8 à 10 min</b>.'
 };
+/* partage d'un aliment dosé à sec (v2.13) : total cuit ÷ nombre de boîtes de CE batch, jamais un poids fixe.
+   Parts différentes (boîtes BOOST, dîners au féculent plus ou moins grand) : un pourcentage du total d'abord, puis le reste en parts égales. */
+function shareOf(B,id){
+  const c=B.cook.find(x=>x.food===id); if(!c) return null;
+  const pct=g=>Math.round(g/c.raw*100), L=[];
+  B.boxes.forEach(b=>b.content.forEach(x=>{ if(x.food===id) L.push({label:b.label,meal:b.meal,g:x.g,cooked:x.cooked}); }));
+  const gs=[...new Set(L.map(x=>x.g))].map(g=>L.filter(x=>x.g===g)).sort((a,b)=>b.length-a.length);
+  const names=a=>{ const m=a[0].meal, all=B.boxes.filter(b=>b.meal===m).length, same=a.every(x=>x.meal===m), n=a.length;
+    if(same&&n===all) return n>1?'tes '+n+' boîtes '+(m==='dej'?'du midi':'du soir'):'ta boîte '+(m==='dej'?'du midi':'du soir');
+    return (n>1?'les '+n+' boîtes ':'la boîte ')+a.map(x=>x.label).join(', '); };
+  const bo=B.boost.filter(b=>b.food===id), first=[];
+  if(bo.length) first.push((bo.length>1?'les '+bo.length+' boîtes BOOST':'la boîte BOOST')+' ('+pct(bo[0].g)+' % du total'+(bo.length>1?' chacune':'')+')');
+  gs.slice(1).forEach(a=>first.push(names(a)+' ('+pct(a[0].g)+' % du total'+(a.length>1?' chacune':'')+')'));
+  return {n:gs.length?gs[0].length:0,first,main:gs.length?names(gs[0]):'',cooked:gs.length?gs[0][0].cooked:0};
+}
+function shareTxt(B,id){
+  const s=shareOf(B,id); if(!s||!s.n) return '';
+  const one=s.n===1, ref=' Repère : environ '+nf(s.cooked)+' g'+(one?'':' par boîte')+'. Un peu plus ou un peu moins, c\'est normal : l\'eau absorbée varie, pas la dose.';
+  if(!s.first.length) return '<br><b>Partage : '+(one?'tout va dans '+s.main+'.</b>':'pèse le total cuit (récipient taré) et divise-le par '+s.n+'</b>, pour '+s.main+' sur ce batch.')+ref;
+  return '<br><b>Partage : pèse le total cuit (récipient taré).</b> Sers d\'abord '+s.first.join(', puis ')+'. '+(one?'Le reste va dans '+s.main+'.':'<b>Divise le reste par '+s.n+'</b>, pour '+s.main+'.')+ref;
+}
+/* rappel court, à l'étape « Portionne » */
+function shareShort(B){
+  return B.cook.filter(c=>c.basis==='sec').map(c=>c.food).sort((a,b)=>COOK_ORDER.indexOf(a)-COOK_ORDER.indexOf(b)).map(id=>{ const s=shareOf(B,id); if(!s||!s.n) return '';
+    return '<b>'+sn(id)+'</b> : '+(s.first.length?'d\'abord '+s.first.join(', puis ')+', le reste ':'total cuit ')+(s.n===1?'dans '+s.main:'÷ '+s.n+', pour '+s.main)+'.'; }).filter(Boolean).join(' ');
+}
+/* aliments vapeur : rendement stable, la portion affichée se pèse directement */
+function steamShort(B){
+  const ids=B.cook.filter(c=>c.basis!=='sec').map(c=>c.food); if(!ids.length) return '';
+  const bo=B.boost.filter((x,i,a)=>ids.indexOf(x.food)>=0&&a.findIndex(y=>y.food===x.food)===i);
+  return '<b>'+ids.map((id,i)=>i?sn(id).toLowerCase():sn(id)).join(', ')+'</b> : pèse la portion affichée directement dans chaque boîte, sans division'+(bo.length?', boîtes BOOST d\'abord ('+bo.map(x=>x.cooked+' g cuit de '+sn(x.food).toLowerCase()).join(', ')+' par boîte)':'')+'.';
+}
 const COOK_ORDER=['lentils','brownrice','quinoa','bulgur','basmati','wwpasta','sweetpotato','potato','broccoli','greenbeans','zucchini'];
 /* conservation : dépend du jour où la portion est mangée (courses et cuisine la veille du premier jour couvert) */
 /* répartition frigo / congélateur : chaque boîte suit son aliment le plus fragile (lentilles, quinoa 4 j · riz 1 j · le reste 3 j) */
@@ -3320,7 +3354,7 @@ function prepCard(){
   const gantt='<div class="gantt">'+lanes.map(l=>'<div class="gl"><span>'+l+'</span><div class="gt">'+P.rows.filter(r=>r.lane===l).map(r=>'<button class="gb'+(sel===r.id?' on':'')+(r.id==='portion'?' end':'')+'" data-a="pstep|'+r.id+'" style="left:'+pc(r.st)+';width:'+pc(r.en-r.st)+'"><b>'+esc(nm(r.id))+'</b><i>'+(r.en-r.st)+' min</i></button>').join('')+'</div></div>').join('')+
     '<div class="gl gx"><span></span><div class="gt">'+[0,15,30,45,60,75,90].filter(m=>m<=T).map(m=>'<em style="left:'+pc(m)+'">'+m+'</em>').join('')+'</div></div></div>';
   const r=P.rows.find(x=>x.id===sel), c=B.cook.find(x=>x.food===sel);
-  const det=r?'<div class="fdet pdet"><div><div class="over">'+r.lane+' · de la minute '+r.st+' à '+r.en+'</div><span class="sm" style="color:var(--ink)">'+(sel==='portion'?'<b>Portionne.</b> Pèse le total cuit des lentilles et du féculent du midi, divise par le nombre de boîtes. Le soir, pèse la portion affichée directement dans chaque boîte. Laisse tiédir, ferme, et mets au froid dans les 2 h. Étiquette chaque boîte.':(r.mu?muffinTxt(r.mu,r.k):r.fo?(r.i===0?'Avant d\'allumer, coupe tout : '+P.SP.items.map(x=>sn(x.id).toLowerCase()+' '+STEAM_CUT[x.id]).join(', ')+'. ':'')+steamTxt(r.fo,r.i,P.SP.f.length):(COOK[sel]?'<b>'+esc(P.pots[+r.dev.slice(3)][1])+'.</b> '+COOK[sel](Math.round(c.raw/10)*10):'')))+'</span></div><button class="sheet-x" data-a="pstep|" aria-label="Fermer">'+IC('<path d="M6 6l12 12M18 6L6 18"/>')+'</button></div>'
+  const det=r?'<div class="fdet pdet"><div><div class="over">'+r.lane+' · de la minute '+r.st+' à '+r.en+'</div><span class="sm" style="color:var(--ink)">'+(sel==='portion'?'<b>Portionne.</b> '+[shareShort(B),steamShort(B)].filter(Boolean).join(' ')+' Laisse tiédir, ferme, et mets au froid dans les 2 h. Étiquette chaque boîte.':(r.mu?muffinTxt(r.mu,r.k):r.fo?(r.i===0?'Avant d\'allumer, coupe tout : '+P.SP.items.map(x=>sn(x.id).toLowerCase()+' '+STEAM_CUT[x.id]).join(', ')+'. ':'')+steamTxt(r.fo,r.i,P.SP.f.length):(COOK[sel]?'<b>'+esc(P.pots[+r.dev.slice(3)][1])+'.</b> '+COOK[sel](Math.round(c.raw/10)*10)+shareTxt(B,sel):'')))+'</span></div><button class="sheet-x" data-a="pstep|" aria-label="Fermer">'+IC('<path d="M6 6l12 12M18 6L6 18"/>')+'</button></div>'
     :'<p class="sm muted" style="margin:10px 0 0;text-align:center">Touche une barre de la frise ou un appareil : il s\'allume et tu vois quoi faire.</p>';
   return '<div class="card cfg fcard" id="sec-prep"><div class="over">Ta séance de batch</div><h2 style="margin-top:4px">≈ '+gap(Math.round(P.end/5)*5)+' de cuisson, '+(P.dry.length?P.dry.length+' casserole'+(P.dry.length>1?'s':''):'')+(P.dry.length&&P.stm.length?' et ':'')+(P.stm.length?'le cuit-vapeur'+(P.SP.f.length>1?' en '+P.SP.f.length+' fournées':''):'')+(P.MU?', et le four':'')+'</h2>'+
     '<div class="fr3 prep3"><div class="frw" style="--ry:'+_fry+'deg">'+s+'</div></div>'+gantt+det+
@@ -3365,16 +3399,16 @@ function renderBatch(){
     const dry=B.cook.some(c=>c.basis==='sec'), steam=B.cook.some(c=>c.basis==='cru');
     steps.push('Sors les boîtes ('+(B.boxes.length+B.boost.length)+'), la balance'+(dry?(n=>n>1?', les '+n+' casseroles':', la casserole')(prepPlan(B).pots.filter(Boolean).length)+', la passoire fine':'')+(steam?', le cuit-vapeur':'')+'. Planche et mains propres.');
     const PP=prepPlan(B);
-    ids.filter(id=>F[id].b!=='cru').forEach(id=>{ const c=B.cook.find(x=>x.food===id), r=PP.rows.find(x=>x.id===id); if(COOK[id]) steps.push((r&&PP.pots[+r.dev.slice(3)]?'<b>'+esc(PP.pots[+r.dev.slice(3)][1])+', plaque '+(+r.dev.slice(3)+1)+'.</b> ':'')+COOK[id](Math.round(c.raw/10)*10)); });
+    ids.filter(id=>F[id].b!=='cru').forEach(id=>{ const c=B.cook.find(x=>x.food===id), r=PP.rows.find(x=>x.id===id); if(COOK[id]) steps.push((r&&PP.pots[+r.dev.slice(3)]?'<b>'+esc(PP.pots[+r.dev.slice(3)][1])+', plaque '+(+r.dev.slice(3)+1)+'.</b> ':'')+COOK[id](Math.round(c.raw/10)*10)+shareTxt(B,id)); });
     if(PP.MU) steps.push(muffinTxt(PP.MU,0)+(PP.MU.fo>1?' '+muffinTxt(PP.MU,1):''));
     if(PP.SP.f.length){ steps.push('<b>Vapeur : prépare tout avant d\'allumer.</b> '+PP.SP.items.map(x=>sn(x.id)+' : '+nf(x.g)+' g, '+STEAM_CUT[x.id]+', en '+x.n+' panier'+(x.n>1?'s':'')+' de '+nf(x.per)+' g').join(' · ')+'. Remplis le réservoir jusqu\'au repère. Les paniers restent remplis aux deux tiers au plus : la vapeur doit passer.');
       PP.SP.f.forEach((fo,i)=>steps.push(steamTxt(fo,i,PP.SP.f.length))); }
     if(B.prot.some(x=>x.food==='egg')) steps.push('<b>Œufs durs</b> du midi : 9 à 10 min dans l\'eau bouillante, eau froide, écale-les le jour même.');
-    steps.push('<b>Portionne.</b>'+(B.boxes.some(b=>b.meal==='dej')?' <b>Boîtes DEJ</b> : pèse le total cuit des lentilles (récipient taré), divise par le nombre de boîtes, répartis. Même chose pour le féculent, posé par-dessus. Le poids cuit affiché par l\'app est indicatif : c\'est la division qui fait foi.':'')+(B.boxes.some(b=>b.meal==='din')?' <b>Boîtes DIN</b> : féculent et légumes cuits à la vapeur tombent juste. Pèse directement la portion affichée dans chaque boîte, sans division'+(B.boost.some(b=>b.label.indexOf('SOIR')>0)?' (boîtes BOOST d\'abord)':'')+'.':'')+(B.boost.length?' Boîtes BOOST, à part : '+B.boost.filter((x,i,a)=>a.findIndex(y=>y.food===x.food)===i).map(x=>x.cooked+' g cuit de '+F[x.food].n.toLowerCase()).join(', ')+' par boîte.':''));
+    steps.push('<b>Portionne.</b> '+[shareShort(B),steamShort(B)].filter(Boolean).join(' '));
     steps.push('Laisse tiédir boîtes ouvertes, ferme et mets au froid <b>dans les 2 h</b> après la fin de cuisson.');
     steps.push('<b>Étiquette</b> chaque boîte (ex. '+B.boxes[0].label+') et range : '+B.fridgeDays+' premiers jours au frigo, le reste au congélateur.');
     const warnCook=B.cook.some(c=>c.food==='lentils'||c.food==='quinoa');
-    h+='<details class="card tight" id="sec-cook" style="scroll-margin-top:72px" '+(S.start.cook?'':'open')+'><summary>Déroulé de cuisine</summary>'+(warnCook?'<div class="banner warn" style="margin-top:10px"><span></span><div><b>Lentilles et quinoa ne se cuisent pas comme des pâtes, et pas de la même façon l\'un et l\'autre.</b> Les lentilles cuisent en grande eau puis s\'égouttent. Le quinoa cuit à couvert dans une quantité d\'eau mesurée, qu\'il boit entièrement : jamais en pleine casserole, jamais oublié dans la passoire. Suis les deux modes ci-dessous à la lettre, minuteur lancé à l\'ébullition.</div></div><div class="banner" style="margin-top:8px"><span></span><div><b>Boîtes du midi : divise, ne vise pas.</b> Pèse le total cuit des lentilles, puis celui du quinoa, et divise chacun par le nombre de boîtes'+(B.boost.some(b=>b.label.indexOf('MIDI')>0)?' (les boîtes BOOST de quinoa d\'abord, puis le reste en parts égales)':'')+'. Leur poids cuit change d\'une cuisson à l\'autre selon l\'eau gardée, alors que la dose est fixée à sec : en parts égales, chaque boîte contient exactement la bonne dose, sans reste. Jamais de poids fixe par boîte, jamais de recuisson pour compléter.</div></div>':'')+'<ol class="steps">'+steps.map(s=>'<li>'+s+'</li>').join('')+'</ol><p class="sm muted" style="margin-bottom:0">'+(warnCook?'Une seule plaque : lentilles d\'abord, quinoa ensuite, pendant que les lentilles tiédissent dans les boîtes. Départ à l\'eau froide pour les deux.':'Lance d\'abord ce qui cuit le plus longtemps.')+' Les protéines ne se cuisent pas au batch : elles se cuisent à la minute, le jour même.</p></details>';
+    h+='<details class="card tight" id="sec-cook" style="scroll-margin-top:72px" '+(S.start.cook?'':'open')+'><summary>Déroulé de cuisine</summary>'+(warnCook?'<div class="banner warn" style="margin-top:10px"><span></span><div><b>Lentilles et quinoa ne se cuisent pas comme des pâtes, et pas de la même façon l\'un et l\'autre.</b> Les lentilles cuisent en grande eau puis s\'égouttent. Le quinoa cuit à couvert dans une quantité d\'eau mesurée, qu\'il boit entièrement : jamais en pleine casserole, jamais oublié dans la passoire. Suis les deux modes ci-dessous à la lettre, minuteur lancé à l\'ébullition.</div></div><div class="banner" style="margin-top:8px"><span></span><div><b>Lentilles et féculents secs : divise, ne vise pas.</b> '+shareShort(B)+' Leur poids cuit change d\'une cuisson à l\'autre selon l\'eau gardée, alors que la dose est fixée à sec : en partageant le total, chaque boîte contient la bonne dose, sans reste. Jamais de poids fixe par boîte, jamais de recuisson pour compléter.</div></div>':'')+'<ol class="steps">'+steps.map(s=>'<li>'+s+'</li>').join('')+'</ol><p class="sm muted" style="margin-bottom:0">'+(warnCook?'Une seule plaque : lentilles d\'abord, quinoa ensuite, pendant que les lentilles tiédissent dans les boîtes. Départ à l\'eau froide pour les deux.':'Lance d\'abord ce qui cuit le plus longtemps.')+' Les protéines ne se cuisent pas au batch : elles se cuisent à la minute, le jour même.</p></details>';
     h+='<details class="card tight"><summary>Boîtes et stockage</summary><div class="banner" style="margin-top:10px"><span></span><div><b>'+storeTxt(B)+'</b><br>'+storeRule(B)+'</div></div>'+(frzOf(p)==='full'?freezerMsg(p,B,o):'')+'<h3 style="margin:12px 0 0">Frigo (4 °C)</h3><div class="boxes">'+B.boxes.filter(b=>b.store==='frigo').map(b=>'<div class="box"><b>'+b.label+'</b>'+b.content.map(c=>'<span>'+sn(c.food)+' '+c.cooked+' g</span>').join('')+'</div>').join('')+'</div>'+
       (B.boxes.some(b=>b.store!=='frigo')||B.boost.length?'<h3>Congélateur</h3><div class="boxes">'+B.boxes.filter(b=>b.store!=='frigo').map(b=>'<div class="box fz"><b>'+b.label+'</b>'+b.content.map(c=>'<span>'+sn(c.food)+' '+c.cooked+' g</span>').join('')+'</div>').join('')+B.boost.map(b=>'<div class="box fz"><b>'+b.label+'</b><span>'+sn(b.food)+' '+b.cooked+' g</span></div>').join('')+'</div><div class="banner"><span></span><div><b>Chaque soir</b> : sors du congélateur les boîtes du lendemain et mets-les au frigo. Jamais de décongélation à température ambiante.</div></div>':'')+
       '<p class="sm muted" style="margin-bottom:0">Poids cuits indicatifs par boîte. Réchauffage : micro-ondes 2 min à 2 min 30, couvercle retiré (une assiette posée dessus évite les projections), remue à mi-temps, ou poêle à feu doux avec 1 c.s. d\'eau. Un plat décongelé ne se recongèle pas.</p></details>';
