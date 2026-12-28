@@ -5,7 +5,7 @@
 (function(){
 "use strict";
 const K=KS, pm=K.pm, fm=K.fm, F=K.FOODS;
-const KEY='keystone_u_v1', VERSION='2.18';
+const KEY='keystone_u_v1', VERSION='2.19';
 /* ---------- réglages de mise sur le marché (vides = app ouverte à tous) ----------
    payUrl      : lien de paiement (ex. lien Stripe). Vide = aucun accès payant.
    price       : libellé du prix affiché, ex. « 9 € par mois ».
@@ -517,6 +517,31 @@ function tasteHTML(k,m,d,p){ const T=tasteSteps(k,m,d,p); if(!T.length) return '
   return '<div class="over" style="margin:18px 0 2px">Le goût, étape par étape</div><ol class="taste">'+T.map(s=>'<li><div class="tw">'+s.w+'</div><div class="to">'+(/^(Cuisson|Sans cuisson)$/.test(s.w)?s.on.charAt(0).toUpperCase()+s.on.slice(1):'Sur '+s.on)+'</div>'+(s.name?'<div class="tn">'+s.name+'</div>':'')+(s.rows.length?'<div class="tr">'+s.rows.map(x=>'<div><span>'+x[0]+'</span><b>'+x[1]+'</b></div>').join('')+'</div>':'')+(s.how?'<p>'+s.how+'</p>':'')+'</li>').join('')+'</ol>'+(oil?'<p class="sm muted" style="margin:8px 0 0">Huile d\'olive : <b>'+qty({food:'oil',g:oil}).replace(/ <small>.*/,'')+' en tout</b> pour ce repas, déjà comptée dans les calories.</p>':''); }
 /* même contenu en texte, pour que le coach réponde juste */
 const tasteText=(k,m,d,p)=>tasteSteps(k,m,d,p).map((s,i)=>(i+1)+') '+s.w+', sur '+s.on+' : '+s.rows.map(x=>x[0]+' '+String(x[1]).replace(/ ?<small>.*<\/small>/,'')).join(', ')).join(' ; ');
+/* ---------- le goût dans les courses (v2.19) : citrons, herbes, câpres et épices, additionnés depuis les étapes du goût des repas du batch ----------
+   Toute ligne de tasteSteps doit être classée ici ; ce qui ne l'est pas ressort dans `left` (vérifié en test). */
+const JUICE={'1 c.c.':5,'½ c.c.':2.5,'1 c.s.':15,'¼ citron':11.25,'½ citron':22.5}, LEMON_ML=45;   // un citron moyen : 3 c.s. de jus
+const HERBS=[[/persil/i,'persil','Persil',12],[/aneth/i,'dill','Aneth',8],[/ciboulette/i,'chive','Ciboulette',8],[/coriandre fraîche/i,'cilantro','Coriandre fraîche',10]];   // c.s. hachées par botte, ordre de grandeur
+const SPICE_ROW=/^(Paprika|Ail en poudre|Curry|Curcuma|Poivre|Herbes de Provence|Cumin|Coriandre moulue|Thym|Za'atar|Sumac|Origan|Ton épice)/;
+function tasteShop(p,B){
+  let ml=0; const hb={}, sp={}, left={}; let cap=0;
+  B.days.forEach((d,i)=>{ const pl=K.basePlan(p,d);
+    ['pd','dej','din'].forEach(k=>{ const m=pl[k]; if(!m||m.type!=='ks'||(k==='dej'&&B.same===2&&i===0&&B.n<7)) return;
+      if(m.items.some(x=>x.food==='cod'&&x.role==='prot')) ml+=LEMON_ML/4;   // rondelles de la papillote
+      tasteSteps(k,m,d,p).forEach(st=>st.rows.forEach(([n,q])=>{
+        if(n==='Jus de citron'){ if(JUICE[q]) ml+=JUICE[q]; else left[n+' '+q]=1; return; }
+        if(n==='Zeste de citron'||n==='Sel'||n==='Eau'||/^Huile/.test(n)||(k==='din'&&st.name&&/^Sauce/.test(st.name)&&n===F[(m.items.find(x=>x.role==='sauce')||{}).food||'oil'].n)) return;   // zeste : pris sur le demi-citron pressé au service
+        if(/^Câpres/.test(n)){ cap++; return; }
+        if(SPICE_ROW.test(n)){ const t=/^Ton épice/.test(n)?'Paprika doux':n.split(' (')[0]; sp[t]=1; return; }
+        const h=HERBS.find(x=>x[0].test(n)); if(h) hb[h[1]]=(hb[h[1]]||0)+1; else left[n]=1; })); }); });
+  const fresh=[], ep=[];
+  if(ml){ const n=Math.max(1,Math.ceil(ml/LEMON_ML-.05)); fresh.push({id:'t_lemon',name:'Citron',note:'sauces, vinaigrettes et assiettes',qty:n+' citron'+(n>1?'s':''),g:n}); }
+  HERBS.forEach(h=>{ const c=hb[h[1]]; if(c){ const n=Math.ceil(c/h[3]-.05)||1; fresh.push({id:'t_'+h[1],name:h[2],note:c+' c.s. hachée'+(c>1?'s':'')+' en tout'+(c<=3?', surgelé conseillé : le reste se garde':', frais ou surgelé'),qty:c<=3?'1 boîte':n+' botte'+(n>1?'s':''),g:n}); } });
+  if(cap) ep.push({id:'t_caper',name:'Câpres',note:cap+' c.c., à rincer',qty:'1 petit bocal',g:1});
+  return {fresh,ep,spices:Object.keys(sp),left:Object.keys(left)}; }
+/* la liste de courses complète : celle du moteur, plus le goût. Seule source pour l'affichage et les coches. */
+function shopOf(p,B,T){ T=T||tasteShop(p,B); const L=B.shop.map(a=>({aisle:a.aisle,items:a.items.slice()}));
+  const put=(name,x,first)=>{ if(!x.length) return; let a=L.find(y=>y.aisle===name); if(!a){ a={aisle:name,items:[]}; if(first) L.unshift(a); else L.push(a); } a.items=a.items.concat(x); };
+  put('Fruits & légumes',T.fresh,true); put('Épicerie',T.ep); return L; }
 function spiceCard(p,W){
   const L=p.coverage!=='soir', D=p.coverage!=='midi'&&[0,1,2,3,4,5,6].some(d=>!W[d].free&&dinRub(W[d].dinProt)), SEA=p.coverage!=='midi'&&[0,1,2,3,4,5,6].some(d=>!W[d].free&&isSea(W[d].dinProt));
   if(!L&&!D) return '';
@@ -1664,7 +1689,7 @@ function setSame(v,days){
 /* nombre de jours couverts (v2.18) : vaut aussi pour le batch à cuisiner, celui d'aujourd'hui compris, même déplacé ou figé.
    S'il dépasse alors le début du suivant, le suivant commence juste après lui, raccourci pour retomber sur le jour habituel. */
 function setDays(v){
-  const b=S.batch, list=()=>{ const o={}; try{ K.batch(nextProf(),bOpt('next')).shop.forEach(a=>a.items.forEach(i=>o[i.id]={g:i.g,q:i.qty})); }catch(e){} return o; }, had=list();
+  const b=S.batch, list=()=>{ const o={}; try{ const p=nextProf(); shopOf(p,K.batch(p,bOpt('next'))).forEach(a=>a.items.forEach(i=>o[i.id]={g:i.g,q:i.qty})); }catch(e){} return o; }, had=list();
   b.days=v; b.sessions=Math.min(b.sessions||0,v);
   const sp=batchSpan(), n=sp.next, m=b.mv;
   if(n.days!==v&&m){
@@ -2208,7 +2233,7 @@ function renderBatch(){
     '<div class="field"><label>Séances de sport prévues</label><div class="stepper"><button data-a="step|batch.sessions|-1">−</button><b>'+o.sessions+'</b><button data-a="step|batch.sessions|1">+</button></div></div></div>'+
     (o.sessions>0&&!p.sport?'<div class="banner warn"><span></span><div>Aucun sport principal dans ton profil : je ne peux pas calculer les boîtes BOOST. <a href="#" data-a="edit|activity">Ajouter mon sport</a>.</div></div>':'')+
     '<div class="grid3"><div class="kpi"><b>'+B.boxes.length+(B.boost.length?' + '+B.boost.length:'')+'</b><span>boîtes'+(B.boost.length?' + BOOST':'')+'</span></div><div class="kpi"><b>≈ '+gap(Math.round(B.minutes/5)*5)+'</b><span>de cuisine</span></div><div class="kpi"><b>≈ '+B.cost+' €</b><span>'+B.perDay.toLocaleString('fr-FR')+' € par jour</span></div></div>'+
-    '<p class="sm muted" style="margin-bottom:0">Couvre '+spanTxt(ns,B.n)+', '+(B.same?'cuisine le premier jour':'cuisine la veille')+'. Quantités hors booster'+(B.boost.length?', plus '+B.boost.length+' boîte'+(B.boost.length>1?'s':'')+' BOOST pour tes séances':'')+'. Coût : ordre de grandeur en grande surface'+(p.breakfast==='ks'?', petit-déj et snack compris':', snack compris')+', protéines comprises.</p></div>';
+    '<p class="sm muted" style="margin-bottom:0">Couvre '+spanTxt(ns,B.n)+', '+(B.same?'cuisine le premier jour':'cuisine la veille')+'. Quantités hors booster'+(B.boost.length?', plus '+B.boost.length+' boîte'+(B.boost.length>1?'s':'')+' BOOST pour tes séances':'')+'. Coût : ordre de grandeur en grande surface'+(p.breakfast==='ks'?', petit-déj et snack compris':', snack compris')+', protéines comprises, hors citrons, herbes et épices.</p></div>';
   const G=gearList(B), need=G.filter(g=>!S.gear[g.id]&&!g.conf), gcost=need.reduce((s,g)=>s+g.eur,0);
   h+='<details class="card tight" id="sec-gear" style="scroll-margin-top:72px" '+(S.start.gear?'':'open')+'><summary><span>Ton équipement</span><span class="sm muted" style="font-weight:400;margin-left:auto;margin-right:8px">'+(need.length?'≈ '+Math.round(gcost)+' € à prévoir':'complet')+'</span></summary>'+
     '<p class="sm muted">Coche ce que tu as déjà. Calculé pour '+B.n+' jours et tes portions.</p>'+
@@ -2217,10 +2242,11 @@ function renderBatch(){
       '<p class="sm muted" style="margin-top:10px">Tu en as sans doute déjà une bonne partie : coche-la, le budget se recalcule. La liste suppose un réfrigérateur, un congélateur, une plaque de cuisson et un micro-ondes.</p>'; })()+
     '<div class="sm" style="margin-top:12px"><p><b>Quelles boîtes choisir.</b> En verre borosilicate, rectangulaires, couvercle à clips avec joint : elles passent du congélateur au micro-ondes (sans le couvercle), ne gardent ni odeur ni couleur, et s\'empilent. Vérifie la mention « congélation et micro-ondes » sur l\'emballage.</p><p><b>À éviter.</b> Le plastique souple (il se tache et se déforme), les boîtes rondes (place perdue au frigo), les couvercles sans joint (ça fuit dans un sac).</p><p class="muted">La contenance est calculée d\'après la place réelle de chaque aliment : lentilles et céréales se tassent, les légumes en morceaux en prennent bien plus. Une boîte presque pleine se conserve mieux qu\'une boîte à moitié vide. Les lots de 5 à 10 boîtes reviennent moins cher qu\'à l\'unité. Prix : ordre de grandeur.</p></div></details>';
   /* courses */
-  const all=[].concat.apply([],B.shop.map(s=>s.items)), done=all.filter(i=>o.checked[i.id]).length;
+  const TS=tasteShop(p,B), SL=shopOf(p,B,TS), all=[].concat.apply([],SL.map(s=>s.items)), done=all.filter(i=>o.checked[i.id]).length;
   h+='<details class="card tight" id="sec-shop" style="scroll-margin-top:72px" open><summary><span>Courses</span><span class="sm muted" style="font-weight:400;margin-left:auto;margin-right:8px">pour '+B.n+' jours · '+done+' / '+all.length+'</span></summary>'+
-    (()=>{ const m=URG_STOCK(S.profile).filter(x=>!(S.urg||{})[x[0]]); return m.length&&(S.urg||S.urgOpen)?'<h3 style="margin:14px 0 4px">Placard d\'urgence</h3>'+m.map(x=>'<label class="check"><input type="checkbox" data-a="urg|'+x[0]+'"><span>'+x[1]+'</span><b>'+x[2]+'</b></label>').join(''):''; })()+B.shop.map(s=>'<h3 style="margin:14px 0 4px">'+s.aisle+'</h3>'+s.items.map(i=>'<label class="check'+(o.checked[i.id]?' on':'')+'"><input type="checkbox" data-a="shop|'+i.id+'" '+(o.checked[i.id]?'checked':'')+'><span>'+esc(fname(i.id))+(portionTxt(B,i.id,i.basis)||packTxt(i)||(i.basis?' <small>('+i.basis+')</small>':''))+(o.checked[i.id]&&o.more&&o.more[i.id]?' <small class="more">Coché pour '+o.more[i.id].q+' : à compléter</small>':'')+'</span><b>'+i.qty+'</b></label>').join('')).join('')+
-    '<p class="sm muted">Pour les sauces : '+(p.coverage==='both'?'environ 1 citron par jour':'environ 1 citron pour 2 jours')+', herbes (aneth, persil, ciboulette, coriandre, fraîches ou surgelées), câpres et sel iodé.'+(true?' <b>Épices, à acheter une fois</b> (pures, sans sel ni sucre ajoutés) : '+[].concat.apply([],spiceList().map(x=>x.buy)).filter((v,i,a)=>a.indexOf(v)===i).join(', ')+', poivre noir.':' Épices au choix.')+' Pain au levain : complet, vérifie l\'étiquette.</p><button class="btn sm" data-a="shopreset">Tout décocher</button></details>';
+    (()=>{ const m=URG_STOCK(S.profile).filter(x=>!(S.urg||{})[x[0]]); return m.length&&(S.urg||S.urgOpen)?'<h3 style="margin:14px 0 4px">Placard d\'urgence</h3>'+m.map(x=>'<label class="check"><input type="checkbox" data-a="urg|'+x[0]+'"><span>'+x[1]+'</span><b>'+x[2]+'</b></label>').join(''):''; })()+SL.map(s=>'<h3 style="margin:14px 0 4px">'+s.aisle+'</h3>'+s.items.map(i=>'<label class="check'+(o.checked[i.id]?' on':'')+'"><input type="checkbox" data-a="shop|'+i.id+'" '+(o.checked[i.id]?'checked':'')+'><span>'+(i.note?esc(i.name)+' <small>('+i.note+')</small>':esc(fname(i.id))+(portionTxt(B,i.id,i.basis)||packTxt(i)||(i.basis?' <small>('+i.basis+')</small>':'')))+(o.checked[i.id]&&o.more&&o.more[i.id]?' <small class="more">Coché pour '+o.more[i.id].q+' : à compléter</small>':'')+'</span><b>'+i.qty+'</b></label>').join('')).join('')+
+    (TS.spices.length?'<h3 style="margin:14px 0 4px">Épices</h3><p class="sm muted" style="margin:0 0 4px">Un flacon dure plusieurs batchs. Coche celles que tu as déjà : la coche reste d\'un batch à l\'autre.</p>'+TS.spices.map(x=>'<label class="check'+((S.spice||{})[x]?' on':'')+'"><input type="checkbox" data-a="spice|'+esc(x)+'" '+((S.spice||{})[x]?'checked':'')+'><span>'+esc(x)+'</span><b>1 flacon</b></label>').join(''):'')+
+    '<p class="sm muted">Épices pures, sans sel ni sucre ajoutés. Sel iodé. Pain au levain : complet, vérifie l\'étiquette.</p><button class="btn sm" data-a="shopreset">Tout décocher</button></details>';
   /* à cuire */
   if(B.cook.length){
     h+='<details class="card tight" open><summary>À cuire : cru et cuit</summary><table style="margin-top:8px"><tr><th>Aliment</th><th class="n">À peser</th><th class="n">≈ Cuit</th><th class="n">Boîtes</th></tr>'+
@@ -2513,6 +2539,7 @@ document.addEventListener('change',ev=>{
   if(el.dataset.a&&(el.dataset.a.indexOf('gear|')===0||el.dataset.a.indexOf('start|')===0)){ const q=el.dataset.a.split('|'), o=q[0]==='gear'?S.gear:S.start; if(el.checked) o[q[1]]=1; else delete o[q[1]]; if(q[0]==='gear'&&gearAll()) S.start.gear=1; save(); render(); return; }
   if(el.dataset.a&&el.dataset.a.indexOf('supp|')===0){ const id=el.dataset.a.split('|')[1], D=S.day.supp=S.day.supp||{}; if(el.checked) D[id]=nowMin(); else delete D[id]; save(); render(); return; }
   if(el.dataset.a&&el.dataset.a.indexOf('urg|')===0){ const id=el.dataset.a.split('|')[1]; S.urg=S.urg||{}; if(el.checked) S.urg[id]=1; else delete S.urg[id]; save(); render(); return; }
+  if(el.dataset.a&&el.dataset.a.indexOf('spice|')===0){ const id=el.dataset.a.slice(6); S.spice=S.spice||{}; if(el.checked) S.spice[id]=1; else delete S.spice[id]; save(); render(); return; }
   if(el.dataset.a&&el.dataset.a.indexOf('shop|')===0){ const id=el.dataset.a.split('|')[1]; if(el.checked) S.batch.checked[id]=1; else delete S.batch.checked[id]; if(S.batch.more) delete S.batch.more[id]; save(); render(); return; }
   if(el.dataset.mv){ if(_mvD) _mvD.cook=el.value; render(); return; }
   if(el.dataset.d){
