@@ -5,7 +5,7 @@
 (function(){
 "use strict";
 const K=KS, pm=K.pm, fm=K.fm, F=K.FOODS;
-const KEY='keystone_u_v1', VERSION='2.14';
+const KEY='keystone_u_v1', VERSION='2.15';
 /* ---------- réglages de mise sur le marché (vides = app ouverte à tous) ----------
    payUrl      : lien de paiement (ex. lien Stripe). Vide = aucun accès payant.
    price       : libellé du prix affiché, ex. « 9 € par mois ».
@@ -1475,13 +1475,31 @@ function shareOf(B,id){
   const bo=B.boost.filter(b=>b.food===id), first=[];
   if(bo.length) first.push((bo.length>1?'les '+bo.length+' boîtes BOOST':'la boîte BOOST')+' ('+pct(bo[0].g)+' % du total'+(bo.length>1?' chacune':'')+')');
   gs.slice(1).forEach(a=>first.push(names(a)+' ('+pct(a[0].g)+' % du total'+(a.length>1?' chacune':'')+')'));
-  return {n:gs.length?gs[0].length:0,first,main:gs.length?names(gs[0]):'',cooked:gs.length?gs[0][0].cooked:0};
+  const parts=(bo.length?[{who:bo.length>1?'chacune des '+bo.length+' boîtes BOOST':'la boîte BOOST',n:bo.length,g:bo[0].g}]:[]).concat(gs.slice(1).map(a=>({who:names(a),n:a.length,g:a[0].g})));   // servies avant le partage du reste, en grammes secs
+  return {n:gs.length?gs[0].length:0,first,parts,raw:c.raw,main:gs.length?names(gs[0]):'',cooked:gs.length?gs[0][0].cooked:0};
 }
 function shareTxt(B,id){
   const s=shareOf(B,id); if(!s||!s.n) return '';
   const one=s.n===1, ref=' Repère : environ '+nf(s.cooked)+' g'+(one?'':' par boîte')+'. Un peu plus ou un peu moins, c\'est normal : l\'eau absorbée varie, pas la dose.';
   if(!s.first.length) return '<br><b>Partage : '+(one?'tout va dans '+s.main+'.</b>':'pèse le total cuit (récipient taré) et divise-le par '+s.n+'</b>, pour '+s.main+' sur ce batch.')+ref;
   return '<br><b>Partage : pèse le total cuit (récipient taré).</b> Sers d\'abord '+s.first.join(', puis ')+'. '+(one?'Le reste va dans '+s.main+'.':'<b>Divise le reste par '+s.n+'</b>, pour '+s.main+'.')+ref;
+}
+/* calculateur de partage (v2.15) : le poids cuit saisi donne le poids à mettre dans chaque boîte. Saisie gardée pour la journée. */
+const weighed=id=>S.weigh&&S.weigh.d===today()?S.weigh[id]||'':'';
+function weighNum(v){ const t=String(v||'').replace(/[\s\u00a0\u202f]/g,'').replace(',','.').replace(/[^0-9.]/g,''), x=parseFloat(t); return isNaN(x)?0:(x<10&&t.indexOf('.')>0?x*1000:x); }   // « 1,44 » lu en kilos
+function splitOut(B,id,v){
+  const s=shareOf(B,id), tot=weighNum(v), y=F[id].y||2.5; if(!s||!s.n) return '';
+  if(!tot) return '<span class="muted">Pèse le total cuit, récipient taré, et saisis-le.</span>';
+  if(tot<=s.raw) return '<span class="muted">Le poids cuit dépasse toujours le poids sec ('+nf(s.raw)+' g ici).</span>';
+  const first=s.parts.map(p=>Object.assign({},p,{w:Math.round(tot*p.g/s.raw)})), left=tot-first.reduce((a,p)=>a+p.w*p.n,0), each=Math.floor(left/s.n+1e-6), k=tot/(s.raw*y);
+  const line=(w,who)=>'<span class="wl"><b>'+nf(w)+' g</b><i>'+who+'</i></span>';
+  return first.map(p=>line(p.w,(p.n>1&&p.who.indexOf('chacune')<0?'dans chacune : ':'dans ')+p.who+', à servir d\'abord')).join('')+line(each,s.n>1?(s.main.indexOf('tes ')===0?'dans chacune de '+s.main:'dans chacune : '+s.main):'dans '+s.main)+
+    (k<0.7||k>1.5?'<span class="wn">Poids inhabituel : on attend plutôt autour de '+nf(Math.round(s.raw*y/10)*10)+' g. Vérifie que le récipient est taré et que tout est sur la balance.</span>':'');
+}
+function weighCard(B){
+  const ids=B.cook.filter(c=>c.basis==='sec').map(c=>c.food).sort((a,b)=>COOK_ORDER.indexOf(a)-COOK_ORDER.indexOf(b)).filter(id=>{ const s=shareOf(B,id); return s&&(s.n>1||s.parts.length); });
+  if(!ids.length) return '';
+  return '<div class="wcalc" id="sec-weigh"><h3>Combien dans chaque boîte ?</h3><p class="sm muted">Saisis le poids cuit total : la division se fait toute seule.</p>'+ids.map(id=>'<div class="wr"><label for="w-'+id+'">'+esc(sn(id))+', total cuit</label>'+unit('<input type="text" id="w-'+id+'" data-w="'+id+'" inputmode="decimal" autocomplete="off" maxlength="8" value="'+esc(weighed(id))+'">','g')+'<div class="wo" id="wo-'+id+'" aria-live="polite">'+splitOut(B,id,weighed(id))+'</div></div>').join('')+'</div>';
 }
 /* rappel court, à l'étape « Portionne » */
 function shareShort(B){
@@ -2050,7 +2068,7 @@ function prepCard(){
   const det=r?'<div class="fdet pdet"><div><div class="over">'+r.lane+' · de la minute '+r.st+' à '+r.en+'</div><span class="sm" style="color:var(--ink)">'+(sel==='portion'?'<b>Portionne.</b> '+[shareShort(B),steamShort(B)].filter(Boolean).join(' ')+' Laisse tiédir, ferme, et mets au froid dans les 2 h. Étiquette chaque boîte.':(r.mu?muffinTxt(r.mu,r.k):r.fo?(r.i===0?'Avant d\'allumer, coupe tout : '+P.SP.items.map(x=>sn(x.id).toLowerCase()+' '+STEAM_CUT[x.id]).join(', ')+'. ':'')+steamTxt(r.fo,r.i,P.SP.f.length):(COOK[sel]?'<b>'+esc(P.pots[+r.dev.slice(3)][1])+'.</b> '+COOK[sel](Math.round(c.raw/10)*10)+shareTxt(B,sel):'')))+'</span></div><button class="sheet-x" data-a="pstep|" aria-label="Fermer">'+IC('<path d="M6 6l12 12M18 6L6 18"/>')+'</button></div>'
     :'<p class="sm muted" style="margin:10px 0 0;text-align:center">Touche une barre de la frise ou un appareil : il s\'allume et tu vois quoi faire.</p>';
   return '<div class="card cfg fcard" id="sec-prep"><div class="over">Ta séance de batch</div><h2 style="margin-top:4px">≈ '+gap(Math.round(P.end/5)*5)+' de cuisson, '+(P.dry.length?P.dry.length+' casserole'+(P.dry.length>1?'s':''):'')+(P.dry.length&&P.stm.length?' et ':'')+(P.stm.length?'le cuit-vapeur'+(P.SP.f.length>1?' en '+P.SP.f.length+' fournées':''):'')+(P.MU?', et le four':'')+'</h2>'+
-    '<div class="fr3 prep3"><div class="frw" style="--ry:'+_fry+'deg">'+s+'</div></div>'+gantt+det+
+    '<div class="fr3 prep3"><div class="frw" style="--ry:'+_fry+'deg">'+s+'</div></div>'+gantt+det+weighCard(B)+
     '<p class="sm muted" style="margin:10px 0 0">Appareils dimensionnés pour ce batch : '+P.pots.filter(Boolean).map(x=>x[1].replace(/ \(.*/,'').toLowerCase()).join(' et ')+(P.SP.f.length?', cuit-vapeur 3 paniers de 9 L':'')+'. Tout tient, temps fixés pour chaque fournée. Eau mise à chauffer comprise. Les protéines ne se cuisent pas au batch : à la minute, le jour même.</p></div>';
 }
 /* rotation au doigt ou à la souris, bornée pour rester lisible */
@@ -2384,7 +2402,9 @@ document.addEventListener('change',ev=>{
   }
 });
 document.addEventListener('input',ev=>{
-  const el=ev.target; if(el.id==='coachIn'){ _coachDraft=el.value; return; } if(!el.dataset.d||el.dataset.r||el.type==='checkbox'||el.tagName==='SELECT') return;
+  const el=ev.target; if(el.id==='coachIn'){ _coachDraft=el.value; return; }
+  if(el.dataset.w){ if(!S.weigh||S.weigh.d!==today()) S.weigh={d:today()}; S.weigh[el.dataset.w]=el.value; save(); const o=$('#wo-'+el.dataset.w); if(o) o.innerHTML=splitOut(K.batch(shownNext(),S.batch),el.dataset.w,el.value); return; }
+  if(!el.dataset.d||el.dataset.r||el.type==='checkbox'||el.tagName==='SELECT') return;
   S.ob.d[el.dataset.d]=NUMK[el.dataset.d]?numIn(el.dataset.d,el.value):el.value; save();
   if(OB_STEPS[S.ob.step]==='body'){ const ok=bodyOK(S.ob.d), b=$('#obNext'); if(b) b.disabled=!ok; const hnt=$('#bodyHint'); if(hnt) hnt.textContent=bodyHint(S.ob.d); }
 });
