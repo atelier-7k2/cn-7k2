@@ -1313,7 +1313,7 @@ if(typeof module!=='undefined') module.exports=KS;
 (function(){
 "use strict";
 const K=KS, pm=K.pm, fm=K.fm, F=K.FOODS;
-const KEY='keystone_u_v1', VERSION='2.10';
+const KEY='keystone_u_v1', VERSION='2.11';
 /* ---------- réglages de mise sur le marché (vides = app ouverte à tous) ----------
    payUrl      : lien de paiement (ex. lien Stripe). Vide = aucun accès payant.
    price       : libellé du prix affiché, ex. « 9 € par mois ».
@@ -1502,6 +1502,9 @@ function compute(){
 ============================================================ */
 const OB_STEPS=['intro','adult','safety','body','goal','activity','rhythm','formula','system','food','batch','result'];
 function recalTarget(d){ const need=(+d.age>=65?450:480), w=d.recalWake||(pm(d.wake)>450?'07:30':d.wake); return {wake:w,bed:fm(pm(w)-need),need}; }
+/* pourquoi un recalage est conseillé à cette personne ; vide si son rythme est déjà bien calé */
+function recalWhy(d){ let sl=pm(d.wake)+1440-K.bedAbs(d.bed); while(sl>1440) sl-=1440; const r=K.sleepRange(+d.age||30); return sl<r[0]*60?'Tu dors moins de '+r[0]+' h : c\'est le premier frein à la concentration.':(K.bedAbs(d.bed)>1470?'Ton coucher est après minuit et demi : te recaler te rend des matinées, souvent le créneau le plus calme pour le travail profond.':(sl>r[1]*60?'Tu passes plus de '+r[1]+' h au lit : un rythme resserré donne souvent un sommeil plus continu.':''));
+}
 function draftProfile(){
   const d=S.ob.d, p=JSON.parse(JSON.stringify(d));
   p.age=+d.age; p.height=+d.height; p.weight=+d.weight; p.name=(d.name||'').trim().slice(0,24);
@@ -1661,7 +1664,7 @@ function renderOB(){
     let sl=pm(d.wake)+1440-K.bedAbs(d.bed); while(sl>1440) sl-=1440;
     const r=K.sleepRange(+d.age||30);
     const autoPd=fm(pm(d.wake)+25), autoLunch=K.lunchAuto(d.wake,d.bed);
-    const rcWhy=sl<r[0]*60?'Tu dors moins de '+r[0]+' h : c\'est le premier frein à la concentration.':(K.bedAbs(d.bed)>1470?'Ton coucher est après minuit et demi : te recaler te rend des matinées, souvent le créneau le plus calme pour le travail profond.':(sl>r[1]*60?'Tu passes plus de '+r[1]+' h au lit : un rythme resserré donne souvent un sommeil plus continu.':''));
+    const rcWhy=recalWhy(d);
     if(!d.recalTouched&&!edit) d.recalOn=!!rcWhy;
     h='<h2>Ton rythme</h2><p class="lead">Deux heures suffisent : ton réveil et ton coucher habituels. Keystone en déduit tes heures de repas.</p>'+
       '<div class="grid2"><div class="field"><label>Réveil</label>'+inp('wake','time',d.wake,'data-r="1"')+'</div><div class="field"><label>Coucher (endormi)</label>'+inp('bed','time',d.bed,'data-r="1"')+'</div></div>'+
@@ -2281,13 +2284,29 @@ function recalSay(p){
   else if(!b&&!w) L.push(recalLeft(p)?(recalDue(p)<=1?'Palier tenu : on avance.':'Palier tenu : on le garde encore '+(recalDue(p)-1)+' jour'+(recalDue(p)>2?'s':'')+'.'):'Tu es à tes heures cibles : encore une nuit tenue et le recalage est terminé.');
   return L;
 }
+/* réglages du recalage, dépliés dans la carte de Maintenant : S.recalD est le brouillon, rien ne change avant le bouton */
+function recalForm(p){
+  const x=S.recalD, on=!!p.recal, t=recalTarget({age:p.age,wake:p.wake,recalWake:x.wake}), ev=+x.every===3?3:1;
+  const n=Math.ceil(Math.max(Math.abs(sdiff(t.wake,p.wake)),Math.abs(sdiff(t.bed,p.bed)))/15);
+  return '<div style="margin-top:12px"><div class="field"><label for="rcWake">Réveil cible</label><input id="rcWake" type="time" data-b="recalD.wake" value="'+t.wake+'"></div>'+
+    '<div class="field"><label>Cadence, par paliers de 15 min</label>'+seg('every',[[1,'Chaque jour · conseillé'],[3,'Tous les 3 jours']],ev,'recalset')+'</div>'+
+    '<p class="sm" style="margin:8px 0 12px">'+(n?'Cible : <b>réveil '+t.wake+', coucher '+t.bed+'</b>. Au mieux '+(n*ev)+' jour'+(n*ev>1?'s':'')+', si tu tiens chaque palier. Sinon, l\'app repart de tes heures réelles.':'Tu es déjà à ces heures : choisis un autre réveil pour te recaler.')+'</p>'+
+    (n?'<button class="btn pri block" data-a="recal|save">'+(on?'Enregistrer':'Démarrer le recalage')+'</button>':'')+
+    (on?'<div class="row" style="gap:8px;margin-top:8px"><button class="btn sm" data-a="recal|hold">Pause de '+RECAL_HOLD+' jours</button><button class="btn sm ghost" data-a="recal|stop">Arrêter</button></div>':'')+'</div>';
+}
 function recalCard(p){
-  const r=p.recal; if(!r) return ''; const left=recalLeft(p), nx=recalNext(p), q=r.plan||{prev:p.bed,wake:p.wake}, f=r.fit;
-  return '<div class="card tight" id="recal"><div class="row between" style="align-items:baseline"><h2 style="margin:0">Recalage du rythme</h2><span class="sm muted">'+(left?'encore '+left+' palier'+(left>1?'s':''):'dernier palier')+'</span></div>'+
-    '<table style="margin-top:8px"><tr><td>Nuit dernière, palier</td><td class="n">'+q.prev+' → '+q.wake+'</td></tr>'+(f?'<tr><td>Nuit dernière, réel</td><td class="n">'+f.rb+' → '+f.rw+'</td></tr>':'')+'<tr><td><b>Ce soir → demain</b></td><td class="n"><b>'+p.bed+' → '+nx.wake+'</b></td></tr><tr><td>Cible</td><td class="n">'+r.bed+' → '+r.wake+'</td></tr></table>'+
+  const r=p.recal, open=!!S.recalD, tog='<a href="#" class="sm" data-a="recal|'+(open?'close':'open')+'">'+(open?'Fermer':'Régler')+'</a>';
+  const head=t=>'<div class="row between" style="align-items:baseline;flex-wrap:nowrap"><h2 style="margin:0">'+t+'</h2>'+tog+'</div>';
+  if(!r){
+    const why=recalWhy(p), t=recalTarget({age:p.age,wake:p.wake});
+    return '<div class="card tight" id="recal">'+head('Recaler mon sommeil')+(open?'':'<p class="sm" style="margin:6px 0 0">'+(why?'<b>Conseillé pour toi.</b> De '+p.wake+' vers un réveil à '+t.wake+', par paliers de 15 min calés sur tes heures réelles.':'<span class="muted">Ton rythme est bien calé. Tu peux viser un autre réveil, par paliers de 15 min.</span>')+'</p>'+(why?'<button class="btn sm" style="margin-top:10px" data-a="recal|open">Choisir mon réveil cible</button>':''))+(open?recalForm(p):'')+'</div>';
+  }
+  const left=recalLeft(p), nx=recalNext(p), q=r.plan||{prev:p.bed,wake:p.wake}, f=r.fit, c=S.day.ctx, mine=c.bed!==p.bed||(c.wakeTom&&c.wakeTom!==nx.wake);
+  return '<div class="card tight" id="recal">'+head('Recalage du sommeil')+
+    '<table style="margin-top:8px"><tr><td>Nuit dernière, palier</td><td class="n">'+q.prev+' → '+q.wake+'</td></tr>'+(f?'<tr><td>Nuit dernière, réel</td><td class="n">'+f.rb+' → '+f.rw+'</td></tr>':'')+'<tr><td><b>Ce soir → demain</b></td><td class="n"><b>'+p.bed+' → '+nx.wake+'</b></td></tr><tr><td>Cible, '+(left?'encore '+left+' palier'+(left>1?'s':''):'dernier palier')+'</td><td class="n">'+r.bed+' → '+r.wake+'</td></tr></table>'+
     recalSay(p).map(x=>'<p class="sm" style="margin:8px 0 0">'+x+'</p>').join('')+
-    '<p class="sm muted" style="margin:8px 0">Lumière du jour dès le réveil, écrans baissés la dernière heure : ce sont elles qui déplacent l\'horloge.</p>'+
-    '<div class="row" style="gap:8px"><button class="btn sm" data-a="recal|hold">Pas encore prêt : rester '+RECAL_HOLD+' jours de plus</button><button class="btn sm ghost" data-a="recal|stop">Arrêter</button></div></div>';
+    (mine?'<p class="sm muted" style="margin:8px 0 0">En haut, tu as prévu '+c.bed+' → '+(c.wakeTom||nx.wake)+'. C\'est ton choix qui compte : demain, le recalage repartira de ce que tu auras vraiment fait.</p>':'')+
+    (open?recalForm(p):'')+'</div>';
 }
 /* chaque soir : l'heure de lever conseillée pour demain, d'après le coucher de ce soir */
 function wakeAdvice(C){
@@ -2338,7 +2357,7 @@ function renderNow(){
   h+='</div>';
   const stats='<div class="card hero hero2"><div class="sub">Ton sommeil et ton énergie du jour</div>'+
     '<div class="meta m3"><span class="chip'+(last<420?' low':'')+'"><i>Nuit dernière</i>'+gap(last)+'</span><span class="chip"><i>Éveil</i>'+gap(sc.awake)+'</span><span class="chip"><i>Nuit à venir</i>'+gap(slp)+'</span></div>'+'<div class="meta m2"><span class="chip"><i>Énergie'+(C.boosted?' + sport':'')+'</i>'+nf(C.kcal)+' kcal</span><span class="chip"><i>Protéines min.</i>'+C.base.T.p+' g</span></div></div>';
-  h+=startCard(C)+(lenCard()||ideasCard())+driftCard()+recalCard(p)+coachFoot(C,decide(C)).map(vcard).join('');
+  h+=recalCard(p)+startCard(C)+(lenCard()||ideasCard())+driftCard()+coachFoot(C,decide(C)).map(vcard).join('');
   const mealsLeft=nextMeal(C)!=null||['pd','dej','din'].some(k=>S.day.T[k]!=null&&S.day.E[k]==null);
   if(!mealsLeft) h+=wakeCard(C);
   h+='<div class="card tight"><h2 style="margin-bottom:2px">Tes horaires aujourd\'hui</h2><p class="sm muted" style="margin:0 0 4px">Touche le rond quand tu commences à manger, puis encore quand tu as fini : l\'app recale la suite de ta journée. Tu as oublié de pointer ? Saisis l\'heure réelle sous le repas.</p>'+
@@ -3542,7 +3561,14 @@ document.addEventListener('click',ev=>{
     case 'lennudge': S.lenNudge=today(); if(a[1]==='go'&&S.profile){ const mx=batchMax(S.profile,S.batch); S.batch.days=mx; S.batch.checked={}; S.notice='Ton batch couvre maintenant '+mx+' jours : quantités, boîtes et liste de courses sont à jour.'; } break;
     case 'notice': S.notice=null; break;
     case 'sysnudge': S.sysNudge=today(); if(a[1]==='go'&&S.profile){ S.profile.system='equi'; S.day.swap={}; S.batch.checked={}; S.notice='Tu es passé en Équilibre : repas, batch et liste de courses sont à jour. Tu peux revenir en Focus dans <a href="#" data-a="tab|profile|system">ton profil</a>, carte « Ton système ».'; } break;
-    case 'recal': if(S.profile&&S.profile.recal){ if(a[1]==='stop') S.profile.recal=null; else { const r=S.profile.recal; r.since=iso(new Date(logicalDate().getTime()+(RECAL_HOLD-recalEvery(r))*86400000)); if(r.plan) r.plan.since=r.since; } } break;
+    case 'recal': { const q=S.profile, r=q&&q.recal; if(!q) break;
+      if(a[1]==='open') S.recalD={wake:r?r.wake:'',every:r?recalEvery(r):1};
+      else if(a[1]==='save'&&S.recalD){ const t=recalTarget({age:q.age,wake:q.wake,recalWake:S.recalD.wake}), ev=+S.recalD.every===3?3:1;
+        if(r){ r.wake=t.wake; r.bed=t.bed; r.every=ev; delete r.dw; delete r.db; } else q.recal={wake:t.wake,bed:t.bed,step:15,every:ev,since:iso(new Date(logicalDate().getTime()-(ev-1)*86400000))};
+        delete S.recalD; }
+      else { if(a[1]==='stop') q.recal=null; else if(a[1]==='hold'&&r){ r.since=iso(new Date(logicalDate().getTime()+(RECAL_HOLD-recalEvery(r))*86400000)); if(r.plan) r.plan.since=r.since; } delete S.recalD; }
+      break; }
+    case 'recalset': if(S.recalD) S.recalD[a[1]]=+a[2]; break;
     case 'code': checkCode(($('#codeIn')||{}).value).then(ok=>{ if(ok){ S.unlocked=true; save(); render(); } else { const m=$('#codeMsg'); if(m) m.textContent='Code non reconnu. Vérifie la saisie, majuscules et tirets compris.'; } }); return;
     case 'ob': { const v=isNaN(+a[2])||a[2]===''?a[2]:+a[2]; if(a[1].indexOf('.')>0){ const k=a[1].split('.'); d[k[0]][k[1]]=v; } else d[a[1]]=v; if(a[1]==='goal') d.ref=''; if(a[1]==='freezer'||a[1]==='exp'){ let mx=5; try{ mx=batchMax(draftProfile()); }catch(e){} d.batchDays=d.exp==='yes'?mx:Math.min(FRZ[frzOf(d)].days,mx); } break; }
     case 'obtog': { const arr=d[a[1]], i=arr.indexOf(a[2]); if(i>=0) arr.splice(i,1); else arr.push(a[2]); break; }
