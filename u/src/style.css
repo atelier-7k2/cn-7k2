@@ -253,9 +253,10 @@ td b{font-weight:600}
 .tapt .tapr:active td{background:var(--surface2)}
 
 /* ---------- trois heures : couché hier, levé ce matin, coucher prévu ---------- */
-.hero .rhythm.r3{grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
-.hero .rhythm.r3 label{font-size:9px;letter-spacing:.1em}
-.hero .rhythm.r3 input[type=time]{font-size:20px}
+.hero .rhythm.r4{gap:14px 12px}
+.hero .rhythm-note a{display:block;margin-top:4px;color:#f3eee5}
+.hero .rhythm.r4 label{font-size:9px;letter-spacing:.1em}
+.hero .rhythm.r4 input[type=time]{font-size:22px}
 .hero .meta.m2{border-top:none;padding-top:0;margin-top:14px}
 .hero .chip.low{color:#e7b3a8}
 .sched .cost.got{color:var(--go)}
