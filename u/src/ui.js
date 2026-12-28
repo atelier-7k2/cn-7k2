@@ -5,7 +5,7 @@
 (function(){
 "use strict";
 const K=KS, pm=K.pm, fm=K.fm, F=K.FOODS;
-const KEY='keystone_u_v1', VERSION='2.15';
+const KEY='keystone_u_v1', VERSION='2.16';
 /* ---------- réglages de mise sur le marché (vides = app ouverte à tous) ----------
    payUrl      : lien de paiement (ex. lien Stripe). Vide = aucun accès payant.
    price       : libellé du prix affiché, ex. « 9 € par mois ».
@@ -98,6 +98,7 @@ function rollover(s){
     if(!s.lrotFrom){ const x=logicalDate(), st=s.batch&&s.batch.start!=null?s.batch.start:1; let n=0; do{ x.setDate(x.getDate()+1); n++; }while(x.getDay()!==st&&n<8); s.lrotFrom=iso(x); }
     if(today()>=s.lrotFrom||(s.since===today()&&!(s.start&&(s.start.cook||s.start.shop)))){ s.profile.lrot=2; delete s.lrotFrom; }
   }
+  if(s.batch&&s.batch.mv&&today()>=s.batch.mv.then) delete s.batch.mv;   // batch déplacé terminé : retour au rythme habituel
   if(!s.day||s.day.date!==today()){
     recalAdvance(s);
     if(s.day&&s.profile){ const n=['pd','dej','din'].filter(k=>s.day.T&&s.day.T[k]!=null).length; if(n||s.log[s.day.date]) s.log[s.day.date]=Object.assign({},s.log[s.day.date],{meals:s.since===s.day.date&&n<3?null:n,off:s.day.ctx&&s.day.ctx.off?1:0,offSur:s.day.ctx&&s.day.ctx.off&&s.day.offSur!=null?s.day.offSur:null,slept:s.day.rhOk&&s.day.slept?s.day.slept:null,dur:(()=>{ const o={}; ['pd','dej','din'].forEach(k=>{ const t=s.day.T&&s.day.T[k], e=s.day.E&&s.day.E[k]; if(t!=null&&e!=null&&e-t>=5&&e-t<=150) o[k]=e-t; }); return Object.keys(o).length?o:null; })(),sw:Object.keys(s.day.swap||{}).filter(k=>s.day.swap[k]).length}); }
@@ -433,7 +434,7 @@ function renderOB(){
     '<p class="foot">Keystone est réservé aux adultes (18 ans et plus) et ne remplace pas un avis médical.</p></div>';
   $('#tabbar').style.display='none'; $('#top').style.display='none';
 }
-function pdNote(p){ if(!p||p.breakfast==='none'||p.breakfast==='own') return ''; const st=S.batch&&S.batch.start!=null?S.batch.start:1, n=S.batch&&S.batch.days||5, days=[...Array(n)].map((_,i)=>(st+i)%7), fs=[...new Set(days.map(d=>K.pdForm(p,d)))], cur=K.pdForm(p,new Date().getDay());
+function pdNote(p){ if(!p||p.breakfast==='none'||p.breakfast==='own') return ''; const days=batchDays(p,'now'), fs=[...new Set(days.map(d=>K.pdForm(p,d)))], cur=K.pdForm(p,new Date().getDay());
   return '<p class="sm muted" style="margin:6px 0 0">Ce matin : <b style="color:var(--ink)">'+esc(K.PD_FORMS[cur].n)+'</b>. '+(fs.length>1?'Ce batch compte '+fs.length+' formules ('+fs.map(f=>K.PD_FORMS[f].n).join(', ')+'), fixées une fois pour toutes : rien à décider le matin.':'La même tous les matins de ce batch : seul le goût varie (fruits, pain, cuisson des œufs).')+' Pour en changer au prochain batch : onglet Batch, ligne Matin.</p>'; }
 const PD_KIND={muffins:'Muffins d\'œufs aux légumes, pain, skyr, pomme',bol:'Bol skyr, avoine et fruits rouges',nordique:'Salé nordique : seigle, cottage, œufs'};
 function mealLine(m,label){
@@ -553,9 +554,9 @@ function offBlock(p,W,days,from){ const o=offDays(days); if(!o.length) return ''
   return '<details class="rotoff" style="margin-top:14px"><summary class="sm">Hors batch : '+dayList(o)+'</summary><p class="sm muted" style="margin:8px 0 4px">Ton batch couvre '+days.length+' jours. Rien n\'est en boîte '+(o.length>1?'ces jours-là':'ce jour-là')+' : si tu suis le plan, tu cuisines le jour même ou dans un second batch.</p>'+weekTable(p,W,o,from)+'</details>'; }
 let _rview=null;   // null : le batch en cours tant qu'il n'est pas fini, sinon le prochain
 function rotCard(){
-  const cs=curStart(), ns=nextStart(), N=batchDays(S.profile).length, end=x=>new Date(x.getFullYear(),x.getMonth(),x.getDate()+N-1), now=iso(logicalDate());
+  const cs=curStart(), ns=nextStart(), sp=batchSpan(), end=x=>addD(x,(x===ns?sp.next.days:sp.cur.days)-1), now=iso(logicalDate());
   const done=now>iso(end(cs)), fresh=!!S.since&&S.since>iso(cs)&&!(S.start&&S.start.cook), v=_rview||(done||fresh?'next':'now');
-  const p=v==='next'?nextProf():S.profile, from=v==='next'?ns:cs, W=K.week(p), days=batchDays(p), dd=x=>K.DOW_FR[x.getDay()]+' '+dShort(x);
+  const p=v==='next'?nextProf():S.profile, from=v==='next'?ns:cs, W=K.week(p), days=batchDays(p,v), N=days.length, dd=x=>K.DOW_FR[x.getDay()]+' '+dShort(x);
   return '<div class="card tight" id="sec-rot">'+SIG()+'<h2>Ta rotation</h2><div class="seg" style="margin:2px 0 12px">'+[['now',done?'Dernier batch':(fresh?'Cette semaine':'Batch en cours')],['next','Prochain batch']].map(o=>'<button data-a="rview|'+o[0]+'" class="'+(v===o[0]?'on':'')+'">'+o[1]+'</button>').join('')+'</div>'+
     '<p class="sm" style="margin:0 0 8px"><b>'+N+' jours, du '+dd(from)+' au '+dd(end(from)).replace(/\.$/,'')+'.</b> '+(v==='next'?'Ce que tu composes dans <a href="#" data-a="tab|batch">l\'onglet Batch</a>.':(done?'Ce batch est terminé.':(fresh?'Le plan de cette semaine, avant ton premier batch.':'Il ne bouge plus : tes changements valent pour le prochain.')))+'</p>'+
     weekTable(p,W,days,from)+spiceNote(p,W,days)+offBlock(p,W,days,from)+WEEK_REP+'</div>';
@@ -1353,7 +1354,7 @@ function urgentCard(p){
     '</div></details>';
 }
 function renderMeals(){
-  const C=compute(), p=C.p, T=C.base.T, W=K.week(p), bd=batchDays(S.profile);
+  const C=compute(), p=C.p, T=C.base.T, W=K.week(p), bd=batchDays(S.profile,'now');
   const sel=S.mealDay==null?C.d:S.mealDay, isToday=sel===C.d;
   const pl=isToday?{pd:C.base.pd,dej:C.dej,din:C.din,col:C.col}:K.basePlan(p,sel);
   const around=isToday?C.around:[];
@@ -1591,18 +1592,70 @@ const VEG_NOTE={zucchini:'Le plus léger et le plus digeste le soir. Goût neutr
 const CAT_C={prot:'var(--primary)',starch:'var(--adjust)',legume:'var(--sleep)',veg:'var(--go)'};
 let _cfg=null, _cfgPrev=null, _cfgUndo=null;
 /* les choix du configurateur valent pour le prochain batch : la semaine en cours ne bouge pas (zéro décision au quotidien) */
-function nextStart(){ const d=logicalDate(), x=new Date(d.getFullYear(),d.getMonth(),d.getDate()); do{ x.setDate(x.getDate()+1); }while(x.getDay()!==S.batch.start); return x; }
+/* ---------- quand on cuisine (v2.16) : le rythme habituel (S.batch.start = premier jour couvert), et au plus un batch déplacé (S.batch.mv) ----------
+   mv = {cur:{start,days,wk}, start, wk, then, once, was} : le batch en cours au moment du choix, le batch déplacé, puis le premier batch de retour au rythme. */
+function isoD(x){ const a=x.split('-'); return new Date(+a[0],a[1]-1,+a[2]); }
+function addD(d,n){ return new Date(d.getFullYear(),d.getMonth(),d.getDate()+n); }
+function daysTo(a,b){ return Math.round((Date.UTC(b.getFullYear(),b.getMonth(),b.getDate())-Date.UTC(a.getFullYear(),a.getMonth(),a.getDate()))/864e5); }
+function usualAfter(d,w,min){ let x=addD(d,min||1); while(x.getDay()!==w) x=addD(x,1); return x; }
+function batchSpan(){
+  const b=S.batch, m=b.mv, t=today(), use=d=>({start:d,days:b.days,wk:wkN(d)});
+  if(m&&t<m.then){
+    const st=isoD(m.start), th=isoD(m.then), nx={start:st,days:Math.min(b.days,daysTo(st,th)),wk:m.wk};
+    if(t>=m.start) return {cur:nx,next:use(th)};
+    const cs=isoD(m.cur.start); return {cur:{start:cs,days:Math.min(m.cur.days,daysTo(cs,st)),wk:m.cur.wk},next:nx};
+  }
+  const n=usualAfter(logicalDate(),b.start); return {cur:use(addD(n,-7)),next:use(n)};
+}
+function nextStart(){ return batchSpan().next.start; }
+function curStart(){ return batchSpan().cur.start; }
+/* réglages passés au moteur pour le batch en cours ('now') ou le prochain ('next') */
+function bOpt(w){ const x=batchSpan()[w==='now'?'cur':'next']; return Object.assign({},S.batch,{days:x.days,start:x.start.getDay()}); }
+/* effet d'un nouveau jour de cuisine, sans rien appliquer : sert à l'aperçu et à la validation */
+function movePlan(cook,once){
+  const b=S.batch, sp=batchSpan(), ph1=!!(b.mv&&today()<b.mv.start), was=ph1?b.mv.was:b.start, X=addD(isoD(cook),1), d=daysTo(sp.cur.start,X);
+  const late=d>0&&d<=3&&d<sp.cur.days;   // le batch censé avoir commencé n'a pas été cuisiné : c'est lui qu'on décale
+  const cur=late?{start:iso(addD(sp.cur.start,-7)),days:b.days,wk:sp.cur.wk-1}:{start:iso(sp.cur.start),days:sp.cur.days,wk:sp.cur.wk};
+  const start=once?was:X.getDay(), then=once?usualAfter(X,start,3):addD(X,7);   // une seule fois : raccourci au besoin pour finir avant le batch habituel, jamais sous 3 jours
+  const plain=once&&!late&&iso(usualAfter(logicalDate(),was))===iso(X);
+  return {start,X,then,days:Math.min(b.days,daysTo(X,then)),mv:plain?null:{cur,start:iso(X),wk:late?sp.cur.wk:sp.cur.wk+1,then:iso(then),once:once?1:0,was}};
+}
+function nextSync(){ if(!S.next) return; const ns=iso(nextStart());
+  if(S.batch.mv&&S.batch.mv.start===today()){ Object.assign(S.profile,S.next); S.next=null; S.nextFrom=null; }   // batch déjà cuisiné hier : ses choix valent tout de suite
+  else S.nextFrom=ns; }
+function moveBatch(cook,once){
+  const m=movePlan(cook,once); S.batch.start=m.start; if(m.mv) S.batch.mv=m.mv; else delete S.batch.mv;
+  _cfgUndo=null; _mvD=null; _rview=null; _fview='next'; nextSync();
+}
+/* jour habituel changé dans le profil : le batch en cours ne bouge pas */
+function setUsual(w){ if(w===S.batch.start) return; const X=usualAfter(logicalDate(),w); moveBatch(iso(addD(X,-1)),false); }
+const dLong=d=>K.DOW_FR[d.getDay()]+' '+dShort(d).replace(/\.$/,'');
+const spanTxt=(d,n)=>n+' jours, du '+dLong(d)+' au '+dLong(addD(d,n-1));
+let _mvD=null;   // brouillon du formulaire « Changer le jour » : {cook,once}
+function lateBatch(){ const c=batchSpan().cur, d=daysTo(c.start,logicalDate()); return !(S.batch.mv&&today()>=S.batch.mv.start)&&d>=0&&d<=2&&d+1<c.days&&!(S.since&&S.since>iso(c.start))?c:null; }
+function moveCard(){
+  const sp=batchSpan(), ns=sp.next.start, t=addD(logicalDate(),0), b=S.batch, m=b.mv, ph1=m&&today()<m.start, late=lateBatch();
+  if(!_mvD) return (ph1?'<p class="sm" style="margin:0 0 10px"><b>'+(m.once?'Batch déplacé, cette fois seulement.':'Nouveau jour de cuisine : le '+K.DOW_FR[(b.start+6)%7]+'.')+'</b> Il couvre '+spanTxt(ns,sp.next.days)+'. Cuisine suivante : '+dLong(addD(isoD(m.then),-1))+'.</p>':'')+'<div class="mvb"><button class="btn sm" data-a="mvopen">Changer le jour</button>'+(ph1?'<button class="btn sm ghost" data-a="mvundo">Revenir au '+K.DOW_FR[(m.was+6)%7]+'</button>':'')+'</div>'+
+    (late&&!ph1?'<p class="sm muted mvl">Le batch prévu à partir du '+dLong(late.start)+' n\'est pas encore cuisiné ? <a href="#" data-a="mvnow">Je le cuisine aujourd\'hui</a></p>':'');
+  const was=ph1?m.was:b.start, uc=(was+6)%7, opts=[], y=addD(t,-1), dc=daysTo(sp.cur.start,t);
+  if(dc>0&&dc<=3&&dc<sp.cur.days) opts.push([y,'Hier, ']);
+  const last=Math.max(6,daysTo(t,ns)+2); for(let i=0;i<=last;i++) opts.push([addD(t,i),i===0?'Aujourd\'hui, ':(i===1?'Demain, ':'')]);
+  const P=movePlan(_mvD.cook,_mvD.once), cut=b.days-P.days, nc=addD(P.then,-1);
+  return '<div class="mvf"><div class="field"><label for="mvSel">Je cuisine</label><select id="mvSel" data-mv="1">'+opts.map(o=>{ const v=iso(o[0]), l=o[1]+dLong(o[0]); return '<option value="'+v+'"'+(v===_mvD.cook?' selected':'')+'>'+l[0].toUpperCase()+l.slice(1)+(o[0].getDay()===uc?' · jour habituel':'')+'</option>'; }).join('')+'</select></div>'+
+    '<div class="field"><label>Pour</label><div class="seg"><button data-a="mvonce|1" class="'+(_mvD.once?'on':'')+'">Cette fois</button><button data-a="mvonce|0" class="'+(_mvD.once?'':'on')+'">Toutes les semaines</button></div><span class="hint">'+(_mvD.once?'<b>Conseillé pour un imprévu.</b> Ton jour habituel reste le '+K.DOW_FR[uc]+'.':'Ton jour de cuisine devient le <b>'+K.DOW_FR[isoD(_mvD.cook).getDay()]+'</b>.')+'</span></div>'+
+    '<p class="sm" style="margin:0 0 12px"><b>Ce batch couvre '+spanTxt(P.X,P.days)+'.</b> '+(cut>0?'Il compte '+cut+' jour'+(cut>1?'s':'')+' de moins que d\'habitude, pour finir avant le suivant. ':'')+'Cuisine suivante : '+dLong(nc)+'. Quantités, courses et boîtes suivent.</p>'+
+    '<div class="row" style="gap:8px"><button class="btn sm pri" data-a="mvgo">Valider</button><button class="btn sm ghost" data-a="mvclose">Annuler</button></div></div>';
+}
 /* petit-déjeuner du batch (v1.96) : la formule tourne une fois par batch selon le système ; numéro de batch tiré de sa date de début */
 const wkN=d=>Math.floor((Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())-Date.UTC(2026,0,4))/864e5/7);
-function curStart(){ const x=nextStart(); x.setDate(x.getDate()-7); return x; }
-function pdSync(){ if(S.profile&&S.batch){ S.profile.pdF=K.pdRot(S.profile,wkN(curStart())); S.profile.pdS=S.batch.start==null?1:S.batch.start; } }
-function nextProf(){ const o=Object.assign({},S.profile,S.next||{},{lrot:2}); if(S.batch){ o.pdF=K.pdRot(o,wkN(nextStart())); o.pdS=S.batch.start==null?1:S.batch.start; } return o; }
+function pdSync(){ if(S.profile&&S.batch){ const c=batchSpan().cur; S.profile.pdF=K.pdRot(S.profile,c.wk); S.profile.pdS=c.start.getDay(); } }
+function nextProf(){ const o=Object.assign({},S.profile,S.next||{},{lrot:2}); if(S.batch){ const n=batchSpan().next; o.pdF=K.pdRot(o,n.wk); o.pdS=n.start.getDay(); } return o; }
 function setNext(f,v){ _fview='next'; const cur=S.profile[f], same=f==='rot'?JSON.stringify(v||{})===JSON.stringify(cur||{}):v===cur;
   S.next=Object.assign({},S.next); if(same) delete S.next[f]; else S.next[f]=v;
   if(S.next.rot&&!Object.keys(S.next.rot).some(k=>Object.keys(S.next.rot[k]||{}).length)&&!Object.keys(S.profile.rot||{}).some(k=>Object.keys(S.profile.rot[k]||{}).length)) delete S.next.rot;
   if(!Object.keys(S.next).length){ S.next=null; S.nextFrom=null; } else S.nextFrom=iso(nextStart()); }
 const dShort=d=>d.getDate()+' '+FR_MON[d.getMonth()];   // _cfg : pastille ouverte ; _cfgPrev : système en aperçu ; _cfgUndo : dernier échange, annulable
-function cfgKpi(p){ const B=K.batch(p,S.batch); return {box:B.boxes.length+B.boost.length,min:Math.round(B.minutes/5)*5,eur:B.cost}; }
+function cfgKpi(p){ const B=K.batch(p,bOpt('next')); return {box:B.boxes.length+B.boost.length,min:Math.round(B.minutes/5)*5,eur:B.cost}; }
 function cfgDelta(a,b){ const t=[]; const de=b.eur-a.eur, dm=b.min-a.min;
   t.push(Math.abs(de)<1?'même budget':(de>0?'+':'−')+Math.abs(de)+' €'); t.push(Math.abs(dm)<5?'même temps de cuisine':(dm>0?'+':'−')+gap(Math.abs(dm))+' de cuisine'); return t.join(' · '); }
 function cfgQ(it){ const f=F[it.food]; if(it.food==='egg') return Math.round(it.g/55)+' œufs';
@@ -1630,7 +1683,7 @@ let _pdAll=false;
 const pdDesc=(f,p)=>f==='A'&&K.has(p,'egg')?'Bol d\'avoine, fruits, lin et oléagineux':K.PD_FORMS[f].d;
 const PD_RANK=['A','C','D','B'];
 function pdOptions(p,dow,all){
-  const P=(p.rot&&p.rot.P)||{}, days=K.batch(p,S.batch).days, base=K.pdBase(p,dow), seq=[...new Set(days.map(d=>K.pdBase(p,d)))];
+  const P=(p.rot&&p.rot.P)||{}, days=K.batch(p,bOpt('next')).days, base=K.pdBase(p,dow), seq=[...new Set(days.map(d=>K.pdBase(p,d)))];
   const withP=N=>{ const R=JSON.parse(JSON.stringify(p.rot||{})); if(Object.keys(N).length) R.P=N; else delete R.P; return Object.assign({},p,{rot:R}); };
   const forms=PD_RANK.filter(f=>K.pdFormOK(f,p));
   if(!all) return {cur:K.pdForm(p,dow),list:[base].concat(forms.filter(f=>f!==base)).map(f=>{ const N=Object.assign({},P); if(f===base) delete N[dow]; else N[dow]=f; return {id:f,rec:f===base,p:withP(N)}; })};
@@ -1694,9 +1747,9 @@ function cfgVariety(p,W,days){
    Sources : PNNS / Santé publique France (viande hors volaille ≤ 500 g par semaine) ; ANSES (poisson 2 fois par semaine dont 1 gras, en variant espèces et lieux d'approvisionnement). */
 function weekGuide(p,base){
   /* compté sur les jours de ton batch, ceux que tu vois dans la mosaïque ; avec base (le batch avant le changement), on sépare ce qui était déjà prévu de ce que le changement ajoute */
-  const days=(S.batch?K.batch(p,S.batch).days:[0,1,2,3,4,5,6]), W=K.week(p), W0=base?K.week(base):null, N=days.length, cnt={}, where={}, red={g:0,d:[]}, out=[];
+  const days=(S.batch?K.batch(p,bOpt('next')).days:[0,1,2,3,4,5,6]), W=K.week(p), W0=base?K.week(base):null, N=days.length, cnt={}, where={}, red={g:0,d:[]}, out=[];
   const dn=d=>K.DOW[d].toLowerCase(), lst=a=>a.length>1?a.slice(0,-1).join(', ')+' et '+a[a.length-1]:a[0]||'';
-  const dl=(id,ms)=>{ if(!W0) return '('+ms.map(x=>dn(x.d)).join(', ')+')'; const a=ms.filter(x=>has0(x.d,id,x.m)).map(x=>dn(x.d)), b=ms.filter(x=>!has0(x.d,id,x.m)).map(x=>dn(x.d));
+  const dl=(id,ms)=>{ if(!W0) return ' ('+ms.map(x=>dn(x.d)).join(', ')+')'; const a=ms.filter(x=>has0(x.d,id,x.m)).map(x=>dn(x.d)), b=ms.filter(x=>!has0(x.d,id,x.m)).map(x=>dn(x.d));
     return ' : '+[a.length?lst(a)+' (déjà prévu'+(a.length>1?'s':'')+')':'',b.length?lst(b)+' (ce changement)':''].filter(Boolean).join(', ')+'.'; };
   /* la protéine comptée est celle de l'assiette affichée (basePlan), exactement comme dans la mosaïque */
   const pid=(q,d,m)=>{ let pl=null; try{ pl=K.basePlan(q,d); }catch(e){} const ml=pl&&pl[m]; if(!ml||ml.type!=='ks'||!ml.items) return null; const it=ml.items.find(i=>i.role==='prot'); return it?it.food:null; };
@@ -1724,7 +1777,7 @@ function weekGuide(p,base){
 function swapGuide(p){ const g0=weekGuide(Object.assign({},p,{rot:null})); return weekGuide(p).filter(w=>!g0.some(x=>x.k===w.k)); }
 /* protéines d'un jour telles que la mosaïque les affiche */
 function plateProt(p,d){ let pl=null; try{ pl=K.basePlan(p,d); }catch(e){} const f=m=>{ const ml=pl&&pl[m], it=ml&&ml.type==='ks'&&ml.items&&ml.items.find(i=>i.role==='prot'); return it?it.food:null; }; return {dej:p.coverage==='soir'?null:f('dej'),din:p.coverage==='midi'?null:f('din')}; }
-const batchDays=p=>S.batch?K.batch(p,S.batch).days:[1,2,3,4,5,6,0], dayList=a=>{ const n=a.map(d=>K.DOW_FR[d]); return n.length>1?n.slice(0,-1).join(', ')+' et '+n[n.length-1]:n[0]||''; };
+const batchDays=(p,w)=>S.batch?K.batch(p,bOpt(w||'next')).days:[1,2,3,4,5,6,0], dayList=a=>{ const n=a.map(d=>K.DOW_FR[d]); return n.length>1?n.slice(0,-1).join(', ')+' et '+n[n.length-1]:n[0]||''; };
 /* protéine déjà prévue à d'autres midis : on dit lesquels, et s'ils tombent hors du batch affiché */
 function lunchTaken(W,id,orig){ const a=[1,2,3,4,5,6,0].filter(d=>W[d].lunchProt===id&&W[d].lunchOrig!==orig); if(!a.length) return ''; const b=batchDays(nextProf()), inB=a.filter(d=>b.indexOf(d)>=0); return inB.length?'déjà au déjeuner '+dayList(inB):'déjà prévu '+dayList(a)+', hors de ce batch'; }
 /* v2.00 : ce que l'échange donne vraiment, lu sur les assiettes du batch APRÈS le changement (et non sur le batch actuel) */
@@ -1756,7 +1809,7 @@ function cfgSheet(p){
   if(!_cfg) return '';
   if(_cfg.slice(0,3)==='PD.') return pdSheet(p,+_cfg.slice(3));
   const O=cfgOptions(p,_cfg); if(!O) return '';
-  const k0=cfgKpi(p), days=S.batch?K.batch(p,S.batch).days:[];
+  const k0=cfgKpi(p), days=S.batch?K.batch(p,bOpt('next')).days:[];
   const W=K.week(p), [kind,orig]=_cfg.split('.');
   const where=days.filter(d=>{ const s=W[d]; return kind==='L'?s.lunchOrig===orig:kind==='D'?(!s.free&&s.dinOrig===orig):kind==='V'?(!s.free&&s.vegOrig===orig):true; });
   const firstD=where[0], meal=(kind==='L'||kind==='SL')?'dej':'din';
@@ -1777,14 +1830,14 @@ function cfgSheet(p){
 }
 function cfgCard(){
   const p=nextProf(), prev=_cfgPrev&&_cfgPrev!==p.system?shownNext():null, q=prev||p;
-  const B=K.batch(q,S.batch), days=B.days, W=K.week(q), W0=prev?K.week(p):null;
+  const B=K.batch(q,bOpt('next')), days=B.days, W=K.week(q), W0=prev?K.week(p):null;
   const k=cfgKpi(q), k0=prev?cfgKpi(p):(_cfgUndo?_cfgUndo.k:null);
   let nChg=0; if(prev) days.forEach(d=>{ const a=W[d], b=W0[d]; ['lunchProt','lunchStarch','dinProt','dinStarch','veg','free'].forEach(f=>{ if(a[f]!==b[f]&&!(f==='veg'&&a.free)) nChg++; }); if(p.breakfast!=='none'&&p.breakfast!=='own'&&K.pdForm(q,d)!==K.pdForm(p,d)) nChg++; });
   const sys='<div class="sysw">'+Object.keys(K.SYSTEMS).map(x=>{ const s=K.SYSTEMS[x]; return '<button data-a="cfgsys|'+x+'" class="'+(q.system===x?'on':'')+(p.system===x?' cur':'')+'"><b>'+s.n+'</b><span>'+(p.system===x?(S.next&&S.next.system===x?'prochain batch':'ton système'):s.tag.replace('Conseillé · ',''))+'</span></button>'; }).join('')+'</div>';
-  const ns=nextStart(), cook=new Date(ns.getFullYear(),ns.getMonth(),ns.getDate()-1), dOf=i=>new Date(ns.getFullYear(),ns.getMonth(),ns.getDate()+i);
+  const ns=nextStart(), cook=addD(ns,-1), dOf=i=>new Date(ns.getFullYear(),ns.getMonth(),ns.getDate()+i);
   const rotDiff=ks=>!!(S.next&&S.next.rot)&&ks.some(k=>JSON.stringify((S.next.rot||{})[k]||{})!==JSON.stringify((S.profile.rot||{})[k]||{}));
   const nCh=S.next?[S.next.system,rotDiff(['L','D','V'])||S.next.starchL||S.next.starchD,rotDiff(['P'])].filter(Boolean).length||1:0;
-  const when='<div class="cfgwhen"><div><b>Pour ton prochain batch</b>, à cuisiner '+K.DOW_FR[cook.getDay()]+' '+dShort(cook).replace(/\.$/,'')+'. Ta semaine en cours ne bouge pas : on décide une fois par batch, pas chaque jour.'+(nCh?'<br><span>Changement'+(nCh>1?'s':'')+' prévu'+(nCh>1?'s':'')+' : '+[S.next.system?'système '+K.SYSTEMS[S.next.system].n:'',rotDiff(['L','D','V'])||S.next.starchL||S.next.starchD?'aliments':'',rotDiff(['P'])?'petit-déjeuner':''].filter(Boolean).join(', ')+'.</span>':'')+'</div>'+(nCh?'<button class="btn sm" data-a="cfgreset">Tout annuler</button>':'')+'</div>';
+  const when='<div class="cfgwhen"><div><b>Pour ton prochain batch</b>, à cuisiner '+K.DOW_FR[cook.getDay()]+' '+dShort(cook).replace(/\.$/,'')+'. Ta semaine en cours ne bouge pas : on décide une fois par batch, pas chaque jour.'+(nCh?'<br><span>Changement'+(nCh>1?'s':'')+' prévu'+(nCh>1?'s':'')+' : '+[S.next.system?'système '+K.SYSTEMS[S.next.system].n:'',rotDiff(['L','D','V'])||S.next.starchL||S.next.starchD?'aliments':'',rotDiff(['P'])?'petit-déjeuner':''].filter(Boolean).join(', ')+'.</span>':'')+'</div>'+(nCh?'<button class="btn sm" data-a="cfgreset">Tout annuler</button>':'')+'</div>'+moveCard();
   /* frigo ou congélo : dit sur les aliments de la boîte, jamais sur le jour entier (le petit-déjeuner, la protéine et les crudités n'en font pas partie) */
   const stOf=(d,k)=>(B.boxes.find(x=>x.dow===d&&x.meal===k)||{}).store||'';
   const cells=days.map((d,i)=>{ const pl=K.basePlan(q,d), s=W[d], o=W0?W0[d]:null; return '<div class="pday"><div class="pdh"><b>'+K.DOW_FR[d][0].toUpperCase()+K.DOW_FR[d].slice(1,3)+'. '+dOf(i).getDate()+'</b></div>'+cfgBk(q,pl.pd,d,prev?K.pdForm(p,d):null,i)+(p.coverage!=='soir'?cfgMeal(q,s,'dej',pl.dej,o,stOf(d,'dej')):'')+(p.coverage!=='midi'?cfgMeal(q,s,'din',pl.din,o,stOf(d,'din')):'')+'</div>'; }).join('');
@@ -1849,7 +1902,7 @@ function box3d(b,x,y,z,today,nw){
 let _fview='next';   /* v1.98 : frigo et placard montrent d'abord le prochain batch, celui que le configurateur compose */
 function fTog(view){ return '<div class="seg fseg"><button data-a="fview|now" class="'+(view==='now'?'on':'')+'">Cette semaine</button><button data-a="fview|next" class="'+(view==='next'?'on':'')+'">Prochain batch</button></div>'; }
 function prevTxt(view){ const p=nextProf(); return view==='next'&&_cfgPrev&&_cfgPrev!==p.system&&K.SYSTEMS[_cfgPrev]?'<b>Aperçu du système '+K.SYSTEMS[_cfgPrev].n+'</b>, pas encore adopté. ':''; }
-function shownNext(){ const p=nextProf(); if(!_cfgPrev||_cfgPrev===p.system||!K.SYSTEMS[_cfgPrev]) return p; const o=Object.assign({},p,{system:_cfgPrev}); if(S.batch) o.pdF=K.pdRot(o,wkN(nextStart())); return o; }
+function shownNext(){ const p=nextProf(); if(!_cfgPrev||_cfgPrev===p.system||!K.SYSTEMS[_cfgPrev]) return p; const o=Object.assign({},p,{system:_cfgPrev}); if(S.batch) o.pdF=K.pdRot(o,batchSpan().next.wk); return o; }
 /* le frais du batch, à sa vraie place : porte, bac à légumes, étagère du bas, congélateur ; l'épicerie et les fruits restent au placard */
 const FRESH_SPOT=id=>{ const r=F[id].r; if(id==='egg'||id==='skyr'||id==='soyyog'||id==='cottage') return 'door'; if(id==='greens'||id==='cucumber'||id==='carrot') return 'crisp'; if(r==='surgele') return 'frz'; if(r==='viande'||(r==='frais'&&K.PROT[id])) return 'shelf'; return null; };
 /* étiquettes courtes : elles doivent tenir sur l'emballage ; le nom complet est dans la légende et la fiche */
@@ -1904,7 +1957,7 @@ function fridgeScene(p,B,mark,td){
 }
 function fridgeCard(){
   const p0=S.profile, p1=shownNext(), view=_fview==='next'?'next':'now', p=view==='next'?p1:p0, td=new Date().getDay();
-  const B=K.batch(p,S.batch), B0=K.batch(p0,S.batch);
+  const B=K.batch(p,bOpt(view)), B0=K.batch(p0,bOpt(view));
   const keys=b=>b.boxes.concat(b.boost.map(x=>Object.assign({},x,{content:[{food:x.food}]}))).map(x=>x.label+'|'+x.content.map(c=>c.food).join('+')).concat(freshOf(b).map(x=>x.label+'|'+x.qty));
   const mark=view==='next'?keys(B0):null, sc=fridgeScene(p,B,mark,view==='now'?td:-1);
   const nNew=mark?keys(B).filter(k=>mark.indexOf(k)<0).length:0;
@@ -1934,7 +1987,7 @@ function spicesOf(p,B){ const W=K.week(p), o={};
   return Object.keys(o).map(k=>o[k]); }
 function pantryCard(){
   const p0=S.profile, p1=shownNext(), view=_fview==='next'?'next':'now', p=view==='next'?p1:p0;
-  const B=K.batch(p,S.batch), B0=K.batch(p0,S.batch), it=pantryOf(B), mk=b=>pantryOf(b).map(x=>x.label+'|'+x.qty), mark=view==='next'?mk(B0):null;
+  const B=K.batch(p,bOpt(view)), B0=K.batch(p0,bOpt(view)), it=pantryOf(B), mk=b=>pantryOf(b).map(x=>x.label+'|'+x.qty), mark=view==='next'?mk(B0):null;
   const nw=x=>mark&&mark.indexOf(x.label+'|'+x.qty)<0, nNew=mark?it.filter(nw).length:0;
   const W=320, H=336, D=130;
   const pl=(cls,w,h,t)=>'<i class="pl '+cls+'" style="width:'+w+'px;height:'+h+'px;margin:'+(-h/2)+'px 0 0 '+(-w/2)+'px;transform:'+t+'"></i>';
@@ -2040,7 +2093,7 @@ const muffinTxt=(M,k)=>{ const n1=Math.min(24,M.n), n2=M.n-n1;
   if(k) return '<b>Muffins, fournée 2.</b> Les '+n2+' derniers, dans un moule, four déjà chaud : 20 min à 180 °C, minuteur lancé à l\'enfournement.';
   return '<b>Muffins d\'œufs du petit-déjeuner.</b> Four à 180 °C, chaleur tournante (10 min pour chauffer). Bats '+M.n+' œufs avec '+nf(M.veg)+' g d\'épinards et poivron surgelés, poivre et herbes, sans sel. Verse dans '+n1+' empreintes, 1 œuf par empreinte'+(M.moulds>1?', '+M.moulds+' moules de 12 sur deux grilles':'')+'. '+(M.moulds>1?'22':'20')+' min, minuteur lancé à l\'enfournement : le centre ne tremble plus.'+(n2?' Il reste '+n2+' muffins pour une 2e fournée.':'')+' Tiédis, puis répartis par jour : 3 jours au frigo, le reste au congélateur.'; };
 function prepCard(){
-  const p=shownNext(), B=K.batch(p,S.batch); if(!B.cook.length) return '';
+  const p=shownNext(), B=K.batch(p,bOpt('next')); if(!B.cook.length) return '';
   const P=prepPlan(B), sel=_pstep, devOn=d=>P.rows.some(r=>r.id===sel&&r.dev===d)?' on':'';
   const W=340, D=150, Y=60;
   const pl=(cls,w,h,t,inner)=>'<i class="pl '+cls+'" style="width:'+w+'px;height:'+h+'px;margin:'+(-h/2)+'px 0 0 '+(-w/2)+'px;transform:'+t+'">'+(inner||'')+'</i>';
@@ -2079,15 +2132,14 @@ function prepCard(){
   document.addEventListener('click',e=>{ if(moved&&e.target.closest&&e.target.closest('.fr3')){ e.stopPropagation(); e.preventDefault(); moved=false; } },true);
 })();
 function renderBatch(){
-  const p=nextProf(), o=S.batch, B=K.batch(p,o);
-  const startName=K.DOW_FR[o.start];
+  const p=nextProf(), o=S.batch, bo=bOpt('next'), B=K.batch(p,bo), ns=nextStart(), cookD=addD(ns,-1);
   let h=cfgCard()+fridgeCard()+pantryCard()+prepCard()+'<div class="card"><h2>Ton batch</h2>'+
-    '<div class="field"><label>Jours couverts</label>'+seg('batch.days',[[3,'3'],[4,'4'],[5,'5'],[6,'6'],[7,'7']],o.days,'setn')+(frzOf(p)!=='full'?freezerMsg(p,B,o):'')+'</div>'+
-    '<div class="grid2"><div class="field"><label>Premier jour couvert</label><select data-b="batch.start" data-n="1">'+K.DOW_FR.map((n,i)=>'<option value="'+i+'"'+(o.start===i?' selected':'')+'>'+n[0].toUpperCase()+n.slice(1)+'</option>').join('')+'</select></div>'+
+    '<div class="field"><label>Jours couverts</label>'+seg('batch.days',[[3,'3'],[4,'4'],[5,'5'],[6,'6'],[7,'7']],o.days,'setn')+(B.n<o.days?'<span class="hint">Ce batch déplacé en couvre '+B.n+', pour finir avant le suivant.</span>':'')+(frzOf(p)!=='full'?freezerMsg(p,B,bo):'')+'</div>'+
+    '<div class="grid2"><div class="field"><label>Jour de cuisine</label><button class="btn block" data-a="mvopen|top">'+dLong(cookD)+'</button></div>'+
     '<div class="field"><label>Séances de sport prévues</label><div class="stepper"><button data-a="step|batch.sessions|-1">−</button><b>'+o.sessions+'</b><button data-a="step|batch.sessions|1">+</button></div></div></div>'+
     (o.sessions>0&&!p.sport?'<div class="banner warn"><span></span><div>Aucun sport principal dans ton profil : je ne peux pas calculer les boîtes BOOST. <a href="#" data-a="edit|activity">Ajouter mon sport</a>.</div></div>':'')+
     '<div class="grid3"><div class="kpi"><b>'+B.boxes.length+(B.boost.length?' + '+B.boost.length:'')+'</b><span>boîtes'+(B.boost.length?' + BOOST':'')+'</span></div><div class="kpi"><b>≈ '+gap(Math.round(B.minutes/5)*5)+'</b><span>de cuisine</span></div><div class="kpi"><b>≈ '+B.cost+' €</b><span>'+B.perDay.toLocaleString('fr-FR')+' € par jour</span></div></div>'+
-    '<p class="sm muted" style="margin-bottom:0">Couvre '+B.n+' jours à partir de '+startName+', cuisine la veille. Quantités hors booster'+(B.boost.length?', plus '+B.boost.length+' boîte'+(B.boost.length>1?'s':'')+' BOOST pour tes séances':'')+'. Coût : ordre de grandeur en grande surface'+(p.breakfast==='ks'?', petit-déj et snack compris':', snack compris')+', protéines comprises.</p></div>';
+    '<p class="sm muted" style="margin-bottom:0">Couvre '+spanTxt(ns,B.n)+', cuisine la veille. Quantités hors booster'+(B.boost.length?', plus '+B.boost.length+' boîte'+(B.boost.length>1?'s':'')+' BOOST pour tes séances':'')+'. Coût : ordre de grandeur en grande surface'+(p.breakfast==='ks'?', petit-déj et snack compris':', snack compris')+', protéines comprises.</p></div>';
   const G=gearList(B), need=G.filter(g=>!S.gear[g.id]&&!g.conf), gcost=need.reduce((s,g)=>s+g.eur,0);
   h+='<details class="card tight" id="sec-gear" style="scroll-margin-top:72px" '+(S.start.gear?'':'open')+'><summary><span>Ton équipement</span><span class="sm muted" style="font-weight:400;margin-left:auto;margin-right:8px">'+(need.length?'≈ '+Math.round(gcost)+' € à prévoir':'complet')+'</span></summary>'+
     '<p class="sm muted">Coche ce que tu as déjà. Calculé pour '+B.n+' jours et tes portions.</p>'+
@@ -2275,7 +2327,7 @@ function render(){
 let _jump=null;   // section à ouvrir à l'arrivée sur un onglet (liens « Ouvrir » du guide de première semaine)
 let _lt=null;
 function later(){ clearTimeout(_lt); _lt=setTimeout(render,350); }   // laisse passer le clic qui suit une saisie
-function gearAll(){ try{ return gearList(K.batch(S.profile,S.batch)).filter(g=>!g.conf).every(g=>S.gear[g.id]); }catch(e){ return false; } }
+function gearAll(){ try{ return gearList(K.batch(S.profile,bOpt('next'))).filter(g=>!g.conf).every(g=>S.gear[g.id]); }catch(e){ return false; } }
 function setPath(path,val){ const ks=path.split('.'); let o=S; for(let i=0;i<ks.length-1;i++){ if(o[ks[i]]==null) o[ks[i]]={}; o=o[ks[i]]; } o[ks[ks.length-1]]=val; }
 function tap(k){
   const T=S.day.T, E=S.day.E, now=nowMin();
@@ -2287,14 +2339,14 @@ function tap(k){
 /* une seule rubrique du profil modifiée : on enregistre et on revient au Profil, sans refaire le parcours */
 function finishOne(){
   const old=S.profile, st=OB_STEPS[S.ob.step], p=draftProfile();
-  S.profile=p; S.batch.days=+S.ob.d.batchDays||S.batch.days||5; S.batch.start=((+S.ob.d.batchDay||0)+1)%7; S.batch.sessions=p.sport?Math.min(+p.sport.n||0,S.batch.days):0;
+  S.profile=p; S.batch.days=+S.ob.d.batchDays||S.batch.days||5; setUsual(((+S.ob.d.batchDay||0)+1)%7); S.batch.sessions=p.sport?Math.min(+p.sport.n||0,S.batch.days):0;
   if(old.wake!==p.wake&&S.day.ctx.wake===old.wake) S.day.ctx.wake=p.wake; if(old.bed!==p.bed&&S.day.ctx.bed===old.bed) S.day.ctx.bed=p.bed;   // une heure corrigée aujourd'hui reste celle d'aujourd'hui
   if(st==='food'||st==='formula'||st==='system'){ S.day.swap={}; }
   S.ob.editing=false; S.ob.single=false; S.ob.step=0; S.tab='profile'; S.notice='Profil mis à jour. Ton plan est recalculé.';
 }
 function finishOB(){
-  const p=draftProfile();
-  S.profile=p; S.batch.days=+S.ob.d.batchDays||5; S.batch.start=((+S.ob.d.batchDay||0)+1)%7; S.batch.sessions=p.sport?Math.min(+p.sport.n||0,S.batch.days):0;
+  const p=draftProfile(), w=((+S.ob.d.batchDay||0)+1)%7;
+  S.profile=p; S.batch.days=+S.ob.d.batchDays||5; if(S.since) setUsual(w); else { S.batch.start=w; delete S.batch.mv; } S.batch.sessions=p.sport?Math.min(+p.sport.n||0,S.batch.days):0;
   if(!S.since){ S.since=today(); const t=new Date(); S.sinceT=dayMin(t.getHours()*60+t.getMinutes()); } S.ob.editing=false; S.ob.step=0;
   S.day.ctx.wake=p.wake; S.day.ctx.bed=p.bed; S.day.swap={}; S.tab='now';
 }
@@ -2344,6 +2396,12 @@ document.addEventListener('click',ev=>{
     case 'mtsave': mtSave(a[1]); break;
     case 'mtdel': delete S.day.T[a[1]]; delete S.day.E[a[1]]; _mt=null; _mtV=null; break;
     case 'sim': S.sim=null; break;
+    case 'mvopen': { const uc=(S.batch.start+6)%7, t=logicalDate(); _mvD={cook:iso(t.getDay()===uc?addD(t,1):t),once:true}; render(); if(a[1]){ const c=$('#sec-cfg'); if(c) c.scrollIntoView(); } return; }
+    case 'mvclose': _mvD=null; render(); return;
+    case 'mvonce': if(_mvD) _mvD.once=a[1]==='1'; render(); return;
+    case 'mvgo': if(_mvD) moveBatch(_mvD.cook,_mvD.once); break;
+    case 'mvnow': moveBatch(today(),true); break;
+    case 'mvundo': if(S.batch.mv){ S.batch.start=S.batch.mv.was; delete S.batch.mv; _cfgUndo=null; nextSync(); } break;
     case 'cfg': _pdAll=false; _cfg=_cfg===a[1]?null:a[1]; render(); return;
     case 'cfgclose': _cfg=null; render(); return;
     case 'pdall': _pdAll=!!a[1]; render(); return;
@@ -2382,6 +2440,7 @@ document.addEventListener('change',ev=>{
   if(el.dataset.a&&el.dataset.a.indexOf('supp|')===0){ const id=el.dataset.a.split('|')[1], D=S.day.supp=S.day.supp||{}; if(el.checked) D[id]=nowMin(); else delete D[id]; save(); render(); return; }
   if(el.dataset.a&&el.dataset.a.indexOf('urg|')===0){ const id=el.dataset.a.split('|')[1]; S.urg=S.urg||{}; if(el.checked) S.urg[id]=1; else delete S.urg[id]; save(); render(); return; }
   if(el.dataset.a&&el.dataset.a.indexOf('shop|')===0){ const id=el.dataset.a.split('|')[1]; if(el.checked) S.batch.checked[id]=1; else delete S.batch.checked[id]; save(); render(); return; }
+  if(el.dataset.mv){ if(_mvD) _mvD.cook=el.value; render(); return; }
   if(el.dataset.d){
     const k=el.dataset.d, v=el.type==='checkbox'?el.checked:NUMK[k]?numIn(k,el.value):el.value, d=S.ob.d;
     if(NUMK[k]) el.value=v.replace('.',',');
@@ -2403,7 +2462,7 @@ document.addEventListener('change',ev=>{
 });
 document.addEventListener('input',ev=>{
   const el=ev.target; if(el.id==='coachIn'){ _coachDraft=el.value; return; }
-  if(el.dataset.w){ if(!S.weigh||S.weigh.d!==today()) S.weigh={d:today()}; S.weigh[el.dataset.w]=el.value; save(); const o=$('#wo-'+el.dataset.w); if(o) o.innerHTML=splitOut(K.batch(shownNext(),S.batch),el.dataset.w,el.value); return; }
+  if(el.dataset.w){ if(!S.weigh||S.weigh.d!==today()) S.weigh={d:today()}; S.weigh[el.dataset.w]=el.value; save(); const o=$('#wo-'+el.dataset.w); if(o) o.innerHTML=splitOut(K.batch(shownNext(),bOpt('next')),el.dataset.w,el.value); return; }
   if(!el.dataset.d||el.dataset.r||el.type==='checkbox'||el.tagName==='SELECT') return;
   S.ob.d[el.dataset.d]=NUMK[el.dataset.d]?numIn(el.dataset.d,el.value):el.value; save();
   if(OB_STEPS[S.ob.step]==='body'){ const ok=bodyOK(S.ob.d), b=$('#obNext'); if(b) b.disabled=!ok; const hnt=$('#bodyHint'); if(hnt) hnt.textContent=bodyHint(S.ob.d); }
