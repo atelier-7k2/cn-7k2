@@ -5,7 +5,7 @@
 (function(){
 "use strict";
 const K=KS, pm=K.pm, fm=K.fm, F=K.FOODS;
-const KEY='keystone_u_v1', VERSION='2.19';
+const KEY='keystone_u_v1', VERSION='2.20';
 /* ---------- réglages de mise sur le marché (vides = app ouverte à tous) ----------
    payUrl      : lien de paiement (ex. lien Stripe). Vide = aucun accès payant.
    price       : libellé du prix affiché, ex. « 9 € par mois ».
@@ -46,7 +46,8 @@ function load(){
 /* ---------- recalage du rythme : des paliers de 15 min vers les heures choisies, calés sur les heures réelles ----------
    Le matin, l'utilisateur confirme son coucher et son lever réels ; le palier suivant part de là :
    tenu → on avance ; en retard → on repart de l'heure réelle ; en avance → un palier de plus au maximum ;
-   gros écart isolé (plus de 1 h 30) → on garde le palier un jour, on ne suit que s'il se répète ; rien de confirmé → on n'avance pas. */
+   gros écart isolé (plus de 1 h 30) → on garde le palier un jour, on ne suit que s'il se répète ; rien de confirmé → on n'avance pas.
+   Tant que la nuit prévue est plus courte que la durée cible (8 h, 7 h 30 dès 65 ans), le coucher avance plus vite que le lever, de 45 min au plus par soir. */
 const RECAL_HOLD=3;   // « pas encore prêt » : on reste 3 jours au palier
 function recalEvery(r){ return +r.every===3?3:1; }   // function et non const : appelée dès load()
 function sdiff(to,from){ return ((pm(to)-pm(from)+720)%1440+1440)%1440-720; }   // écart signé en minutes, au plus court
@@ -59,23 +60,28 @@ function recalMeals(p){ if(!p.fixedMeals){ p.lunch=K.lunchAuto(p.wake,p.bed); p.
 function recalFit(s){
   const p=s.profile, r=p&&p.recal; if(!r||!s.day||s.day.date!==today()) return;
   if(s.day.ctx.wakeTom&&!s.day.ctx.tomR) delete s.day.ctx.wakeTom;   // lever choisi avant le recalage : le palier le remplace ; choisi pendant (tomR), il prime
+  const CATCH=45;   // avance maximale du coucher en un soir, pour retrouver la durée cible
   const TOL=10, ODD=90;   // tolérance et écart exceptionnel, en minutes ; ici et non au-dessus : la fonction tourne dès load(), avant les constantes du fichier
   if(!r.plan||r.plan.on!==s.day.date) r.plan={on:s.day.date,wake:p.wake,bed:p.bed,prev:p.bed,since:r.since};
   if(!r.dw){ r.dw=Math.sign(sdiff(r.wake,p.wake))||-1; r.db=Math.sign(sdiff(r.bed,p.bed))||-1; }
   const q=r.plan, c=s.day.ctx, st=+r.step||15; let bed=q.bed;
-  r.since=q.since; delete r.nw; delete r.fit;
+  r.since=q.since; delete r.nw; delete r.fit; delete r.catch; let from=q.prev;
   if(s.day.rhOk){
     const realB=c.bedPrev||q.prev, due=recalDue(p)<=1, back=q.since>q.on||recalEvery(r)===3?0:st;
     const lag=(real,plan,goal,dir)=>(sdiff(goal,real)-sdiff(goal,plan))*dir;   // plus grand que 0 : en retard sur le palier
-    const lw=lag(c.wake,q.wake,r.wake,r.dw), lb=lag(realB,q.prev,r.bed,r.db);
+    const lw=lag(c.wake,q.wake,r.wake,r.dw), lb=lag(realB,q.prev,r.bed,r.db), ls=lag(realB,q.pb||q.prev,r.bed,r.db);   // ls : face au palier ordinaire de 15 min, pour ne pas compter comme un échec un rattrapage à moitié tenu
     const night=((pm(c.wake)-pm(realB))%1440+1440)%1440;
     const kind=(l,again)=>l>ODD&&!again?'odd':(l>TOL?'late':(l<-TOL&&night>=420?'early':'ok'));
-    const w=kind(lw,q.ow), b=kind(lb,q.ob), miss=k=>k==='late'||k==='odd', r5=t=>fm(Math.round(pm(t)/5)*5);
+    const w=kind(lw,q.ow), b=lb<-TOL?kind(lb,q.ob):(ls>TOL?kind(ls,q.ob):'ok'), miss=k=>k==='late'||k==='odd', r5=t=>fm(Math.round(pm(t)/5)*5);
     r.nw=w==='late'?r5(recalMove(c.wake,r.wake,back)):(w==='odd'||miss(b)?q.wake:recalMove(q.wake,r.wake,(due?st:0)+(w==='early'?Math.min(st,-lw):0)));
     bed=b==='late'?r5(recalMove(realB,r.bed,back)):(b==='odd'||miss(w)?q.prev:recalMove(q.bed,r.bed,b==='early'?Math.min(st,-lb):0));
     if((w==='late'||b==='late')&&q.since<q.on) r.since=q.on;
-    r.fit={w,b,rw:c.wake,rb:realB};
+    r.fit={w,b,rw:c.wake,rb:realB}; if(b!=='odd') from=realB;
   }
+  const mod=m=>(m%1440+1440)%1440, need=mod(pm(r.wake)-pm(r.bed)), nw=recalNext(p).wake, floor=fm(Math.round(mod(pm(from)-CATCH)/5)*5);
+  let want=fm(mod(pm(nw)-need)); if(sdiff(floor,want)>0) want=floor;
+  if(mod(pm(nw)-pm(bed))<need&&sdiff(bed,want)>0){ r.catch=1; bed=want; }
+  r.fast=sdiff(from,bed)>15?1:0; r.base=r.fast?fm(mod(Math.round((pm(from)-15)/5)*5)):bed;   // base : le palier ordinaire, celui qui juge la nuit suivante
   if(p.bed!==bed){ if(c.bed===p.bed) c.bed=bed; p.bed=bed; recalMeals(p); }
 }
 /* au changement de jour : on applique le palier décidé la veille, seulement si les heures de la veille ont été confirmées */
@@ -84,11 +90,11 @@ function recalAdvance(s){
   const y=logicalDate(); y.setDate(y.getDate()-1);
   const ok=!!(s.day&&s.day.rhOk&&s.day.date===iso(y)), f=ok&&r.fit, q=r.plan, held=k=>k==='ok'||k==='early';
   if(f&&held(f.w)&&held(f.b)&&q.wake===r.wake&&q.prev===r.bed&&p.bed===r.bed){ p.wake=r.wake; p.recal=null; recalMeals(p); s.notice='Recalage terminé : tu tiens tes heures cibles, réveil '+p.wake+' et coucher '+p.bed+'. Garde-les aussi le week-end, c\'est la régularité qui paie.'; return; }
-  const adv=ok&&recalDue(p)<=0, st=+r.step||15, prev=p.bed;
+  const adv=ok&&recalDue(p)<=0, st=+r.step||15, prev=p.bed, pb=r.base||p.bed;
   if(ok) p.wake=r.nw||recalMove(p.wake,r.wake,adv?st:0);
-  if(adv){ p.bed=recalMove(p.bed,r.bed,st); r.since=today(); }
-  r.plan={on:today(),wake:p.wake,bed:p.bed,prev,since:r.since,ow:!!f&&f.w==='odd',ob:!!f&&f.b==='odd',miss:!ok};
-  delete r.nw; delete r.fit; recalMeals(p);
+  if(adv){ if(!r.catch) p.bed=recalMove(p.bed,r.bed,st); r.since=today(); }
+  r.plan={on:today(),wake:p.wake,bed:p.bed,prev,pb,since:r.since,ow:!!f&&f.w==='odd',ob:!!f&&f.b==='odd',miss:!ok};
+  delete r.nw; delete r.fit; delete r.base; delete r.catch; delete r.fast; recalMeals(p);
 }
 function rollover(s){
   if(s.profile&&s.since===today()&&s.sinceT==null){ const t=new Date(); s.sinceT=dayMin(t.getHours()*60+t.getMinutes()); }   // inscrit aujourd'hui avant la v2.06 : heure d'inscription inconnue, on prend celle-ci
@@ -1000,10 +1006,11 @@ function recalSay(p,bed,wake){   // bed, wake : les heures affichées en haut, l
   const off=(real,plan)=>{ const d=sdiff(real,plan); return gap(Math.abs(d))+(d>0?' après':' avant')+' le palier'; };
   const say=(k,nom,real,plan,suite)=>k==='late'?nom+' '+off(real,plan)+' : on repart de ton heure réelle, '+suite+'.':(k==='odd'?nom+' '+off(real,plan)+' : gros écart, compté comme une exception. On garde le palier, '+suite+'. S\'il se répète demain, on repartira de ton heure réelle.':(k==='early'?nom+' '+off(real,plan)+' : tu es en avance, on en tient compte, '+suite+'.':''));
   const b=say(f.b,'Coucher',f.rb,q.prev,'ce soir '+bed), w=say(f.w,'Lever',f.rw,q.wake,'demain '+wake); if(b) L.push(b); if(w) L.push(w);
-  const no=k=>k==='late'||k==='odd';
+  const no=k=>k==='late'||k==='odd', half=f.b==='ok'&&sdiff(f.rb,q.prev)>10;
+  if(half) L.push('Coucher '+off(f.rb,q.prev)+', mais le rattrapage avance : on continue.');
   if(no(f.b)&&!no(f.w)) L.push('Lever tenu, coucher non : le lever de demain n\'avance pas, pour ne pas rogner ta nuit.');
   else if(no(f.w)&&!no(f.b)) L.push('Coucher tenu, lever non : le coucher de ce soir n\'avance pas.');
-  else if(!b&&!w) L.push(recalLeft(p)?(recalDue(p)<=1?'Palier tenu : on avance.':'Palier tenu : on le garde encore '+(recalDue(p)-1)+' jour'+(recalDue(p)>2?'s':'')+'.'):'Tu es à tes heures cibles : encore une nuit tenue et le recalage est terminé.');
+  else if(!b&&!w&&!half) L.push(recalLeft(p)?(recalDue(p)<=1?'Palier tenu : on avance.':'Palier tenu : on le garde encore '+(recalDue(p)-1)+' jour'+(recalDue(p)>2?'s':'')+'.'):'Tu es à tes heures cibles : encore une nuit tenue et le recalage est terminé.');
   return L;
 }
 /* le bandeau reprend les heures du palier : au démarrage, à chaque réglage, ou sur demande */
@@ -1014,9 +1021,14 @@ function recalForm(p){
   const n=Math.ceil(Math.max(Math.abs(sdiff(t.wake,p.wake)),Math.abs(sdiff(t.bed,p.bed)))/15);
   return '<div style="margin-top:12px"><div class="field"><label for="rcWake">Réveil cible</label><input id="rcWake" type="time" data-b="recalD.wake" value="'+t.wake+'"></div>'+
     '<div class="field"><label>Cadence, par paliers de 15 min</label>'+seg('every',[[1,'Chaque jour · conseillé'],[3,'Tous les 3 jours']],ev,'recalset')+'</div>'+
-    '<p class="sm" style="margin:8px 0 12px">'+(n?'Cible : <b>réveil '+t.wake+', coucher '+t.bed+'</b>. Au mieux '+(n*ev)+' jour'+(n*ev>1?'s':'')+', si tu tiens chaque palier. Sinon, l\'app repart de tes heures réelles.':'Tu es déjà à ces heures : choisis un autre réveil pour te recaler.')+'</p>'+
+    '<p class="sm" style="margin:8px 0 12px">'+(n?'Cible : <b>réveil '+t.wake+', coucher '+t.bed+'</b>. Au mieux '+(n*ev)+' jour'+(n*ev>1?'s':'')+', si tu tiens chaque palier. Sinon, l\'app repart de tes heures réelles. Si ta nuit est plus courte que '+gap(t.need)+', le coucher avance d\'abord plus vite que le lever.':'Tu es déjà à ces heures : choisis un autre réveil pour te recaler.')+'</p>'+
     (n?'<button class="btn pri block" data-a="recal|save">'+(on?'Enregistrer':'Démarrer le recalage')+'</button>':'')+
     (on?'<div class="row" style="gap:8px;margin-top:8px"><button class="btn sm" data-a="recal|hold">Pause de '+RECAL_HOLD+' jours</button><button class="btn sm ghost" data-a="recal|stop">Arrêter</button></div>':'')+'</div>';
+}
+/* durée au lit de la nuit à venir, et pourquoi le coucher avance plus vite que le lever */
+function recalNight(p,bed,wake){
+  const r=p.recal, dur=(a,b)=>((pm(b)-pm(a))%1440+1440)%1440, night=dur(bed,wake), need=dur(r.bed,r.wake);
+  return '<b>'+gap(night)+' au lit cette nuit.</b>'+(r.fast&&r.catch?(night<need?' Le coucher avance de 45 min au plus par soir, jusqu\'à retrouver '+gap(need)+'.':' Le coucher avance plus vite que le lever pour retrouver ta durée.')+' Pas sommeil à '+bed+' ? Attends de l\'avoir, mais garde ton lever.':'');
 }
 function recalCard(p,C){
   const r=p.recal, open=!!S.recalD, tog='<a href="#" class="sm" data-a="recal|'+(open?'close':'open')+'">'+(open?'Fermer':'Régler')+'</a>';
@@ -1028,7 +1040,7 @@ function recalCard(p,C){
   const left=recalLeft(p), nx=recalNext(p), q=r.plan||{prev:p.bed,wake:p.wake}, f=r.fit, c=S.day.ctx, tom=wakePlan(C), mine=c.bed!==p.bed||tom.own;
   return '<div class="card tight" id="recal">'+head('Recalage du sommeil')+
     '<table style="margin-top:8px"><tr><td>Nuit dernière, palier</td><td class="n">'+q.prev+' → '+q.wake+'</td></tr>'+(f?'<tr><td>Nuit dernière, réel</td><td class="n">'+f.rb+' → '+f.rw+'</td></tr>':'')+'<tr><td><b>Ce soir → demain</b></td><td class="n"><b>'+c.bed+' → '+tom.w+'</b></td></tr><tr><td>Cible, '+(left?'encore '+left+' palier'+(left>1?'s':''):'dernier palier')+'</td><td class="n">'+r.bed+' → '+r.wake+'</td></tr></table>'+
-    (mine?'<p class="sm" style="margin:8px 0 0">Heures de ce soir et de demain choisies par toi. Demain, le recalage repartira de ce que tu auras vraiment fait. <a href="#" class="ln" data-a="recal|plan">Reprendre le palier, '+p.bed+' → '+nx.wake+'</a></p>':recalSay(p,c.bed,tom.w).map(x=>'<p class="sm" style="margin:8px 0 0">'+x+'</p>').join('')+(tom.w!==nx.wake?'<p class="sm" style="margin:8px 0 0">Lever repoussé à '+tom.w+' au lieu de '+nx.wake+', pour garder 7 h de sommeil.</p>':''))+
+    (mine?'<p class="sm" style="margin:8px 0 0">Heures de ce soir et de demain choisies par toi. Demain, le recalage repartira de ce que tu auras vraiment fait. <a href="#" class="ln" data-a="recal|plan">Reprendre le palier, '+p.bed+' → '+nx.wake+'</a></p>':recalSay(p,c.bed,tom.w).concat(recalNight(p,c.bed,tom.w)).map(x=>'<p class="sm" style="margin:8px 0 0">'+x+'</p>').join('')+(tom.w!==nx.wake?'<p class="sm" style="margin:8px 0 0">Lever repoussé à '+tom.w+' au lieu de '+nx.wake+', pour garder 7 h de sommeil.</p>':''))+
     (open?recalForm(p):'')+'</div>';
 }
 /* chaque soir : l'heure de lever conseillée pour demain, d'après le coucher de ce soir */
