@@ -1315,7 +1315,7 @@ if(typeof module!=='undefined') module.exports=KS;
 (function(){
 "use strict";
 const K=KS, pm=K.pm, fm=K.fm, F=K.FOODS;
-const KEY='keystone_u_v1', VERSION='2.13';
+const KEY='keystone_u_v1', VERSION='2.14';
 /* ---------- réglages de mise sur le marché (vides = app ouverte à tous) ----------
    payUrl      : lien de paiement (ex. lien Stripe). Vide = aucun accès payant.
    price       : libellé du prix affiché, ex. « 9 € par mois ».
@@ -2723,6 +2723,9 @@ function gearList(B){
     if(nS) L.push({id:'bdin',n:nS,name:'Boîtes en verre '+sS,why:'dîners · '+what('din'),eur:nS*BOX_EUR[sS]});
   }
   if(B.boost.length){ const sB=boxSize(Math.max.apply(null,B.boost.map(b=>volOf([b])))); L.push({id:'bboost',n:B.boost.length,name:'Petites boîtes '+sB,why:'boosters des jours de sport',eur:B.boost.length*BOX_EUR[sB]}); }
+  /* verre doseur : indispensable dès qu'un aliment se cuit à l'eau mesurée, juste après les boîtes ; confort si tout est à la vapeur */
+  const dryN=B.cook.filter(c=>c.basis==='sec').map(c=>c.food), cup={id:'cup',n:1,name:'Verre doseur, 1 L',why:dryN.length?'l\'eau de cuisson, au bon volume : '+dryN.map(id=>sn(id).toLowerCase()).join(', '):'mesurer un liquide, sans calcul',eur:5};
+  if(dryN.length) L.push(cup); else cup.conf=1;
   L.push({id:'scale',n:1,name:'Balance de cuisine au gramme',why:'tout le système repose sur la pesée',eur:12});
   const PP=prepPlan(B), potWhy=k=>PP.rows.filter(r=>r.dev==='pot'+k).map(r=>{ const c=B.cook.find(x=>x.food===r.id); return sn(r.id).toLowerCase()+' ('+nf(g10(c.raw))+' g sec'+(r.id==='lentils'?' dans '+vol(Math.round(c.raw*3.1/50)*50)+' d\'eau':'')+')'; }).join(', puis ');
   const pk=PP.pots.map((x,k)=>x?k:-1).filter(k=>k>=0);
@@ -2737,7 +2740,7 @@ function gearList(B){
   if(p.breakfast==='ks'&&!K.has(p,'egg')) L.push({id:'blender',n:1,name:'Blender ou mixeur plongeant',why:'le smoothie du matin, avec les myrtilles encore surgelées',eur:30});
   /* confort */
   L.push({id:'label',n:1,name:'Étiquettes ou marqueur effaçable',why:'DEJ-LUN, DIN-MAR… pour ne jamais réfléchir',eur:4,conf:1});
-  L.push({id:'cup',n:1,name:'Verre doseur',why:'l\'eau de cuisson, sans calcul',eur:5,conf:1});
+  if(!dryN.length) L.push(cup);
   if(lunch) L.push({id:'egrater',n:1,name:'Râpe et éminceur électrique',why:'carottes râpées et concombre en rondelles en 30 secondes au lieu de 3 minutes · se rince sous l\'eau',eur:45,conf:1});
   L.push({id:'zip',n:1,name:'Sacs de congélation à zip',why:'les protéines crues, portionnées par jour',eur:4,conf:1});
   if(frzOf(p)==='small') L.push({id:'bags',n:1,name:'Sachets congélation à zip, 1 L (lot)',why:'à plat, ils prennent moitié moins de place que les boîtes dans un petit compartiment',eur:4,conf:1});
