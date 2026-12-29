@@ -5,7 +5,7 @@
 (function(){
 "use strict";
 const K=KS, pm=K.pm, fm=K.fm, F=K.FOODS;
-const KEY='keystone_u_v1', VERSION='2.20';
+const KEY='keystone_u_v1', VERSION='2.21';
 /* ---------- réglages de mise sur le marché (vides = app ouverte à tous) ----------
    payUrl      : lien de paiement (ex. lien Stripe). Vide = aucun accès payant.
    price       : libellé du prix affiché, ex. « 9 € par mois ».
@@ -710,7 +710,7 @@ function decide(C){
       ['dej','din'].forEach(k=>{ const m=C[k]; if(m.boost&&(m.boost.g||m.boost.protG)) L.push('<b>'+(k==='dej'?'Au déjeuner':'Au dîner')+'</b> : '+(m.boost.g?'+'+m.boost.cooked+' g cuit de '+F[m.boost.food].n.toLowerCase()+' (ta boîte BOOST, ou '+m.boost.g+' g '+(F[m.boost.food].b==='sec'?'sec':'cru')+' à cuire)':'')+(m.boost.g&&m.boost.protG?', ':'')+(m.boost.protG?'protéine +'+(m.boost.protG===55?'1 œuf':m.boost.protG+' g'):'')+'.'); });
       if(b.recov) L.push('<b>Dans l\'heure qui suit la séance</b> : '+(K.has(p,'milk')?'yaourt de soja nature 150 g':'skyr nature 150 g')+'.');
       if(b.snack) L.push('<b>Snack de sport</b> : 1 pomme + 10 amandes'+(C.col?', en plus de ta collation.':', à la place du snack habituel (½ pomme + 5 amandes).'));
-      L.push('Hydratation : 500 ml d\'eau dans l\'heure qui précède, sel un peu plus généreux si tu transpires beaucoup.');
+      L.push('Eau : '+waterSportTxt(waterOf(C))+' Sel un peu plus généreux si tu transpires beaucoup.');
       cards.push({tone:'boost',ic:'',title:'Booster du jour : +'+nf(b.extra)+' kcal',when:fm(pm(s.time))+' · '+gap(s.dur),lines:L,why:'Dépense estimée de la séance : ≈ '+nf(b.net)+' kcal. On en remplace '+(p.goal==='prise'?'la totalité':'la part qui convient à ton objectif')+', surtout en glucides autour de l\'effort.'}); }
   }
   /* repas hors plan : une seule consigne à l'écran. Si la carte du dîner est affichée, elle la porte ; sinon une carte à part dit la même chose. */
@@ -842,6 +842,7 @@ function coachContext(C){
   [['Déjeuner',C.dej,'dej'],['Dîner',C.dinShown,'din']].forEach(x=>{ if(t[x[2]]==null){ const tx=tasteText(x[2],x[1],C.d,p); if(tx) L.push('Assaisonnement affiché, '+x[0].toLowerCase()+' (huile comprise dans le total) : '+tx+'.'); } });
   if(!C.col) L.push('Snack optionnel : ½ pomme + 5 amandes'+(t.snack!=null?' [pris]':'')+'.');
   const sp=C.ctx.sport; L.push(sp?'Sport déclaré aujourd\'hui : '+K.SPORT_FR[sp.type]+', '+sp.dur+' min, intensité '+K.INT_FR[sp.int]+', à '+sp.time+(C.boosted?'. Booster : +'+nf(C.b.extra)+' kcal.':'. Séance légère, pas de booster.'):'Aucun sport déclaré aujourd\'hui.');
+  { const w=waterOf(C); L.push('Eau affichée dans l\'app : environ '+vol(w.total)+' de boissons aujourd\'hui ('+w.slots.filter(x=>x.ml).map(x=>WAT_N[x.k].toLowerCase()+' '+x.ml+' ml').join(', ')+(w.sport?', séance + '+vol(w.sport.extra):'')+'), presque rien dans les 2 h avant le coucher, sans rattrapage.'); }
   if(C.ctx.off) L.push('Repas hors plan déjà déclaré : '+(C.ctx.off.meal==='dej'?'ce midi':'ce soir')+', taille '+K.OFF_SIZE[C.ctx.off.size].n.toLowerCase()+(C.off?', estimation affichée ≈ '+nf(C.off.est)+' kcal':'')+'.');
   Object.keys(S.day.adj||{}).forEach(k=>{ if(MEAL_FR[k]) L.push('Correction déjà enregistrée : '+MEAL_FR[k]+' pris en partie, environ '+nf(S.day.adj[k])+' kcal réellement mangées.'); });
   if(p.recal) L.push('Recalage du sommeil en cours, calé sur les heures réelles : ce soir coucher '+C.ctx.bed+', demain lever '+wakePlan(C).w+', cible '+p.recal.bed+' / '+p.recal.wake+'.');
@@ -1076,6 +1077,23 @@ function wakeCard(C){
   lines.push('Demain : <b>'+gap(a.awake)+' d\'éveil</b> si tu te couches à ton heure. Règle ton réveil maintenant, et lève-toi à la première sonnerie.');
   return vcard({tone:'sleep',over:'Demain',title:'Lever conseillé : '+w,when:a.short?'sommeil d\'abord':'ton rythme',lines:lines,why:'Un lever régulier, suivi de lumière du jour, est le repère qui cale le mieux ton horloge. C\'est lui qui te donne le plus d\'heures utiles.'});
 }
+/* ---------- eau (v2.21) : combien et à quel moment, sans rien à saisir ni à cocher ---------- */
+const waterOf=C=>K.water(C.p,C.sc,C.ctx,C.now,C.mode==='skip'&&S.day.T.din==null&&!C.ctx.soiree);
+const WAT_N={wake:'Au réveil',am:'En matinée',dej:'Au déjeuner',pm:'L\'après-midi',din:'Au dîner',eve:'Avant la nuit'};
+function waterWhen(C,x){ return {wake:'dans la première demi-heure, à ton rythme',am:'par petits verres, jusqu\'à '+fm(x.to),dej:'un verre, pendant le repas',pm:'par petits verres, jusqu\'à '+fm(x.to),din:C.ctx.soiree?'de l\'eau, un verre entre chaque verre d\'alcool':(x.ml?'un verre, pendant le repas':'pas de dîner ce soir : quelques gorgées suffisent'),eve:'quelques gorgées seulement si tu as soif, pour ne pas te relever la nuit'}[x.k]; }
+function waterSportTxt(w){ const s=w.sport; return '<b>'+s.pre+' ml</b> dans l\'heure avant, pris sur ta ration du jour. '+(s.during?'Pendant : environ <b>'+s.sip+' ml</b> tous les quarts d\'heure. ':'')+'Dans les 2 h après : <b>'+s.after+' ml</b>'+(s.late?', par petites gorgées car le coucher approche':'')+'.'; }
+function waterCard(C){
+  const w=waterOf(C), p=C.p, cur=w.slots[w.cur];
+  const head=!cur?(w.cur<0?'Commence au réveil par <b>'+w.slots[0].ml+' ml</b>.':'La journée est finie : plus rien à boire, on ne rattrape pas.'):cur.k==='eve'?'Ta ration du jour s\'arrête ici. Plus que quelques gorgées si tu as soif.':'D\'ici <b>'+fm(cur.to)+'</b>, vise <b>'+vol(w.goal)+'</b> au total depuis ton lever.';
+  const row=(t,n,ml,note,on)=>'<div class="wrow'+(on?' on':'')+'"><span class="wt">'+t+'</span><span class="wd"><b>'+n+'</b>'+(on?'<i>maintenant</i>':'')+'<small>'+note+'</small></span><span class="wm">'+ml+'</span></div>';
+  const R=w.slots.map((x,i)=>({t:x.t,h:row(fm(x.t),WAT_N[x.k],x.ml?x.ml+' ml':'–',waterWhen(C,x),i===w.cur)}));
+  if(w.sport) R.push({t:w.sport.t,h:row(fm(w.sport.t),'Séance','+ '+vol(w.sport.extra),waterSportTxt(w),false)});
+  R.sort((a,b)=>a.t-b.t);
+  return '<div class="card tight water" id="water"><div class="wtop"><h2>Boire aujourd\'hui</h2><span class="wtot">≈ '+vol(w.total)+'</span></div>'+
+    '<p style="margin:2px 0 10px">'+head+'</p>'+R.map(x=>x.h).join('')+
+    '<p class="sm muted" style="margin:10px 0 0">Rien à cocher. Eau d\'abord ; café, thé, tisane, lait et smoothie comptent aussi. En retard ? Reprends au rythme prévu, sans rattraper d\'un coup.</p>'+
+    '<details style="margin-top:10px" '+(S.watOpen?'open':'')+' data-keep="watOpen"><summary class="sm">Pourquoi ces quantités</summary><div class="sm muted" style="margin-top:8px"><p><b>Le total.</b> Le repère européen (EFSA) est de '+(p.sex==='f'?'2 L':'2,5 L')+' d\'eau par jour pour '+(p.sex==='f'?'une femme':'un homme')+'. L\'alimentation en apporte environ 20 % : restent '+vol(w.base)+' à boire, hors sport.</p><p><b>Les moments.</b> La répartition est une organisation pratique, pas une norme : assez tôt dans la journée pour rester concentré, presque rien dans les 2 h avant le coucher.</p><p><b>Ajuste.</b> Urine jaune pâle : tu es bien. Foncée : bois un peu plus. Forte chaleur ou grosse sueur : ajoute environ 500 ml.'+(+p.age>=65?' Après 65 ans, la soif prévient moins bien : bois sans l\'attendre.':'')+'</p><p><b>Trop, c\'est risqué aussi.</b> Ne dépasse pas environ 800 ml par heure au repos. À l\'effort, ne bois pas plus que ce que tu transpires. Si un médecin t\'a demandé de limiter l\'eau ou le sel (cœur, reins, certains traitements), sa consigne passe avant cette carte.</p></div></details>'+
+    '<details style="margin-top:10px" '+(S.filtOpen?'open':'')+' data-keep="filtOpen"><summary class="sm">Eau du robinet : la filtrer ?</summary><div class="sm muted" style="margin-top:8px"><p><b>Utile pour le goût, pas obligatoire.</b> En France, l\'eau du robinet est très contrôlée et se boit telle quelle, sauf consigne locale contraire.</p><p><b>Juste un goût de chlore ?</b> Laisse-la reposer 30 min en carafe ouverte, puis au frais.</p><p><b>Tu filtres ?</b> Carafe au réfrigérateur, eau bue dans les 24 h, cartouche changée à la date indiquée par le fabricant (souvent 4 semaines). Un filtre mal entretenu peut dégrader l\'eau au lieu de l\'améliorer. Et aucune carafe ne rend potable une eau qui ne l\'est pas.</p><p>Régime pauvre en sodium ou en potassium : demande l\'avis de ton médecin avant d\'utiliser une carafe filtrante.</p></div></details></div>'; }
 function renderNow(){
   const C=compute(), p=C.p, sc=C.sc, d=logicalDate(), ctx=C.ctx, sp=ctx.sport;
   const hello=C.now<720?'Bonjour':(C.now<1080?'Bon après-midi':'Bonsoir');
@@ -1099,6 +1117,7 @@ function renderNow(){
     schedRow(C,'pd','Petit-déj','')+schedRow(C,'dej','Déjeuner',p.coverage==='soir'?'repas libre':'')+schedRow(C,'snack',C.col?'Collation':'Snack','')+schedRow(C,'din','Dîner','')+
     '<p class="sm muted" style="margin:10px 0 0">Retour au calme à <b>'+fm(sc.bed-windOf(p))+'</b> · coucher à <b>'+fm(sc.bed)+'</b></p>'+
     '<details style="margin-top:8px"><summary class="sm">Comment ces heures sont calculées</summary><div class="sm muted" style="margin-top:8px"><p><b>Par ordre d\'impact :</b> 1. le contenu et la quantité des repas, extras compris · 2. un rythme régulier · 3. un dîner terminé bien avant le coucher · 4. de vraies pauses entre les repas.</p><p>Le petit-déj suit ton réveil, le déjeuner tombe à une heure de repas habituelle, à bonne distance du petit-déj et du dîner, le snack n\'apparaît que s\'il reste assez de temps avant le dîner, et le dîner se cale sur ton coucher de ce soir.</p><p>Solide : la marge entre dîner et coucher, la régularité. Les minutes exactes sont une convention du système : un quart d\'heure d\'écart ne change rien.</p></div></details></div>';
+  h+=waterCard(C);
   h+=suppCard(C);
   if(mealsLeft) h+=wakeCard(C);
   h+=stats;

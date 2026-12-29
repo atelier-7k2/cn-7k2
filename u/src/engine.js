@@ -621,6 +621,24 @@ function dinnerDecision(sc,ctx,now,off,boosted){
 }
 
 /* ---------- sommeil ---------- */
+/* hydratation (v2.21) : boissons du jour, réparties sur les heures réelles. Base EFSA 2010 : eau totale 2,5 L (homme) / 2,0 L (femme), dont environ 80 % par les boissons.
+   La répartition horaire et les volumes de séance sont des repères pratiques. Jamais de rattrapage, jamais plus de 0,8 L par heure au repos. */
+function waterSport(s){ if(!s||!s.type) return null; const int=s.int||'mod', dur=+s.dur||60, swim=s.type==='natation', r=(s.type==='marche'?{low:300,mod:400,high:500}:{low:400,mod:600,high:800})[int]||600;
+  const lost=r*dur/60, pre=int==='low'&&dur<=45?250:500, during=swim||dur<45?0:rnd(Math.min(500,r)*dur/60,50);
+  const after=clamp(rnd(lost*1.25-during,50),swim?500:200,750);   // natation : 500 à 750 ml dans les 2 h après (fiche 05)
+  return {pre,during,after,extra:during+after,sip:during?rnd(during/(dur/15),25):0}; }
+function water(p,sc,ctx,now,noDin){
+  const base=p.sex==='f'?1600:2000, q=x=>rnd(base*x,50), a={wake:q(.2),am:q(.25),dej:q(.125),din:q(.125)};
+  const room=sc.dej-Math.max(sc.wake,sc.pdSkip||sc.pdGone?sc.wake:sc.pd+20); if(room<150) a.am=room<60?0:rnd(a.am/2,50);   // matinée courte : le reste passe l'après-midi
+  a.pm=base-a.wake-a.am-a.dej-a.din;
+  const stop=Math.max(sc.bed-120,sc.din+20), S=[{k:'wake',t:sc.wake,ml:a.wake}];
+  if(a.am) S.push({k:'am',t:Math.max(sc.wake+30,Math.min(sc.dej-room,sc.dej-60)),ml:a.am});
+  S.push({k:'dej',t:sc.dej,ml:a.dej},{k:'pm',t:sc.dej+30,ml:a.pm},{k:'din',t:sc.din,ml:noDin?0:a.din},{k:'eve',t:stop,ml:0});
+  S.forEach((x,i)=>{ x.to=i<S.length-1?S[i+1].t:sc.bed; });
+  const sp=waterSport(ctx.sport); if(sp){ sp.t=pm(ctx.sport.time||'18:00'); if(sp.t<300) sp.t+=1440; sp.end=sp.t+(+ctx.sport.dur||60); sp.late=sp.end+120>sc.bed-120; if(sp.late&&sp.after>400){ sp.after=400; sp.extra=sp.during+400; } }
+  let cur=-1; S.forEach((x,i)=>{ if(now>=x.t) cur=i; }); if(now>=sc.bed) cur=S.length;
+  let goal=null; if(cur>=0&&cur<S.length){ goal=S.slice(0,cur+1).reduce((n,x)=>n+x.ml,0); if(sp&&sp.end<=S[cur].to) goal+=sp.extra; }
+  return {base,total:base-(noDin?a.din:0)+(sp?sp.extra:0),slots:S,sport:sp,cur,goal,stop}; }
 function sleepRange(age){ return age>=65?[7,8]:(age<18?[8,10]:[7,9]); }
 function sleepPlanned(ctx,p){ let d=pm(p.wake)+1440-bedAbs(ctx.bed); while(d>1440) d-=1440; return d; }
 
@@ -719,6 +737,6 @@ function trend(log,p){
 
 return {pm,fm,clamp,rnd,DOW,DOW_FR,FOODS,PROT,PROT_ORDER,ORDER_L,ORDER_D,PROT_NOTE,STARCH_L,STARCH_D,VEGS,SYSTEMS,PAF,PACE,MET,SPORT_FR,INT_FR,OFF_SIZE,
   CUT_STD,CUT_UNIT,PD_FORMS,PD_ROT,pdForm,pdBase,pdRot,pdFormOK,factors,mac,add,sum,has,bmi,suggestRef,targets,shares,breakfast,lunch,dinner,lighten,SNACK_STD,SNACK_SPORT,bridge,dietOK,allowed,starchOK,week,warnings,
-  KEEP,booster,applyBoost,mainStarch,cookedOf,collation,FCAP,offPlan,basePlan,total,bedAbs,lunchAuto,schedule,dinnerDecision,sleepRange,sleepPlanned,batch,trend};
+  KEEP,booster,applyBoost,mainStarch,cookedOf,collation,FCAP,offPlan,basePlan,total,bedAbs,lunchAuto,schedule,dinnerDecision,water,sleepRange,sleepPlanned,batch,trend};
 })();
 if(typeof module!=='undefined') module.exports=KS;
