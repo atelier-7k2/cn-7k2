@@ -5,7 +5,7 @@
 (function(){
 "use strict";
 const K=KS, pm=K.pm, fm=K.fm, F=K.FOODS;
-const KEY='keystone_u_v1', VERSION='2.21';
+const KEY='keystone_u_v1', VERSION='2.22';
 /* ---------- réglages de mise sur le marché (vides = app ouverte à tous) ----------
    payUrl      : lien de paiement (ex. lien Stripe). Vide = aucun accès payant.
    price       : libellé du prix affiché, ex. « 9 € par mois ».
@@ -55,7 +55,7 @@ function recalMove(from,goal,m){ const d=sdiff(goal,from); return fm(pm(from)+Ma
 function recalLeft(p){ const r=p&&p.recal; if(!r) return 0; return Math.ceil(Math.max(Math.abs(sdiff(r.wake,r.nw||p.wake)),Math.abs(sdiff(r.bed,p.bed)))/(+r.step||15)); }
 function recalDue(p){ const r=p.recal; return Math.max(0,recalEvery(r)-Math.round((new Date(today())-new Date(r.since))/86400000)); }
 function recalNext(p){ const r=p.recal, st=recalDue(p)<=1?(+r.step||15):0; return {wake:r.nw||recalMove(p.wake,r.wake,st),bed:recalMove(p.bed,r.bed,st)}; }
-function recalMeals(p){ if(!p.fixedMeals){ p.lunch=K.lunchAuto(p.wake,p.bed); p.dinner=fm(K.bedAbs(p.bed)-250); } }
+function recalMeals(p){ if(!p.fixedMeals){ p.lunch=K.lunchAuto(p.wake,p.bed,p.breakfast==='none'); p.dinner=fm(K.bedAbs(p.bed)-250); } }
 /* recalcule le palier du jour depuis les heures réelles ; repart toujours de r.plan, donc rejouable à chaque correction */
 function recalFit(s){
   const p=s.profile, r=p&&p.recal; if(!r||!s.day||s.day.date!==today()) return;
@@ -98,7 +98,7 @@ function recalAdvance(s){
 }
 function rollover(s){
   if(s.profile&&s.since===today()&&s.sinceT==null){ const t=new Date(); s.sinceT=dayMin(t.getHours()*60+t.getMinutes()); }   // inscrit aujourd'hui avant la v2.06 : heure d'inscription inconnue, on prend celle-ci
-  if(s.profile&&!s.profile.fixedMeals&&s.profile.wake&&s.profile.bed) s.profile.lunch=K.lunchAuto(s.profile.wake,s.profile.bed);   // profils enregistrés avant la v2.03 : déjeuner recalé sur la règle en vigueur
+  if(s.profile&&!s.profile.fixedMeals&&s.profile.wake&&s.profile.bed) s.profile.lunch=K.lunchAuto(s.profile.wake,s.profile.bed,s.profile.breakfast==='none');   // profils enregistrés avant la v2.03 : déjeuner recalé sur la règle en vigueur
   /* nouvelle rotation (v2.04) : un batch déjà lancé ne bouge pas, elle entre en vigueur au premier jour du batch suivant ; tout de suite si l'inscription date d'aujourd'hui et que rien n'est cuisiné */
   if(s.profile&&s.profile.lrot!==2){
     if(!s.lrotFrom){ const x=logicalDate(), st=s.batch&&s.batch.start!=null?s.batch.start:1; let n=0; do{ x.setDate(x.getDate()+1); n++; }while(x.getDay()!==st&&n<8); s.lrotFrom=iso(x); }
@@ -206,14 +206,19 @@ function recalTarget(d){ const need=(+d.age>=65?450:480), w=d.recalWake||(pm(d.w
 /* pourquoi un recalage est conseillé à cette personne ; vide si son rythme est déjà bien calé */
 function recalWhy(d){ let sl=pm(d.wake)+1440-K.bedAbs(d.bed); while(sl>1440) sl-=1440; const r=K.sleepRange(+d.age||30); return sl<r[0]*60?'Tu dors moins de '+r[0]+' h : c\'est le premier frein à la concentration.':(K.bedAbs(d.bed)>1470?'Ton coucher est après minuit et demi : te recaler te rend des matinées, souvent le créneau le plus calme pour le travail profond.':(sl>r[1]*60?'Tu passes plus de '+r[1]+' h au lit : un rythme resserré donne souvent un sommeil plus continu.':''));
 }
+/* écarts réels du déjeuner conseillé, calculés sur les heures affichées juste au-dessus */
+function lunchWhy(d,l,pd,din){
+  const a=((pm(l)-pm(pd))%1440+1440)%1440, b=((pm(din)-pm(l))%1440+1440)%1440;
+  return (d.breakfast==='none'?'':gap(a)+' après le petit-déjeuner, ')+gap(b)+' avant le dîner'+(b>=390?' : si une vraie faim arrive entre les deux, prends un snack.':'.');
+}
 function draftProfile(){
   const d=S.ob.d, p=JSON.parse(JSON.stringify(d));
   p.age=+d.age; p.height=+d.height; p.weight=+d.weight; p.name=(d.name||'').trim().slice(0,24);
   p.ref=p.goal==='maintien'?p.weight:(+d.ref||K.suggestRef(p));
   delete p.recalOn; delete p.recalTouched; delete p.recalWake; delete p.recalStep; delete p.recalEvery;
   if(d.recalOn){ const t=recalTarget(d), old=S.profile&&S.profile.recal; const ev=+d.recalEvery===3?3:1; p.recal={wake:t.wake,bed:t.bed,step:15,every:ev,since:old&&old.wake===t.wake&&old.bed===t.bed&&recalEvery(old)===ev?old.since:iso(new Date(logicalDate().getTime()-(ev-1)*86400000))}; if(old&&old.wake===t.wake&&old.bed===t.bed&&recalEvery(old)===ev&&p.wake===S.profile.wake&&p.bed===S.profile.bed) p.recal=JSON.parse(JSON.stringify(old)); else if(!recalLeft(p)) p.recal=null; } else p.recal=null;
-  if(!p.fixedMeals){ p.lunch=K.lunchAuto(p.wake,p.bed); p.dinner=fm(K.bedAbs(p.bed)-250); }
-  if(!p.lunch) p.lunch=K.lunchAuto(p.wake,p.bed);
+  if(!p.fixedMeals){ p.lunch=K.lunchAuto(p.wake,p.bed,p.breakfast==='none'); p.dinner=fm(K.bedAbs(p.bed)-250); }
+  if(!p.lunch) p.lunch=K.lunchAuto(p.wake,p.bed,p.breakfast==='none');
   if(!p.dinner) p.dinner=fm(K.bedAbs(p.bed)-250);
   if(!p.sport||!p.sport.type) p.sport=null;
   p.kcalAdj=(S.profile&&S.profile.kcalAdj)||0;
@@ -365,7 +370,7 @@ function renderOB(){
     const autoDin=fm(K.bedAbs(d.bed)-250);
     let sl=pm(d.wake)+1440-K.bedAbs(d.bed); while(sl>1440) sl-=1440;
     const r=K.sleepRange(+d.age||30);
-    const autoPd=fm(pm(d.wake)+25), autoLunch=K.lunchAuto(d.wake,d.bed);
+    const autoPd=fm(pm(d.wake)+25), autoLunch=K.lunchAuto(d.wake,d.bed,d.breakfast==='none');
     const rcWhy=recalWhy(d);
     if(!d.recalTouched&&!edit) d.recalOn=!!rcWhy;
     h='<h2>Ton rythme</h2><p class="lead">Deux heures suffisent : ton réveil et ton coucher habituels. Keystone en déduit tes heures de repas.</p>'+
@@ -379,7 +384,7 @@ function renderOB(){
         '<p class="sm muted" style="margin:8px 0 0">Il n\'existe pas d\'heure idéale universelle : elle dépend de ton rythme naturel et de tes contraintes. 07:30 est une proposition, choisis la tienne. Ce qui est solidement établi : des heures régulières, 7 à 9 h de sommeil, et un décalage par petits paliers plutôt que d\'un coup. 15 min par jour passent presque inaperçues ; si un palier ne tient pas, l\'app repart de tes heures réelles, confirmées chaque matin.</p></div>'; })():'')+
       '<div class="card tight" style="box-shadow:none"><h3 style="margin:0 0 6px">Tes heures de repas conseillées</h3><table>'+
       '<tr><td>Petit-déjeuner</td><td class="n"><b>'+autoPd+'</b></td></tr><tr><td colspan="2" class="sm muted" style="border:none;padding-top:0">Peu après le réveil : il lance la journée.</td></tr>'+
-      '<tr><td>Déjeuner</td><td class="n"><b>'+(d.fixedMeals&&d.lunch?d.lunch:autoLunch)+'</b></td></tr><tr><td colspan="2" class="sm muted" style="border:none;padding-top:0">'+(d.fixedMeals?(d.lunch&&pm(d.lunch)<pm(d.wake)+175?'Trop près du petit-déjeuner : l\'app le placera à '+fm(pm(d.wake)+175)+' au plus tôt. Conseillé : '+autoLunch+'.':'Heure que tu imposes. Conseillé : '+autoLunch+'.'):'À une heure de repas habituelle, à bonne distance du petit-déjeuner et du dîner.')+'</td></tr>'+
+      '<tr><td>Déjeuner</td><td class="n"><b>'+(d.fixedMeals&&d.lunch?d.lunch:autoLunch)+'</b></td></tr><tr><td colspan="2" class="sm muted" style="border:none;padding-top:0">'+(d.fixedMeals?(d.lunch&&pm(d.lunch)<pm(d.wake)+175?'Trop près du petit-déjeuner : l\'app le placera à '+fm(pm(d.wake)+175)+' au plus tôt. Conseillé : '+autoLunch+'.':'Heure que tu imposes. Conseillé : '+autoLunch+'.'):lunchWhy(d,autoLunch,autoPd,autoDin))+'</td></tr>'+
       '<tr><td>Dîner</td><td class="n"><b>'+(d.fixedMeals&&d.dinner?d.dinner:autoDin)+'</b></td></tr><tr><td colspan="2" class="sm muted" style="border:none;padding-top:0">'+(d.fixedMeals?'Heure que tu imposes. Conseillé : '+autoDin+'.':'Assez tôt avant le coucher : la digestion est finie quand tu t\'endors.')+'</td></tr></table>'+
       '<p class="sm muted" style="margin:8px 0 0">Si ton réveil ou ton coucher bouge un jour, tu le dis à l\'app et les heures se recalent.</p></div>'+
       '<div class="field" style="margin-top:14px"><label>Retour au calme avant le coucher</label>'+seg('wind',[[60,'60 min · conseillé'],[30,'30 min'],[15,'15 min']],windOf(d))+'<span class="hint">À <b>'+fm(K.bedAbs(d.bed)-windOf(d))+'</b>, ta routine du soir s\'affiche, étape par étape : écrans coupés, lumière tamisée. '+(windOf(d)===60?'Une heure laisse le temps de redescendre vraiment.':(windOf(d)===30?'Correct si tes soirées sont chargées. 60 min restent le mieux.':'Le strict minimum. À réserver aux soirs où tu n\'as pas le choix.'))+' Le matin, l\'app te rappelle de prendre la lumière du jour.</span></div>'+
@@ -2579,7 +2584,7 @@ document.addEventListener('change',ev=>{
     if(k.indexOf('.')>0){ const ks=k.split('.'); d[ks[0]][ks[1]]=v; if(k==='sport.type'&&v&&!d.sport.n) d.sport.n=2; } else d[k]=(k==='batchDay')?+v:v;
     if(k==='bed'&&!d.fixedMeals) d.dinner='';
     if(k==='recalOn') d.recalTouched=true;
-    if(k==='fixedMeals'&&v){ if(!d.lunch||!S.profile) d.lunch=K.lunchAuto(d.wake,d.bed); if(!d.dinner) d.dinner=fm(K.bedAbs(d.bed)-250); }
+    if(k==='fixedMeals'&&v){ if(!d.lunch||!S.profile) d.lunch=K.lunchAuto(d.wake,d.bed,d.breakfast==='none'); if(!d.dinner) d.dinner=fm(K.bedAbs(d.bed)-250); }
     save(); if(el.tagName==='SELECT'||el.type==='checkbox') render(); else if(OB_STEPS[S.ob.step]!=='body') later(); return;   // « Toi » : bouton et aide déjà à jour, un rendu fermerait le clavier en passant au champ suivant
   }
   if(el.dataset.b){

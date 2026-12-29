@@ -557,12 +557,17 @@ function total(plan){ let s=Z(); ['pd','dej','col','din'].forEach(k=>{ if(plan[k
 
 /* ---------- horaires : matin ancré sur le réveil, soir ancré sur le coucher ---------- */
 function bedAbs(b){ const x=pm(b); return x<720?x+1440:x; }
-/* heure de déjeuner conseillée : jamais moins de 3 h 30 après le petit-déjeuner ; pour un lève-tôt, 12 h 30,
-   ou le milieu entre petit-déjeuner et dîner quand le coucher est lui aussi très tôt */
-function lunchAuto(wake,bed){
-  const w=pm(wake), mid=(w+25+bedAbs(bed)-250)/2;
-  return fm(Math.max(w+235, Math.floor(Math.min(750,mid)/5)*5));
+/* heure de déjeuner conseillée, en minutes (w : lever, b : coucher absolu). Une seule règle pour tous les profils :
+   le plus près possible de 12 h 30, sans descendre sous 4 h après le petit-déjeuner ni dépasser 8 h avant le dîner (cette attente du soir ne repousse jamais au-delà de 5 h après le petit-déjeuner),
+   et jamais au-delà du milieu entre petit-déjeuner et dîner, ni à moins de 4 h 30 du dîner.
+   Sans petit-déjeuner, le déjeuner est le premier repas : 2 h 30 après le lever suffisent. */
+const LUNCH={noon:750,after:240,afterMax:300,first:150,beforeMax:480,beforeMin:270};
+function lunchAt(w,b,noPd){
+  const pd=w+25, din=b-250, lo=noPd?w+LUNCH.first:pd+LUNCH.after;
+  const x=Math.max(LUNCH.noon,lo,Math.min(din-LUNCH.beforeMax,pd+LUNCH.afterMax));
+  return Math.floor(Math.min(x,(pd+din)/2,din-LUNCH.beforeMin)/5)*5;
 }
+function lunchAuto(wake,bed,noPd){ return fm(lunchAt(pm(wake),bedAbs(bed),noPd)); }
 function schedule(p,ctx,T,E,now){
   T=T||{}; E=E||{};
   const wake=pm(ctx.wake), bed=bedAbs(ctx.bed), D=15;
@@ -575,17 +580,16 @@ function schedule(p,ctx,T,E,now){
   const Dpd=(ctx.dur&&ctx.dur.pd)||D, Ddej=(ctx.dur&&ctx.dur.dej)||D;   // durée habituelle du repas quand l'app la connaît, sinon 15 min
   const pdEnd=(T.pd!=null&&E.pd!=null)?E.pd:pd+Dpd;
   const pdSkip=noPd || (T.pd==null&&late);
-  const lunchHab=p.fixedMeals?pm(p.lunch||'13:00')+Math.max(0,shiftAM):Math.max(pm(p.lunch||'13:00'),wake+235);   // lever plus tardif : l'écart avec le petit-déjeuner suffit, pas de décalage en bloc
+  const lunchHab=p.fixedMeals?pm(p.lunch||'13:00')+Math.max(0,shiftAM):lunchAt(wake,bed,noPd);   // heures réelles du jour, même règle que l'heure conseillée
   let dejPlan = pdSkip ? Math.max(wake+(noPd?150:40), noPd?lunchHab:Math.min(lunchHab,wake+40)) : Math.max(lunchHab, pd+(p.fixedMeals?150:210), pdEnd+(p.fixedMeals?135:195));   // heure imposée : écart minimal réduit à 2 h 30
-  if(pdSkip&&!noPd) dejPlan=Math.max(wake+40, Math.min(lunchHab, bed-250-270));
+  if(pdSkip&&!noPd) dejPlan=Math.max(wake+40, Math.min(p.fixedMeals?lunchHab:pm(p.lunch||'13:00'), bed-250-270));   // réveil tardif : déjeuner = premier repas, 40 min après le lever (Gold A, fiche 06)
   const pdStartMax=dejPlan-90;
   const pdGone=!pdSkip && T.pd==null && now>pdStartMax;
-  const dinMargin=clamp(habBed-pm(p.dinner||fm(habBed-250)),205+D,360);
+  const dinMargin=clamp(habBed-bedAbs(p.dinner||fm(habBed-250)),205+D,360);
   const dinPlan=bed-dinMargin;
-  /* petit-déjeuner manqué : déjeuner avancé d'1 h (Gold A), sauf heure imposée, et jamais avant l'heure habituelle d'un lève-tôt
-     (12 h 30, ou plus tôt si son coucher l'exige) : à 11 h 30, c'est jugé trop tôt (retour testeur, v2.06) */
-  const early=pm(p.lunch||'13:00')>habWake+235;
-  let dejReco=!pdGone||p.fixedMeals?dejPlan:(early?Math.max(dejPlan-60,Math.min(dejPlan,750)):dejPlan-60);
+  /* petit-déjeuner manqué : déjeuner avancé d'1 h (Gold A), sauf heure imposée. Jamais avant midi,
+     et un déjeuner prévu à 12 h 30 ou avant ne bouge pas : à 11 h 30, c'est jugé trop tôt (retour testeur, v2.06) */
+  let dejReco=!pdGone||p.fixedMeals||dejPlan<=LUNCH.noon?dejPlan:Math.max(dejPlan-60,720);
   const dejAdv=pdGone&&dejReco<dejPlan;
   dejReco=Math.min(dejReco, dinPlan-270);
   const dej=T.dej!=null?T.dej:dejReco;
@@ -737,6 +741,6 @@ function trend(log,p){
 
 return {pm,fm,clamp,rnd,DOW,DOW_FR,FOODS,PROT,PROT_ORDER,ORDER_L,ORDER_D,PROT_NOTE,STARCH_L,STARCH_D,VEGS,SYSTEMS,PAF,PACE,MET,SPORT_FR,INT_FR,OFF_SIZE,
   CUT_STD,CUT_UNIT,PD_FORMS,PD_ROT,pdForm,pdBase,pdRot,pdFormOK,factors,mac,add,sum,has,bmi,suggestRef,targets,shares,breakfast,lunch,dinner,lighten,SNACK_STD,SNACK_SPORT,bridge,dietOK,allowed,starchOK,week,warnings,
-  KEEP,booster,applyBoost,mainStarch,cookedOf,collation,FCAP,offPlan,basePlan,total,bedAbs,lunchAuto,schedule,dinnerDecision,water,sleepRange,sleepPlanned,batch,trend};
+  KEEP,booster,applyBoost,mainStarch,cookedOf,collation,FCAP,offPlan,basePlan,total,bedAbs,lunchAt,lunchAuto,schedule,dinnerDecision,water,sleepRange,sleepPlanned,batch,trend};
 })();
 if(typeof module!=='undefined') module.exports=KS;
