@@ -1375,7 +1375,7 @@ if(typeof module!=='undefined') module.exports=KS;
 (function(){
 "use strict";
 const K=KS, pm=K.pm, fm=K.fm, F=K.FOODS;
-const KEY='keystone_u_v1', VERSION='2.23';
+const KEY='keystone_u_v1', VERSION='2.23.1';
 /* ---------- réglages de mise sur le marché (vides = app ouverte à tous) ----------
    payUrl      : lien de paiement (ex. lien Stripe). Vide = aucun accès payant.
    price       : libellé du prix affiché, ex. « 9 € par mois ».
@@ -1756,7 +1756,7 @@ function renderOB(){
       '<div class="card tight" style="box-shadow:none"><h3 style="margin:0 0 6px">Tes heures de repas conseillées</h3><table>'+
       '<tr><td>Petit-déjeuner</td><td class="n"><b>'+(shortDay(d)?'sauté':autoPd)+'</b></td></tr><tr><td colspan="2" class="sm muted" style="border:none;padding-top:0">'+(shortDay(d)?'Moins de 12 h 40 entre ton lever et ton coucher : trois repas seraient trop serrés.':'Peu après le réveil : il lance la journée.')+'</td></tr>'+
       '<tr><td>Déjeuner</td><td class="n"><b>'+(d.fixedMeals&&d.lunch?d.lunch:autoLunch)+'</b></td></tr><tr><td colspan="2" class="sm muted" style="border:none;padding-top:0">'+(d.fixedMeals?(d.lunch&&pm(d.lunch)<pm(d.wake)+175?'Trop près du petit-déjeuner : l\'app le placera à '+fm(pm(d.wake)+175)+' au plus tôt. Conseillé : '+autoLunch+'.':'Heure que tu imposes. Conseillé : '+autoLunch+'.'):lunchWhy(d,autoLunch,autoPd,autoDin))+'</td></tr>'+
-      '<tr><td>Dîner</td><td class="n"><b>'+(d.fixedMeals&&d.dinner?d.dinner:autoDin)+'</b></td></tr><tr><td colspan="2" class="sm muted" style="border:none;padding-top:0">'+(d.fixedMeals?'Heure que tu imposes. Conseillé : '+autoDin+'.':'Assez tôt avant le coucher : la digestion est finie quand tu t\'endors.')+'</td></tr></table>'+
+      '<tr><td>Dîner</td><td class="n"><b>'+(d.fixedMeals&&d.dinner?d.dinner:autoDin)+'</b></td></tr><tr><td colspan="2" class="sm muted" style="border:none;padding-top:0">'+(d.fixedMeals?'Heure que tu imposes. Conseillé : '+autoDin+'.':'Assez tôt avant le coucher : la digestion est bien avancée quand tu t\'endors.')+'</td></tr></table>'+
       '<p class="sm muted" style="margin:8px 0 0">Si ton réveil ou ton coucher bouge un jour, tu le dis à l\'app et les heures se recalent.</p></div>'+
       '<div class="field" style="margin-top:14px"><label>Retour au calme avant le coucher</label>'+seg('wind',[[60,'60 min · conseillé'],[30,'30 min'],[15,'15 min']],windOf(d))+'<span class="hint">À <b>'+fm(K.bedAbs(d.bed)-windOf(d))+'</b>, ta routine du soir s\'affiche, étape par étape : écrans coupés, lumière tamisée. '+(windOf(d)===60?'Une heure laisse le temps de redescendre vraiment.':(windOf(d)===30?'Correct si tes soirées sont chargées. 60 min restent le mieux.':'Le strict minimum. À réserver aux soirs où tu n\'as pas le choix.'))+' Le matin, l\'app te rappelle de prendre la lumière du jour.</span></div>'+
       '<div class="toggle"><div><b style="font-size:14px">J\'ai une heure de repas imposée</b><div class="muted sm">Pause déjeuner fixe, dîner en famille. Sinon, laisse décoché.</div></div><label class="switch"><input type="checkbox" data-d="fixedMeals" '+(d.fixedMeals?'checked':'')+'><i></i></label></div>'+
