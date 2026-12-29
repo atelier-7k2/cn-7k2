@@ -5,7 +5,7 @@
 (function(){
 "use strict";
 const K=KS, pm=K.pm, fm=K.fm, F=K.FOODS;
-const KEY='keystone_u_v1', VERSION='2.23.1';
+const KEY='keystone_u_v1', VERSION='2.24';
 /* ---------- réglages de mise sur le marché (vides = app ouverte à tous) ----------
    payUrl      : lien de paiement (ex. lien Stripe). Vide = aucun accès payant.
    price       : libellé du prix affiché, ex. « 9 € par mois ».
@@ -317,7 +317,7 @@ function renderOB(){
       '<div class="princ"><div><i>I</i><p style="margin:0"><b>Zéro décision</b><span>Une seule session de cuisine par semaine, ou tous les 3 à 6 jours selon ton rythme. Le reste du temps, Keystone te dit quoi manger, combien, et à quelle heure. Ton attention reste sur ton travail.</span></p></div>'+
       '<div><i>II</i><p style="margin:0"><b>Calculé pour toi, au gramme</b><span>Les portions sont recalculées selon ton corps, ton objectif et ta séance du jour. Pas un repas moyen pour un utilisateur moyen.</span></p></div>'+
       '<div><i>III</i><p style="margin:0"><b>Énergie stable, nuits protégées</b><span>Glycémie lissée, repas espacés, dîner et caféine calés sur ton coucher. Moins de coups de barre, un sommeil qui récupère.</span></p></div></div>'+
-      '<p class="sm muted center">Trois minutes. Tes données restent sur cet appareil.</p>';
+      introData()+'<p class="sm muted center">Trois minutes. Tes données restent sur cet appareil.</p>';
     next='Construire mon système';
   } else if(st==='adult'){
     h='<h2>Ton âge</h2><p class="lead">Keystone est réservé aux adultes : les portions, les protéines et les repères de sommeil sont calculés pour un corps qui a fini sa croissance.</p>'+
@@ -1140,7 +1140,7 @@ function renderNow(){
       return '<div class="field"><label>J\'ai mangé hors plan</label><button class="cfoot hot" style="margin-top:0" data-a="coachoff"><span><b>Dis-le au coach</b><small>« Burger et frites ce midi » : il estime le repas et adapte ton dîner.</small></span><i aria-hidden="true">→</i></button>'+
         '<details class="inl" style="margin-top:10px" '+(ctx.off||S.offOpen?'open':'')+' data-keep="offOpen"><summary class="sm">'+(ctx.off?'Déclaré : '+(ctx.off.meal==='dej'?'ce midi':'ce soir')+', '+K.OFF_SIZE[ctx.off.size].n.toLowerCase():'Ou le déclarer à la main')+'</summary><div style="margin-top:10px">'+manual+'</div></details></div>'; })()+
     '</div></details>';
-  h+='<p class="foot">Keystone est réservé aux adultes (18 ans et plus) et ne remplace pas un avis médical.</p>';
+  h+=installNudge()+'<p class="foot">Keystone est réservé aux adultes (18 ans et plus) et ne remplace pas un avis médical.</p>';
   $('#app').innerHTML=h;
 }
 
@@ -2384,6 +2384,86 @@ function renderTrack(){
 }
 
 /* ============================================================
+   INSTALLATION SUR L'ÉCRAN D'ACCUEIL + PASSAGE DES DONNÉES (v2.24)
+   iPhone, iPad et Safari sur Mac : l'app installée a son propre stockage, vide au départ. Rien ne passe tout seul :
+   on copie un code dans Safari, on le colle dans l'app installée. Android et Chrome : même stockage, rien à transférer.
+============================================================ */
+const STANDALONE=(()=>{ try{ return navigator.standalone===true||matchMedia('(display-mode: standalone)').matches; }catch(e){ return false; } })();
+const PLAT=(()=>{ const u=navigator.userAgent||'', ios=/iPhone|iPad|iPod/.test(u)||(/Macintosh/.test(u)&&navigator.maxTouchPoints>1);
+  if(ios) return /CriOS|FxiOS|EdgiOS/.test(u)?'iosb':(/Version\/[\d.]+.*Safari\//.test(u)?'ios':'iosapp');   // iosapp : page ouverte dans une autre app (messagerie…), sans menu d'installation
+  if(/Android/.test(u)) return 'android';
+  return /Macintosh/.test(u)&&/Version\/[\d.]+.*Safari\//.test(u)?'mac':'pc'; })();
+const SPLIT=PLAT.indexOf('ios')===0||PLAT==='mac';   // stockage séparé entre le navigateur et l'app installée
+let _inst=null, _moved='', _paste='';   // invite d'installation du navigateur ; état de la copie ; message du collage
+window.addEventListener('beforeinstallprompt',ev=>{ ev.preventDefault(); _inst=ev; if(S.tab==='profile'&&!document.querySelector('input:focus,select:focus,textarea:focus')) render(); });
+window.addEventListener('appinstalled',()=>{ _inst=null; S.instSeen=1; save(); render(); });
+const DATA_TAG='KEYSTONE1:';
+const packData=()=>DATA_TAG+btoa(unescape(encodeURIComponent(JSON.stringify(S))));
+function unpackData(t){ try{ const m=/KEYSTONE1:([A-Za-z0-9+\/=\s]+)/.exec(String(t||'')); if(!m) return null; const s=JSON.parse(decodeURIComponent(escape(atob(m[1].replace(/\s+/g,''))))); return s&&s.profile&&s.profile.height?s:null; }catch(e){ return null; } }
+/* remplace tout l'état par des données récupérées (fichier ou code) ; l'état en place est rendu si elles ne passent pas */
+function restoreData(s,ask){
+  if(!s||!s.profile||!s.profile.height) return false;
+  if(ask&&S.profile&&!confirm('Remplacer le profil et le suivi de cet appareil par les données copiées ?')) return true;
+  const old=S;
+  try{ S=Object.assign(DEF(),s); S.notice=null; S.sim=null; S.tab='now'; localStorage.setItem(KEY,JSON.stringify(S)); S=load(); save(); _paste=''; render(); window.scrollTo(0,0); return true; }
+  catch(e){ S=old; save(); render(); return false; }
+}
+function copyData(){
+  const t=packData(), ok=()=>{ _moved='ok'; render(); }, ko=()=>{ _moved='ko'; render(); const e=$('#dataOut'); if(e){ e.focus(); e.select(); } };
+  try{ navigator.clipboard.writeText(t).then(ok,ko); }catch(e){ ko(); }
+}
+function pasteData(){
+  const ko=m=>{ _paste=m; render(); const e=$('#dataIn'); if(e) e.focus(); };
+  const got=t=>{ if(!restoreData(unpackData(t),true)) ko('Le presse-papiers ne contient pas de données Keystone. Retourne dans ton navigateur, touche « Copier mes données », puis reviens ici.'); };
+  try{ navigator.clipboard.readText().then(got,()=>ko('Appuie longuement dans le cadre, puis touche « Coller ».')); }catch(e){ ko('Appuie longuement dans le cadre, puis touche « Coller ».'); }
+}
+function pasteBox(pri){ return '<button class="btn '+(pri?'pri block':'sm')+'" data-a="datapaste">Coller mes données</button>'+
+  (_paste?'<div class="field"><label for="dataIn">'+_paste+'</label><textarea id="dataIn" class="databox" rows="3" autocomplete="off" autocapitalize="off" spellcheck="false"></textarea></div>':''); }
+function exportData(){
+  const name='keystone-'+today()+'.json', txt=JSON.stringify(S,null,1);
+  if(STANDALONE&&PLAT.indexOf('ios')===0&&navigator.canShare){ try{ const f=new File([txt],name,{type:'application/json'}); if(navigator.canShare({files:[f]})){ navigator.share({files:[f]}).catch(()=>{}); return; } }catch(e){} }   // app installée sur iPhone : feuille de partage, le téléchargement y ouvre un aperçu sans retour
+  const b=new Blob([txt],{type:'application/json'}), u=URL.createObjectURL(b), l=document.createElement('a'); l.href=u; l.download=name; document.body.appendChild(l); l.click(); l.remove(); setTimeout(()=>URL.revokeObjectURL(u),2000);
+}
+/* étapes d'installation ; data : l'utilisateur a déjà un profil à emporter */
+function installSteps(data){
+  const li=[], tail='<b>Ouvre Keystone par son icône</b> et touche « Coller mes données ». Si l\'iPhone demande l\'autorisation, accepte. Ensuite, n\'utilise plus que l\'icône.';
+  if(PLAT==='android'||PLAT==='pc'){
+    if(_inst) return '<button class="btn pri block" data-a="install" style="margin-top:12px">Installer Keystone</button><p class="sm muted" style="margin:10px 0 0">'+(data?'Ton profil et ton suivi sont repris tels quels.':'')+'</p>';
+    li.push(PLAT==='android'?'<b>Ouvre le menu du navigateur</b> (⋮ ou ☰).':'<b>Ouvre cette page dans Chrome ou Edge</b>, puis son menu.');
+    li.push(PLAT==='android'?'<b>Touche « Ajouter à l\'écran d\'accueil »</b> ou « Installer l\'application ».':'<b>Choisis l\'installation de la page</b> comme application.');
+    return '<ol class="rec-s">'+li.map(x=>'<li>'+x+'</li>').join('')+'</ol>'+(data?'<p class="sm muted" style="margin:6px 0 0">Fais-le depuis ce navigateur : ton profil et ton suivi y sont, ils suivent.</p>':'');
+  }
+  if(data) li.push('<b>Copie tes données.</b> L\'app installée démarre vide : c\'est ce qui les fait suivre.<br><button class="btn sm'+(_moved==='ok'?'':' pri')+'" data-a="datacopy" style="margin-top:8px">'+(_moved==='ok'?'Copié · recopier':'Copier mes données')+'</button>'+
+    (_moved==='ok'?'<br><span class="sm muted">Ne copie rien d\'autre avant de les avoir collées.</span>':'')+
+    (_moved==='ko'?'<br><span class="sm muted">Copie automatique refusée : sélectionne tout ce texte et copie-le.</span><textarea id="dataOut" class="databox" rows="3" readonly>'+packData()+'</textarea>':''));
+  if(PLAT==='mac'){ li.push('Dans Safari, <b>menu Fichier, « Ajouter au Dock »</b>.'); }
+  else {
+    if(PLAT==='iosapp') li.push('<b>Ouvre cette page dans Safari.</b> Elle est ouverte dans une autre app, qui ne permet pas l\'installation.');
+    li.push('<b>Touche « Partager »</b>, le carré avec une flèche vers le haut. S\'il n\'est pas visible, il est dans le menu de la page.');
+    li.push('<b>Touche « Sur l\'écran d\'accueil »</b> dans la liste, en faisant défiler.');
+    li.push('Si « Ouvrir comme app web » est proposé, <b>laisse-le activé</b>, puis touche « Ajouter ».');
+  }
+  li.push(data?tail:'<b>Ouvre Keystone par son icône</b> et construis ton système là, pas ici : les deux ne partagent pas leurs données.');
+  return '<ol class="rec-s">'+li.map(x=>'<li>'+x+'</li>').join('')+'</ol>';
+}
+function installCard(){
+  if(STANDALONE) return '';
+  return '<div class="card tight" id="sec-install" style="scroll-margin-top:72px"><h2>Installer Keystone</h2><p class="sm muted" style="margin:-4px 0 0">Son icône sur ton '+(PLAT==='mac'||PLAT==='pc'?'ordinateur':'écran d\'accueil')+', en plein écran, et utilisable sans réseau.'+(PLAT.indexOf('ios')===0?' C\'est aussi plus sûr : Safari peut effacer les données d\'un site que tu n\'ouvres pas pendant plusieurs jours.':'')+'</p>'+installSteps(true)+'</div>';
+}
+/* rappel unique au bas de Maintenant, sur téléphone */
+function installNudge(){
+  if(STANDALONE||S.instSeen||PLAT==='pc'||PLAT==='mac') return '';
+  return '<div class="card tight"><h2 style="margin-bottom:4px">Mets Keystone sur ton écran d\'accueil</h2><p class="sm muted" style="margin:0 0 10px">Une icône, le plein écran, et ton profil '+(SPLIT?'à emporter en un copier-coller.':'repris tel quel.')+'</p><div class="row" style="gap:8px"><button class="btn sm" data-a="instgo">Voir comment</button><button class="btn sm ghost" data-a="instno">Pas maintenant</button></div></div>';
+}
+/* écran d'accueil, avant tout profil : installer d'abord, ou récupérer ses données */
+function introData(){
+  if(STANDALONE) return '<div class="card tight"><h3 style="margin-bottom:4px">Tu utilisais déjà Keystone ?</h3><p class="sm muted" style="margin:0 0 12px">'+(SPLIT?'Cette app démarre vide. Dans Safari, ouvre Keystone, Profil, « Installer Keystone », touche « Copier mes données », puis reviens ici.':'Récupère le profil copié sur ton autre appareil.')+'</p>'+pasteBox(SPLIT)+'</div>';
+  return '<details class="card tight"><summary>'+(SPLIT?'Installe-la d\'abord, tu éviteras un transfert':'Installer Keystone sur '+(PLAT==='android'?'ton écran d\'accueil':'ton ordinateur'))+'</summary>'+installSteps(false)+'</details>'+
+    '<details class="card tight"'+(_paste?' open':'')+'><summary>J\'ai déjà un profil Keystone ailleurs</summary><p class="sm muted" style="margin:8px 0 12px">Sur l\'autre appareil : Profil, « Tes données », « Copier ». Colle-le ici.</p>'+pasteBox(false)+'</details>';
+}
+if(STANDALONE){ try{ navigator.storage&&navigator.storage.persist&&navigator.storage.persist().catch(()=>{}); }catch(e){} }   // app installée : demande un stockage que le système n'efface pas tout seul
+
+/* ============================================================
    PROFIL
 ============================================================ */
 function renderProfile(){
@@ -2395,7 +2475,8 @@ function renderProfile(){
   h+='<div class="card tight" id="sec-system" style="scroll-margin-top:72px"><h2>Ton système</h2>'+Object.keys(K.SYSTEMS).map(k=>{ const s=K.SYSTEMS[k]; return '<button class="opt'+(p.system===k?' on':'')+'" data-a="set|profile.system|'+k+'"><span class="tag">'+s.tag+'</span><b>'+s.em+' '+s.n+'</b><span>'+s.d+'</span></button>'; }).join('')+'<p class="sm muted" style="margin-bottom:0">Tu peux changer à chaque batch. Si tu te lasses, monte d\'un cran plutôt que d\'abandonner.</p></div>';
   h+='<div class="card tight"><h2>À l\'étude</h2><p class="sm muted" style="margin-top:-4px">Des pistes que nous étudions, sans date ni promesse de sortie. Dis ce qui t\'intéresserait : ton choix reste noté sur cet appareil, rien n\'est envoyé.</p>'+
     ideasHTML()+'</div>';
-  h+='<div class="card tight"><h2>Tes données</h2><p class="sm muted" style="margin-top:-4px">'+(coachUrl()?'Ton profil et ton suivi restent dans ce navigateur, sans compte. Seule exception : quand tu écris au coach, ton message et ton plan du jour lui sont envoyés pour qu\'il réponde.':'Tout reste dans ce navigateur. Aucun compte, aucun envoi.')+' Exporte de temps en temps : le fichier se réimporte sur un autre appareil.</p><div class="row"><button class="btn sm" data-a="export">Exporter</button><label class="btn sm" style="cursor:pointer">Importer<input type="file" accept="application/json,.json" id="impFile" style="display:none"></label><button class="btn sm danger" data-a="reset">Tout effacer</button></div></div>';
+  h+=installCard();
+  h+='<div class="card tight"><h2>Tes données</h2><p class="sm muted" style="margin-top:-4px">'+(coachUrl()?'Ton profil et ton suivi restent dans ce navigateur, sans compte. Seule exception : quand tu écris au coach, ton message et ton plan du jour lui sont envoyés pour qu\'il réponde.':'Tout reste dans ce navigateur. Aucun compte, aucun envoi.')+' Exporte de temps en temps : le fichier se réimporte sur un autre appareil. Plus rapide : copie ici, colle là-bas.</p><div class="row"><button class="btn sm" data-a="datacopy">'+(_moved==='ok'?'Copié':'Copier')+'</button>'+pasteBox(false)+'<button class="btn sm" data-a="export">Exporter</button><label class="btn sm" style="cursor:pointer">Importer<input type="file" accept="application/json,.json" id="impFile" style="display:none"></label><button class="btn sm danger" data-a="reset">Tout effacer</button></div></div>';
   if(CFG.feedbackUrl) h+='<div class="card tight"><h2>Ton avis compte</h2><p class="sm muted" style="margin-top:-4px">Deux minutes pour dire ce qui marche et ce qui coince. C\'est ce qui décide de la suite.</p><a class="btn pri block" href="'+esc(CFG.feedbackUrl)+'" target="_blank" rel="noopener">Donner mon avis</a></div>';
   h+='<details class="card tight"'+(S.sim?' open':'')+'><summary>Voir l\'app à une autre heure</summary><div class="sm" style="margin-top:8px"><p>Pour découvrir ce que l\'app te dira au déjeuner, au goûter ou le soir, sans attendre. Choisis une heure, puis ouvre l\'onglet Maintenant. Tes repas enregistrés ne sont pas modifiés.</p>'+
     '<div class="field"><label>Heure à simuler</label><input type="time" data-b="sim" value="'+(S.sim||'')+'"></div>'+
@@ -2564,7 +2645,12 @@ document.addEventListener('click',ev=>{
     case 'logstep': { const t=today(); S.log[t]=S.log[t]||{}; S.log[t][a[1]]=Math.max(0,(S.log[t][a[1]]||0)+(+a[2])); break; }
     case 'adj': if(a[1]==='reset') S.profile.kcalAdj=0; else S.profile.kcalAdj=(S.profile.kcalAdj||0)+(+a[1]); break;
     case 'weight': { const w=prompt('Ton poids actuel, en kg :',S.profile.weight); const x=parseFloat(String(w||'').replace(',','.')); if(x>=40&&x<=220){ S.profile.weight=x; if(S.profile.goal==='maintien') S.profile.ref=x; const t=today(); S.log[t]=S.log[t]||{}; S.log[t].weight=x; } break; }
-    case 'export': { const b=new Blob([JSON.stringify(S,null,1)],{type:'application/json'}), u=URL.createObjectURL(b), l=document.createElement('a'); l.href=u; l.download='keystone-'+today()+'.json'; document.body.appendChild(l); l.click(); l.remove(); setTimeout(()=>URL.revokeObjectURL(u),2000); return; }
+    case 'export': exportData(); return;
+    case 'datacopy': copyData(); return;
+    case 'datapaste': pasteData(); return;
+    case 'install': { const x=_inst; _inst=null; if(x){ x.prompt(); x.userChoice.then(()=>render(),()=>render()); } return; }
+    case 'instgo': S.instSeen=1; S.tab='profile'; _jump='install'; break;
+    case 'instno': S.instSeen=1; break;
     case 'reset': if(confirm('Effacer ton profil et tout ton suivi sur cet appareil ? Cette action est définitive.')){ try{ localStorage.removeItem(KEY); }catch(e){} S=DEF(); } break;
     default: return;
   }
@@ -2572,7 +2658,7 @@ document.addEventListener('click',ev=>{
 });
 document.addEventListener('change',ev=>{
   const el=ev.target;
-  if(el.id==='impFile'){ const f=el.files[0]; if(!f) return; const r=new FileReader(); r.onload=()=>{ try{ const s=JSON.parse(r.result); if(!s||!s.profile||!s.profile.height) throw 0; S=Object.assign(DEF(),s); rollover(S); save(); render(); }catch(e){ alert('Ce fichier n\'est pas un export Keystone valide.'); } }; r.readAsText(f); return; }
+  if(el.id==='impFile'){ const f=el.files[0]; if(!f) return; const r=new FileReader(); r.onload=()=>{ try{ const s=JSON.parse(r.result); if(!restoreData(s)) throw 0; }catch(e){ alert('Ce fichier n\'est pas un export Keystone valide.'); } }; r.readAsText(f); return; }
   if(el.dataset.a&&(el.dataset.a.indexOf('gear|')===0||el.dataset.a.indexOf('start|')===0)){ const q=el.dataset.a.split('|'), o=q[0]==='gear'?S.gear:S.start; if(el.checked) o[q[1]]=1; else delete o[q[1]]; if(q[0]==='gear'&&gearAll()) S.start.gear=1; save(); render(); return; }
   if(el.dataset.a&&el.dataset.a.indexOf('supp|')===0){ const id=el.dataset.a.split('|')[1], D=S.day.supp=S.day.supp||{}; if(el.checked) D[id]=nowMin(); else delete D[id]; save(); render(); return; }
   if(el.dataset.a&&el.dataset.a.indexOf('urg|')===0){ const id=el.dataset.a.split('|')[1]; S.urg=S.urg||{}; if(el.checked) S.urg[id]=1; else delete S.urg[id]; save(); render(); return; }
@@ -2599,7 +2685,7 @@ document.addEventListener('change',ev=>{
   }
 });
 document.addEventListener('input',ev=>{
-  const el=ev.target; if(el.id==='coachIn'){ _coachDraft=el.value; return; }
+  const el=ev.target; if(el.id==='dataIn'){ const s=unpackData(el.value); if(s) restoreData(s,true); return; } if(el.id==='coachIn'){ _coachDraft=el.value; return; }
   if(el.dataset.w){ if(!S.weigh||S.weigh.d!==today()) S.weigh={d:today()}; S.weigh[el.dataset.w]=el.value; save(); const o=$('#wo-'+el.dataset.w); if(o) o.innerHTML=splitOut(K.batch(shownNext(),bOpt('next')),el.dataset.w,el.value); return; }
   if(!el.dataset.d||el.dataset.r||el.type==='checkbox'||el.tagName==='SELECT') return;
   S.ob.d[el.dataset.d]=NUMK[el.dataset.d]?numIn(el.dataset.d,el.value):el.value; save();
