@@ -562,7 +562,9 @@ function bedAbs(b){ const x=pm(b); return x<720?x+1440:x; }
    et jamais au-delà du milieu entre petit-déjeuner et dîner, ni à moins de 4 h 30 du dîner.
    Sans petit-déjeuner, le déjeuner est le premier repas : 2 h 30 après le lever suffisent. */
 const LUNCH={noon:750,after:240,afterMax:300,first:150,beforeMax:480,beforeMin:270};
+const LATE=760;   // moins de 12 h 40 entre lever et coucher : pas la place pour trois repas, le petit-déjeuner saute
 function lunchAt(w,b,noPd){
+  if(!noPd&&b-w<LATE) return Math.max(w+40,Math.min(780,b-520));   // déjeuner = premier repas, 40 min après le lever, pas avant 13 h (Gold A, fiche 06)
   const pd=w+25, din=b-250, lo=noPd?w+LUNCH.first:pd+LUNCH.after;
   const x=Math.max(LUNCH.noon,lo,Math.min(din-LUNCH.beforeMax,pd+LUNCH.afterMax));
   return Math.floor(Math.min(x,(pd+din)/2,din-LUNCH.beforeMin)/5)*5;
@@ -574,7 +576,7 @@ function schedule(p,ctx,T,E,now){
   const habWake=pm(p.wake), habBed=bedAbs(p.bed);
   const shiftAM=wake-habWake;
   const noPd=p.breakfast==='none';
-  const late=!noPd && (bed-wake<760);
+  const late=!noPd && (bed-wake<LATE);
   const pdPlan=wake+25;
   const pd=T.pd!=null?T.pd:pdPlan;
   const Dpd=(ctx.dur&&ctx.dur.pd)||D, Ddej=(ctx.dur&&ctx.dur.dej)||D;   // durée habituelle du repas quand l'app la connaît, sinon 15 min
@@ -582,7 +584,7 @@ function schedule(p,ctx,T,E,now){
   const pdSkip=noPd || (T.pd==null&&late);
   const lunchHab=p.fixedMeals?pm(p.lunch||'13:00')+Math.max(0,shiftAM):lunchAt(wake,bed,noPd);   // heures réelles du jour, même règle que l'heure conseillée
   let dejPlan = pdSkip ? Math.max(wake+(noPd?150:40), noPd?lunchHab:Math.min(lunchHab,wake+40)) : Math.max(lunchHab, pd+(p.fixedMeals?150:210), pdEnd+(p.fixedMeals?135:195));   // heure imposée : écart minimal réduit à 2 h 30
-  if(pdSkip&&!noPd) dejPlan=Math.max(wake+40, Math.min(p.fixedMeals?lunchHab:pm(p.lunch||'13:00'), bed-250-270));   // réveil tardif : déjeuner = premier repas, 40 min après le lever (Gold A, fiche 06)
+  if(pdSkip&&!noPd) dejPlan=Math.max(wake+40, Math.min(lunchHab, bed-250-270));
   const pdStartMax=dejPlan-90;
   const pdGone=!pdSkip && T.pd==null && now>pdStartMax;
   const dinMargin=clamp(habBed-bedAbs(p.dinner||fm(habBed-250)),205+D,360);
@@ -741,6 +743,6 @@ function trend(log,p){
 
 return {pm,fm,clamp,rnd,DOW,DOW_FR,FOODS,PROT,PROT_ORDER,ORDER_L,ORDER_D,PROT_NOTE,STARCH_L,STARCH_D,VEGS,SYSTEMS,PAF,PACE,MET,SPORT_FR,INT_FR,OFF_SIZE,
   CUT_STD,CUT_UNIT,PD_FORMS,PD_ROT,pdForm,pdBase,pdRot,pdFormOK,factors,mac,add,sum,has,bmi,suggestRef,targets,shares,breakfast,lunch,dinner,lighten,SNACK_STD,SNACK_SPORT,bridge,dietOK,allowed,starchOK,week,warnings,
-  KEEP,booster,applyBoost,mainStarch,cookedOf,collation,FCAP,offPlan,basePlan,total,bedAbs,lunchAt,lunchAuto,schedule,dinnerDecision,water,sleepRange,sleepPlanned,batch,trend};
+  KEEP,booster,applyBoost,mainStarch,cookedOf,collation,FCAP,offPlan,basePlan,total,bedAbs,LATE,lunchAt,lunchAuto,schedule,dinnerDecision,water,sleepRange,sleepPlanned,batch,trend};
 })();
 if(typeof module!=='undefined') module.exports=KS;
