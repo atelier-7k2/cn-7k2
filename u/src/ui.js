@@ -5,7 +5,7 @@
 (function(){
 "use strict";
 const K=KS, pm=K.pm, fm=K.fm, F=K.FOODS;
-const KEY='keystone_u_v1', VERSION='2.22.1';
+const KEY='keystone_u_v1', VERSION='2.23';
 /* ---------- réglages de mise sur le marché (vides = app ouverte à tous) ----------
    payUrl      : lien de paiement (ex. lien Stripe). Vide = aucun accès payant.
    price       : libellé du prix affiché, ex. « 9 € par mois ».
@@ -55,7 +55,7 @@ function recalMove(from,goal,m){ const d=sdiff(goal,from); return fm(pm(from)+Ma
 function recalLeft(p){ const r=p&&p.recal; if(!r) return 0; return Math.ceil(Math.max(Math.abs(sdiff(r.wake,r.nw||p.wake)),Math.abs(sdiff(r.bed,p.bed)))/(+r.step||15)); }
 function recalDue(p){ const r=p.recal; return Math.max(0,recalEvery(r)-Math.round((new Date(today())-new Date(r.since))/86400000)); }
 function recalNext(p){ const r=p.recal, st=recalDue(p)<=1?(+r.step||15):0; return {wake:r.nw||recalMove(p.wake,r.wake,st),bed:recalMove(p.bed,r.bed,st)}; }
-function recalMeals(p){ if(!p.fixedMeals){ p.lunch=K.lunchAuto(p.wake,p.bed,p.breakfast==='none'); p.dinner=fm(K.bedAbs(p.bed)-250); } }
+function recalMeals(p){ if(!p.fixedMeals){ p.lunch=K.lunchAuto(p.wake,p.bed,p.breakfast==='none'); p.dinner=K.dinnerAuto(p.bed); } }
 /* recalcule le palier du jour depuis les heures réelles ; repart toujours de r.plan, donc rejouable à chaque correction */
 function recalFit(s){
   const p=s.profile, r=p&&p.recal; if(!r||!s.day||s.day.date!==today()) return;
@@ -98,7 +98,7 @@ function recalAdvance(s){
 }
 function rollover(s){
   if(s.profile&&s.since===today()&&s.sinceT==null){ const t=new Date(); s.sinceT=dayMin(t.getHours()*60+t.getMinutes()); }   // inscrit aujourd'hui avant la v2.06 : heure d'inscription inconnue, on prend celle-ci
-  if(s.profile&&!s.profile.fixedMeals&&s.profile.wake&&s.profile.bed) s.profile.lunch=K.lunchAuto(s.profile.wake,s.profile.bed,s.profile.breakfast==='none');   // profils enregistrés avant la v2.03 : déjeuner recalé sur la règle en vigueur
+  if(s.profile&&!s.profile.fixedMeals&&s.profile.wake&&s.profile.bed) s.profile.lunch=K.lunchAuto(s.profile.wake,s.profile.bed,s.profile.breakfast==='none'), s.profile.dinner=K.dinnerAuto(s.profile.bed);   // profils déjà enregistrés : déjeuner et dîner recalés sur la règle en vigueur
   /* nouvelle rotation (v2.04) : un batch déjà lancé ne bouge pas, elle entre en vigueur au premier jour du batch suivant ; tout de suite si l'inscription date d'aujourd'hui et que rien n'est cuisiné */
   if(s.profile&&s.profile.lrot!==2){
     if(!s.lrotFrom){ const x=logicalDate(), st=s.batch&&s.batch.start!=null?s.batch.start:1; let n=0; do{ x.setDate(x.getDate()+1); n++; }while(x.getDay()!==st&&n<8); s.lrotFrom=iso(x); }
@@ -218,9 +218,9 @@ function draftProfile(){
   p.ref=p.goal==='maintien'?p.weight:(+d.ref||K.suggestRef(p));
   delete p.recalOn; delete p.recalTouched; delete p.recalWake; delete p.recalStep; delete p.recalEvery;
   if(d.recalOn){ const t=recalTarget(d), old=S.profile&&S.profile.recal; const ev=+d.recalEvery===3?3:1; p.recal={wake:t.wake,bed:t.bed,step:15,every:ev,since:old&&old.wake===t.wake&&old.bed===t.bed&&recalEvery(old)===ev?old.since:iso(new Date(logicalDate().getTime()-(ev-1)*86400000))}; if(old&&old.wake===t.wake&&old.bed===t.bed&&recalEvery(old)===ev&&p.wake===S.profile.wake&&p.bed===S.profile.bed) p.recal=JSON.parse(JSON.stringify(old)); else if(!recalLeft(p)) p.recal=null; } else p.recal=null;
-  if(!p.fixedMeals){ p.lunch=K.lunchAuto(p.wake,p.bed,p.breakfast==='none'); p.dinner=fm(K.bedAbs(p.bed)-250); }
+  if(!p.fixedMeals){ p.lunch=K.lunchAuto(p.wake,p.bed,p.breakfast==='none'); p.dinner=K.dinnerAuto(p.bed); }
   if(!p.lunch) p.lunch=K.lunchAuto(p.wake,p.bed,p.breakfast==='none');
-  if(!p.dinner) p.dinner=fm(K.bedAbs(p.bed)-250);
+  if(!p.dinner) p.dinner=K.dinnerAuto(p.bed);
   if(!p.sport||!p.sport.type) p.sport=null;
   p.kcalAdj=(S.profile&&S.profile.kcalAdj)||0;
   if(!S.profile) p.lrot=2; else if(S.profile.lrot) p.lrot=S.profile.lrot; else delete p.lrot;   // rotation des midis et des sauces : voir rollover
@@ -368,7 +368,7 @@ function renderOB(){
         '<div class="field"><label>Intensité</label>'+seg('sport.int',[['low','Faible'],['mod','Modérée'],['high','Forte']],sp.int)+'<span class="hint">Tu parles en continu : faible. Phrases courtes : modérée. Essoufflé : forte.</span></div>'+
         '<div class="field"><label>Séances par semaine</label>'+seg('sport.n',[[1,'1'],[2,'2'],[3,'3'],[4,'4'],[5,'5+']],sp.n)+'</div>':'');
   } else if(st==='rhythm'){
-    const autoDin=fm(K.bedAbs(d.bed)-250);
+    const autoDin=K.dinnerAuto(d.bed);
     let sl=pm(d.wake)+1440-K.bedAbs(d.bed); while(sl>1440) sl-=1440;
     const r=K.sleepRange(+d.age||30);
     const autoPd=fm(pm(d.wake)+25), autoLunch=K.lunchAuto(d.wake,d.bed,d.breakfast==='none');
@@ -1122,7 +1122,7 @@ function renderNow(){
   h+='<div class="card tight"><h2 style="margin-bottom:2px">Tes horaires aujourd\'hui</h2><p class="sm muted" style="margin:0 0 4px">Touche le rond quand tu commences à manger, puis encore quand tu as fini : l\'app recale la suite de ta journée. Tu as oublié de pointer ? Saisis l\'heure réelle sous le repas.</p>'+
     schedRow(C,'pd','Petit-déj','')+schedRow(C,'dej','Déjeuner',p.coverage==='soir'?'repas libre':'')+schedRow(C,'snack',C.col?'Collation':'Snack','')+schedRow(C,'din','Dîner','')+
     '<p class="sm muted" style="margin:10px 0 0">Retour au calme à <b>'+fm(sc.bed-windOf(p))+'</b> · coucher à <b>'+fm(sc.bed)+'</b></p>'+
-    '<details style="margin-top:8px"><summary class="sm">Comment ces heures sont calculées</summary><div class="sm muted" style="margin-top:8px"><p><b>Par ordre d\'impact :</b> 1. le contenu et la quantité des repas, extras compris · 2. un rythme régulier · 3. un dîner terminé bien avant le coucher · 4. de vraies pauses entre les repas.</p><p>Le petit-déj suit ton réveil, le déjeuner tombe à une heure de repas habituelle, à bonne distance du petit-déj et du dîner, le snack n\'apparaît que s\'il reste assez de temps avant le dîner, et le dîner se cale sur ton coucher de ce soir.</p><p>Solide : la marge entre dîner et coucher, la régularité. Les minutes exactes sont une convention du système : un quart d\'heure d\'écart ne change rien.</p></div></details></div>';
+    '<details style="margin-top:8px"><summary class="sm">Comment ces heures sont calculées</summary><div class="sm muted" style="margin-top:8px"><p><b>Par ordre d\'impact :</b> 1. le contenu et la quantité des repas, extras compris · 2. un rythme régulier · 3. un dîner terminé bien avant le coucher · 4. de vraies pauses entre les repas.</p><p>Le petit-déj suit ton réveil, le déjeuner tombe à une heure de repas habituelle, à bonne distance du petit-déj et du dîner, le snack n\'apparaît que s\'il reste assez de temps avant le dîner, et le dîner se cale sur ton coucher de ce soir : 4 h 10 avant, un peu moins si tu te couches avant 22 h 10, pour ne pas dîner en plein après-midi.</p><p>Solide : la marge entre dîner et coucher, la régularité. Les minutes exactes sont une convention du système : un quart d\'heure d\'écart ne change rien.</p></div></details></div>';
   h+=waterCard(C);
   h+=suppCard(C);
   if(mealsLeft) h+=wakeCard(C);
@@ -2585,7 +2585,7 @@ document.addEventListener('change',ev=>{
     if(k.indexOf('.')>0){ const ks=k.split('.'); d[ks[0]][ks[1]]=v; if(k==='sport.type'&&v&&!d.sport.n) d.sport.n=2; } else d[k]=(k==='batchDay')?+v:v;
     if(k==='bed'&&!d.fixedMeals) d.dinner='';
     if(k==='recalOn') d.recalTouched=true;
-    if(k==='fixedMeals'&&v){ if(!d.lunch||!S.profile) d.lunch=K.lunchAuto(d.wake,d.bed,d.breakfast==='none'); if(!d.dinner) d.dinner=fm(K.bedAbs(d.bed)-250); }
+    if(k==='fixedMeals'&&v){ if(!d.lunch||!S.profile) d.lunch=K.lunchAuto(d.wake,d.bed,d.breakfast==='none'); if(!d.dinner) d.dinner=K.dinnerAuto(d.bed); }
     save(); if(el.tagName==='SELECT'||el.type==='checkbox') render(); else if(OB_STEPS[S.ob.step]!=='body') later(); return;   // « Toi » : bouton et aide déjà à jour, un rendu fermerait le clavier en passant au champ suivant
   }
   if(el.dataset.b){

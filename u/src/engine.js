@@ -557,6 +557,11 @@ function total(plan){ let s=Z(); ['pd','dej','col','din'].forEach(k=>{ if(plan[k
 
 /* ---------- horaires : matin ancré sur le réveil, soir ancré sur le coucher ---------- */
 function bedAbs(b){ const x=pm(b); return x<720?x+1440:x; }
+/* heure de dîner conseillée, en minutes (b : coucher absolu) : 4 h 10 avant le coucher ; pour un couche-tôt, on vise 18 h
+   sans descendre sous 3 h 15 (dîner fini environ 3 h avant de dormir). Coucher à partir de 22 h 10 : toujours 4 h 10. */
+const DINNER={lead:250,evening:1080,leadMin:195};
+function dinnerAt(b){ return Math.max(b-DINNER.lead,Math.min(DINNER.evening,b-DINNER.leadMin)); }
+function dinnerAuto(bed){ return fm(dinnerAt(bedAbs(bed))); }
 /* heure de déjeuner conseillée, en minutes (w : lever, b : coucher absolu). Une seule règle pour tous les profils :
    le plus près possible de 12 h 30, sans descendre sous 4 h après le petit-déjeuner ni dépasser 8 h avant le dîner (cette attente du soir ne repousse jamais au-delà de 5 h après le petit-déjeuner),
    et jamais au-delà du milieu entre petit-déjeuner et dîner, ni à moins de 4 h 30 du dîner.
@@ -564,8 +569,8 @@ function bedAbs(b){ const x=pm(b); return x<720?x+1440:x; }
 const LUNCH={noon:750,after:240,afterMax:300,first:150,beforeMax:480,beforeMin:270};
 const LATE=760;   // moins de 12 h 40 entre lever et coucher : pas la place pour trois repas, le petit-déjeuner saute
 function lunchAt(w,b,noPd){
-  if(!noPd&&b-w<LATE) return Math.max(w+40,Math.min(780,b-520));   // déjeuner = premier repas, 40 min après le lever, pas avant 13 h (Gold A, fiche 06)
-  const pd=w+25, din=b-250, lo=noPd?w+LUNCH.first:pd+LUNCH.after;
+  if(!noPd&&b-w<LATE) return Math.max(w+40,Math.min(780,dinnerAt(b)-LUNCH.beforeMin));   // déjeuner = premier repas, 40 min après le lever, pas avant 13 h (Gold A, fiche 06)
+  const pd=w+25, din=dinnerAt(b), lo=noPd?w+LUNCH.first:pd+LUNCH.after;
   const x=Math.max(LUNCH.noon,lo,Math.min(din-LUNCH.beforeMax,pd+LUNCH.afterMax));
   return Math.floor(Math.min(x,(pd+din)/2,din-LUNCH.beforeMin)/5)*5;
 }
@@ -584,10 +589,11 @@ function schedule(p,ctx,T,E,now){
   const pdSkip=noPd || (T.pd==null&&late);
   const lunchHab=p.fixedMeals?pm(p.lunch||'13:00')+Math.max(0,shiftAM):lunchAt(wake,bed,noPd);   // heures réelles du jour, même règle que l'heure conseillée
   let dejPlan = pdSkip ? Math.max(wake+(noPd?150:40), noPd?lunchHab:Math.min(lunchHab,wake+40)) : Math.max(lunchHab, pd+(p.fixedMeals?150:210), pdEnd+(p.fixedMeals?135:195));   // heure imposée : écart minimal réduit à 2 h 30
-  if(pdSkip&&!noPd) dejPlan=Math.max(wake+40, Math.min(lunchHab, bed-250-270));
+  if(pdSkip&&!noPd) dejPlan=Math.max(wake+40, Math.min(lunchHab, dinnerAt(bed)-270));
   const pdStartMax=dejPlan-90;
   const pdGone=!pdSkip && T.pd==null && now>pdStartMax;
-  const dinMargin=clamp(habBed-bedAbs(p.dinner||fm(habBed-250)),205+D,360);
+  const leadToday=bed-dinnerAt(bed);   // 4 h 10, moins pour un couche-tôt
+  const dinMargin=p.fixedMeals?clamp(habBed-bedAbs(p.dinner||dinnerAuto(p.bed)),Math.min(205+D,leadToday),360):leadToday;
   const dinPlan=bed-dinMargin;
   /* petit-déjeuner manqué : déjeuner avancé d'1 h (Gold A), sauf heure imposée. Jamais avant midi,
      et un déjeuner prévu à 12 h 30 ou avant ne bouge pas : à 11 h 30, c'est jugé trop tôt (retour testeur, v2.06) */
@@ -605,7 +611,8 @@ function schedule(p,ctx,T,E,now){
   const gap=din-snackReco;
   const snackRoom=gap>=120, snackMini=!snackRoom&&gap>=90;
   const snack=T.snack!=null?T.snack:snackReco;
-  const L={full:bed-220,light:bed-160,skip:bed-110,endFull:bed-205,routine:bed-60,bed};
+  const fullLead=Math.min(220,leadToday-15);   // dîner complet : au moins 15 min de marge après l'heure conseillée
+  const L={full:bed-fullLead,light:bed-160,skip:bed-110,endFull:bed-fullLead+15,routine:bed-60,bed};
   return {wake,bed,pd,pdPlan,pdSkip,pdGone,pdStartMax,dej,dejReco,dejAdv,dejGone,dejStartMax,dejHardMax,lateLunch,din,dinPlan,snack,snackReco,snackRoom,snackMini,snackMax:din-(snackMini?90:120),L,late,noPd,awake:bed-wake};
 }
 /* une seule décision pour le dîner, avec sa raison : toutes les cartes et le coach lisent celle-ci.
@@ -743,6 +750,6 @@ function trend(log,p){
 
 return {pm,fm,clamp,rnd,DOW,DOW_FR,FOODS,PROT,PROT_ORDER,ORDER_L,ORDER_D,PROT_NOTE,STARCH_L,STARCH_D,VEGS,SYSTEMS,PAF,PACE,MET,SPORT_FR,INT_FR,OFF_SIZE,
   CUT_STD,CUT_UNIT,PD_FORMS,PD_ROT,pdForm,pdBase,pdRot,pdFormOK,factors,mac,add,sum,has,bmi,suggestRef,targets,shares,breakfast,lunch,dinner,lighten,SNACK_STD,SNACK_SPORT,bridge,dietOK,allowed,starchOK,week,warnings,
-  KEEP,booster,applyBoost,mainStarch,cookedOf,collation,FCAP,offPlan,basePlan,total,bedAbs,LATE,lunchAt,lunchAuto,schedule,dinnerDecision,water,sleepRange,sleepPlanned,batch,trend};
+  KEEP,booster,applyBoost,mainStarch,cookedOf,collation,FCAP,offPlan,basePlan,total,bedAbs,LATE,dinnerAt,dinnerAuto,lunchAt,lunchAuto,schedule,dinnerDecision,water,sleepRange,sleepPlanned,batch,trend};
 })();
 if(typeof module!=='undefined') module.exports=KS;
